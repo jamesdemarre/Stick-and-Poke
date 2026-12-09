@@ -1103,6 +1103,9 @@ resized and compressed to WebP. The full-size originals are kept outside the rep
 | `map_parchment.webp` | 1920×1080 | Run map background; draw nodes and paths in the empty middle | M5 |
 | `portrait_goblin/skeleton/troll/brigand/warden.webp` | 512×512 | Enemy intent panel, battle intro card, Chronicle bestiary | M3–M4 |
 | `portrait_fighter.webp` | 512×512 | Class select at the Hearth and Shrine of Masks | M6 |
+| `portrait_duelist.webp` | 512×512 | The Duelist: class select, Shrine of Masks, Chronicle | M12 |
+| `portrait_ascendant.webp` (+ `_kindled`, `_tempest`, `_ascended`) | 512×512 | The Ascendant and his three forms: class select, form badge in the HUD, Shrine form unlocks | M10 |
+| `portrait_contestant.webp` | 512×512 | The Contestant: class select, Shrine of Masks, Chronicle | M11 |
 | `portrait_rogue.webp`, `portrait_cardcaster.webp` | 512×512 | **Not matching the new roster** (made before the homage characters were decided). Keep them unused until the owner decides; the hooded card-caster could become a future original character. | — |
 | `charm_*.webp` (12) | 256×256, transparent | Charm icons in rewards, shops, the run HUD and tooltips | M5 |
 
@@ -1134,7 +1137,18 @@ and tune by eye in M6). Hovering a hotspot highlights it with a soft gold glow a
 The Ember count and a "Begin a Run" button also appear in a DOM bar along the top of the screen, so every action is reachable
 without hunting for hotspots (and by keyboard).
 
-### 10.7 Art still needed for the homage characters
+### 10.7 Homage character portraits (done)
+
+These six portraits were generated on 2026-12-09 with Gemini's image model (`gemini-3-pro-image`) through the API, using
+`portrait_fighter` and `portrait_goblin` as style references, and the base Ascendant as the character reference for his
+forms. They're in `assets/art/` and listed in 10.6. The prompts below were used, and are kept for regenerating or
+for new art in the same style.
+
+**Generating more art:** this cloud environment has a Gemini API key saved as a network secret for
+`generativelanguage.googleapis.com` (header `x-goog-api-key`), so an agent here can call the API directly. Always send
+existing art as a style reference, follow homage rule 7, and check each result before adding it.
+
+Original prompts:
 
 Generate these with the same Gemini workflow (same style rules, upload `bg_act1` as the style reference). **Don't name the
 source characters or works in the prompts** (homage rule 7). Square, 1:1, bust portrait, plain flat dark violet
