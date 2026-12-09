@@ -53,6 +53,7 @@ game. Every name, move, enemy and visual in this project must be original.
 ├── package.json               # {"type":"module","scripts":{"test":"node --test tests/"}}
 ├── CLAUDE.md                  # short agent instructions; points here
 ├── assets/
+│   ├── art/                   # painted WebP images (Section 10.6)
 │   ├── fonts/                 # OFL fonts + license files
 │   └── audio/                 # (optional, later) generated or CC0 sounds
 ├── docs/
@@ -90,6 +91,7 @@ game. Every name, move, enemy and visual in this project must be original.
 │   │   ├── events.js
 │   │   └── hearth.js          # home-base buildings and upgrade costs
 │   ├── render/                # Canvas drawing only; reads state, never mutates it
+│   │   ├── assets.js          # image manifest, preloading, getImage(id) → image or null
 │   │   ├── canvas.js          # sizing, DPR, logical 960×540 coordinate space
 │   │   ├── background.js      # 80s fantasy sky/mountains/castle layers
 │   │   ├── skeleton.js        # stick-figure joints, pose interpolation
@@ -795,7 +797,8 @@ once per turn; a **Stance Dancer** whose moves change depending on the previous 
 
 The goal is an **80s fantasy paperback cover or tabletop module** look, made from simple shapes: heroic silhouettes against
 huge sunsets, deep purple and teal shadows, burnt orange and magenta skies, chrome-gold titles, and a dithered, airbrushed
-feel. **Everything is drawn in code**; there are no image files until a future art pass.
+feel. **Fighters, effects and all UI widgets are drawn in code.** Painted still images (backgrounds, the title screen, the
+Hearth, the map, portraits and charm icons) are in `assets/art/`; see Section 10.6. Every image has a code-drawn fallback.
 
 ### 10.2 Palette (CSS variables in `style.css`; mirrored in `render/canvas.js`)
 
@@ -826,7 +829,11 @@ feel. **Everything is drawn in code**; there are no image files until a future a
 
 ### 10.4 Backgrounds (`render/background.js`)
 
-Layers, from back to front: a sky gradient (Night Violet → Magenta → Ember Orange at the horizon) with a large pale sun or
+**Normally the battle background is the painted image for the act** (`bg_act1/2/3.webp`, Section 10.6), drawn to fill the
+960×540 arena, with the 12 cell tiles drawn on top of its ground strip. The procedural version below is the **fallback**,
+used if an image fails to load, and in tests.
+
+Fallback layers, from back to front: a sky gradient (Night Violet → Magenta → Ember Orange at the horizon) with a large pale sun or
 moon and soft bands; two mountain ridges (procedurally generated with the seed, Dusk Purple at two shades); an act-specific
 silhouette (a forest for Act 1, a ruined tower in fog for Act 2, a volcano with a castle for Act 3); then the ground strip
 with **12 cell tiles**, subtle checker dither, and numbers on hover. Apply an ordered-dither noise overlay at 6% alpha for the
@@ -836,7 +843,64 @@ airbrushed print look. The scene is static per battle and cached to an offscreen
 
 Panels are Night Violet with a **double gold border** and corner ornaments (CSS `border` + pseudo-elements). Titles use the
 display font, gold, with a vertical gradient and a dark drop shadow for an embossed chrome feel. Buttons look like engraved
-plaques. The title screen shows a big "STICK AND POKE" logo over a sunset and a stick-figure hero on a cliff.
+plaques. The title screen shows a big "STICK AND POKE" logo, drawn as styled text (not part of any image), in the empty
+upper third of `title.webp`.
+
+### 10.6 Painted art assets (`assets/art/`)
+
+The owner generated these images with an AI image tool from original prompts (no named artists or existing games). They were
+resized and compressed to WebP. The full-size originals are kept outside the repo.
+
+**Loading rules**
+- `src/render/assets.js` holds a manifest (`id → relative path`), preloads every image on boot behind a short loading screen,
+  and exposes `getImage(id)`. It returns `null` if the image failed or hasn't loaded.
+- **Every consumer must handle `null`** by drawing its code fallback (the procedural sky, a colored panel with the enemy's
+  initial, a simple charm glyph). A missing or broken image must never break the game or throw.
+- Only use relative paths (`./assets/art/bg_act1.webp`).
+- `src/core/` must never import `render/assets.js`. Images are a rendering concern only.
+- New art follows the same naming, sizes and formats. If an image is added, add it to the manifest and to the table below.
+
+**Inventory**
+
+| File | Size | Used for | Needed by |
+|---|---|---|---|
+| `bg_act1.webp` | 1920×1080 | Battle background, Act 1 (forest clearing at sunset) | M2 |
+| `bg_act2.webp` | 1920×1080 | Battle background, Act 2 (swamp under a green moon) | M7 |
+| `bg_act3.webp` | 1920×1080 | Battle background, Act 3 (volcano and dark castle) | M7 |
+| `title.webp` | 1920×1080 | Title screen; logo text goes in the empty upper third | M0 |
+| `hearth.webp` | 1920×1080 | Home base scene with clickable buildings | M6 |
+| `map_parchment.webp` | 1920×1080 | Run map background; draw nodes and paths in the empty middle | M5 |
+| `portrait_goblin/skeleton/troll/brigand/warden.webp` | 512×512 | Enemy intent panel, battle intro card, Chronicle bestiary | M3–M4 |
+| `portrait_fighter/rogue/cardcaster.webp` | 512×512 | Class select at the Hearth and Shrine of Masks; Rogue and Card-caster shown greyed and locked until built | M6 |
+| `charm_*.webp` (12) | 256×256, transparent | Charm icons in rewards, shops, the run HUD and tooltips | M5 |
+
+Charm file names map to charm ids in `data/charms.js`: `whetstone` → Whetstone Fragment, `boots` → Hare's-Foot Boots,
+`trollhide` → Troll-Hide Vest, `lantern` → Ember Lantern, `gauntlet` → Iron Gauntlet, `feather` → Raven Feather,
+`hourglass` → Cracked Hourglass, `wolftooth` → Wolf-Tooth Necklace, `purse` → Gilded Purse, `stone` → Stone of the Patient,
+`buckler` → Dragon-Scale Buckler, `spade` → Gravedigger's Spade. Charms without art use the code fallback.
+
+**Battle background placement.** Draw the image to cover the full 960×540 arena. Its ground strip is roughly the bottom
+20–25% of the image. Put the fighters' feet baseline at **y ≈ 450** (of 540) and draw the 12 cell tiles as a translucent
+band (Night Violet at 35% alpha, gold 1 px separators) from y ≈ 440 to 470 so cells stay readable on any background. Darken
+the image with a 25% Night Violet overlay during battle so the stick figures, ghosts and danger cells stand out, and add a
+2 px dark outline to the stick figures. Check the readability of ghosts and danger cells on all three acts.
+
+**Hearth hotspots** (approximate rectangles in the image's 1920×1080 coordinates: `x1, y1 – x2, y2`; scale with the image
+and tune by eye in M6). Hovering a hotspot highlights it with a soft gold glow and shows the building's name.
+
+| Building | Area in the image | Rectangle |
+|---|---|---|
+| Training Yard | Fenced yard with dummies and target, left | 0, 630 – 575, 990 |
+| Weaponsmith | Glowing forge | 410, 440 – 780, 770 |
+| War Table | Large striped tent | 890, 490 – 1260, 795 |
+| Shrine of Masks | Carved stone shrine | 1315, 410 – 1495, 715 |
+| Quartermaster | Supply wagon | 1180, 715 – 1575, 930 |
+| Chronicle Hall | Stone cottage with lit windows, right | 1510, 330 – 1890, 740 |
+| **Begin a Run** | Stone stairs leading down, bottom center | 650, 900 – 830, 1080 |
+| Class select | Campfire (opens the class picker) | 715, 685 – 1040, 880 |
+
+The Ember count and a "Begin a Run" button also appear in a DOM bar along the top of the screen, so every action is reachable
+without hunting for hotspots (and by keyboard).
 
 ---
 
@@ -912,7 +976,8 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
 ### M0 — Scaffold and deploy
 - Create the layout from 1.2 (empty modules with `// @ts-check` and a header comment), `index.html` with a canvas and DOM
   root, `style.css` with the palette variables, `package.json`, the workflow, `README.md`, `STATUS.md`, `DECISIONS.md`.
-- The title screen shows "STICK AND POKE" in gold over a gradient sunset, with a "Begin" button that does nothing yet.
+- `render/assets.js` with the manifest and preloading (10.6). The title screen shows "STICK AND POKE" in gold over
+  `title.webp` (falling back to a gradient sunset), with a "Begin" button that does nothing yet.
 - One passing placeholder test.
 - **Done when:** `npm test` passes, the page loads locally with no console errors, the workflow file is valid.
 
