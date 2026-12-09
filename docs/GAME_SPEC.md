@@ -14,11 +14,14 @@ fully-solvable puzzle. The enemy's next move is **telegraphed** before you choos
 When you hover one of your own moves, a **ghost preview** plays out exactly what will happen, tick by tick, before you commit.
 Fights are strung together into **roguelite runs** across a branching map. Between runs you return to a **home base**
 (the Hearth) and spend a persistent currency on permanent upgrades, new moves and new classes. You can **change your
-moveset** (loadout) at home and at rest stops. The placeholder art is stick figures in an **80s fantasy paperback-cover**
+moveset** (loadout) at home and at rest stops. You start as an original Fighter; every **unlockable character is an
+affectionate homage to a famous fighter archetype from fiction** (a card-dueling anime kid, a power-up-forms martial
+artist, a reality-show dungeon survivor in boxers…), each with a completely different way to play (Section 9). The placeholder art is stick figures in an **80s fantasy paperback-cover**
 mood: burning sunsets, purple mountains, chrome-gold lettering, horned helmets and capes.
 
 **Genre references are for genre only.** Do not copy names, characters, art, UI layouts, text or numbers from any existing
-game. Every name, move, enemy and visual in this project must be original.
+game. Every name, move, enemy and visual in this project must be original. The homage characters are **original
+characters that nod to a well-known archetype**; the rules for how close they may get are in Section 9.3 and are strict.
 
 ---
 
@@ -78,8 +81,10 @@ game. Every name, move, enemy and visual in this project must be original.
 │   │   └── classes/
 │   │       ├── classApi.js    # the ClassModule interface (Section 9)
 │   │       ├── fighter.js     # launch class
-│   │       ├── rogue.js       # stub: locked, "coming soon"
-│   │       └── cardcaster.js  # stub: locked, "coming soon"
+│   │       ├── ascendant.js   # homage class: forms and energy blasts (Section 9.5)
+│   │       ├── contestant.js  # homage class: hype, sponsor crates, traps (Section 9.6)
+│   │       ├── duelist.js     # homage class: card-game subgame (Section 9.4)
+│   │       └── rogue.js       # dice class, reference still to be chosen (Section 9.7)
 │   ├── data/                  # PURE DATA (plain objects). Balance lives here.
 │   │   ├── tuning.js          # global numbers: HP, stamina, scaling, arena width…
 │   │   ├── moves.fighter.js
@@ -719,7 +724,7 @@ every floor reached. They are kept whether the run is won or lost.
 | **Training Yard** | +3 max HP (5 tiers: 10/20/35/55/80); +1 starting stamina (2 tiers: 25/60); +1 max guard (3 tiers: 15/35/60). |
 | **Weaponsmith** | Unlock a move so it can appear in runs (common 8, uncommon 15, rare 25). Unlocked moves can also go into the **starting loadout**. |
 | **War Table** | Loadout slots +1 (2 tiers: 40/90); Rest nodes heal +10% (30); see one extra move option in rewards (50). |
-| **Shrine of Masks** | Unlock classes. Fighter is unlocked from the start. Rogue and Card-Caster show "Coming soon" until those milestones; once built, they cost 60 and 100. |
+| **Shrine of Masks** | Unlock characters. The Fighter is unlocked from the start. Each homage character (Section 9) appears as a masked silhouette with a hint line, showing "Coming soon" until its milestone is built. Once built: The Ascendant 60, The Contestant 80, The Duelist 100, the Rogue 60. Each character also has its own upgrade track here (forms, sponsor perks, card packs; see its section). |
 | **Quartermaster** | Start each run with one charm from a choice of two commons (45); start with 25 gold (20). |
 | **Chronicle Hall** | Read-only: a bestiary (enemy cards with their moves and frame data, unlocked by encountering them), run history, and lifetime stats. |
 
@@ -760,9 +765,178 @@ The battle code calls these hooks. It must never check `classId === 'rogue'`.
 *"A wanderer with a stick and a grudge."* The baseline: no subsystem. Its moves are Section 4.9. Its twist is
 **Momentum**: each clean hit in a combo gives +1 stamina on the next decision point (max +2). This rewards learning combos.
 
-### 9.3 Rogue (Milestone 10; stub until then): **dice, with chance shown up front**
+### 9.3 The homage roster (the unlockable-character gimmick)
 
-*"Fortune favors the cutpurse."*
+Every unlockable character is a **loving reference to a fighter archetype from fiction**: recognizable to fans at a glance
+through silhouette, attitude and especially **how they play**, but clearly **not** that character. The player should grin
+and think "ha, that's the card-game guy", never "that's a copy". Each one gets a **unique gameplay subsystem** built from
+its archetype; they should feel like different games sharing one engine.
+
+**Homage rules (all mandatory; check each one when adding or changing a character):**
+1. **Original name.** No names, surnames or nicknames from the source, and no near-misspellings of them. A light pun or
+   a nod is fine (see each character).
+2. **Original design** with at least three clear differences from the source: color scheme, the signature item, outfit
+   details, hair. Keep the *archetype* (lanky card kid with a ridiculous necklace), change the *specifics*.
+3. **No logos, symbols or marks** from the source (no eye symbols, kanji emblems, show logos or card-back designs).
+4. **No catchphrases, quotes, attack names, card names or companion characters** from the source. Write original dialogue,
+   attack names and card names in the character's spirit.
+5. **No copied rules.** The Duelist's card game is our own design, not the source's card game.
+6. **Never print the source's name anywhere in the game** (UI, data shown to players, tooltips, credits). The internal field
+   `inspiration` in the class data is for developers and is never displayed.
+7. **AI art prompts describe the archetype only** and never name the source character or work (Section 10.7).
+8. Gameplay must still obey the core pillars: **perfect information inside a fight**, deterministic previews, telegraphed
+   everything.
+
+**Roster and build order** (the owner may reorder):
+
+| # | Character | Archetype it nods to | Subsystem | Milestone |
+|---|---|---|---|---|
+| 0 | **The Fighter** (starter, original) | — | Momentum combos | M1–M4 |
+| 1 | **Taro Sunwu, The Ascendant** | A cheerful, buff, always-hungry martial artist with a monkey tail who fires energy blasts and powers up into new forms | Ki meter, charged beams, transformation forms | M10 |
+| 2 | **Hank Boxley, The Contestant** | A sarcastic everyman dumped into a televised death dungeon, wearing a leather jacket and boxer shorts | Hype (audience) meter, sponsor crates, improvised weapons, bombs and traps | M11 |
+| 3 | **Rami Sunada, The Duelist** | A lanky, Egyptian-themed anime kid who settles everything with a trading card game and wears a ridiculous necklace | A full card game inside the fight: deck, summoned guardians, spells and face-down traps | M12 |
+| 4 | **The Rogue** (dice) | *To be chosen by the owner* | Fortune dice, shown before you choose | M13 |
+
+### 9.4 Rami Sunada, The Duelist: **a card game inside the fight**
+
+*"Believe in your deck, and your deck believes in you. Probably."*
+
+**Look:** very tall, very lanky, slightly stooped teenager; a school blazer worn open over an Egyptian-print hoodie
+(lapis blue and gold zigzags); sandals; a towering sand-colored pompadour. **The necklace:** a comically huge golden
+**scarab beetle** pendant, nearly the size of his head, on a heavy chain. He has to hold it up with both hands to draw
+dramatically, and it clonks against his knees when he moves. He narrates every play with total sincerity.
+Stick-figure version: tall thin figure, big pompadour shape, a gold scarab circle on the chest, cards fanned in one hand.
+
+**Body:** physically weak. HP 22, guard 4. His own strikes are feeble (**Deck Slap**: Jab with 1 damage). He wins through
+cards. Core moves (Hold, Step, Guard) stay available, so he is never stuck.
+
+**Resources**
+- **Deck:** starting deck of 20 cards; minimum 15. **Hand:** draw 5 at battle start, then 1 at each decision point
+  (maximum hand 7). The **top card of the deck is always face up**, so you know your next draw. Deck order is seeded.
+- **Ankh points** (the card resource): +2 at each decision point, carry over, maximum 8. Each card costs 0–6 Ankhs.
+- Playing a card is a **move**: Rami does a "draw and slam" casting animation with its own startup/active/recovery
+  (usually 2/1/2), so card play still lives on the tick timeline and is previewed like any move.
+
+**Card types**
+- **Guardian cards (summons).** Place a guardian creature on an empty cell within 2 cells in front of Rami. Guardians are
+  board **entities** (Section 9.8): they occupy their cell, block enemy movement, and have **Power** (damage) and
+  **Toughness** (HP). Each decision point, choose each guardian's **stance**:
+  - *Strike stance*: on its own schedule (shown on the timeline), it attacks the enemy if in range.
+  - *Shield stance*: it doesn't attack, but enemy attacks that pass through its cell hit it instead of Rami.
+  Guardians last until destroyed or until the fight ends. Maximum 3 on the board. **Bigger guardians need an Offering:**
+  remove 1 or 2 of your guardians from the board to play them.
+- **Spell cards.** Immediate effects performed by Rami: projectiles, pushes, healing, card draw, Ankh gain, swapping
+  places with a guardian.
+- **Snare cards (face-down traps).** Set on a cell, shown to the player with a face-down card icon. They trigger when the
+  enemy enters the cell, or attacks into it. The enemy AI walks into snares unless it has the `wary` trait (some elites
+  and bosses do; this is shown on their intent panel). Triggered effects are fully previewed.
+- **Heart of the Deck** (once per fight): if your hand is empty at a decision point, you may search your deck for any one
+  card. A big golden glow and a dramatic banner.
+
+**Starter card ideas (all original):** *Dune Jackal* (1 Ankh guardian, Power 2 / Toughness 3), *Sandstone Sentinel*
+(3 Ankhs, 1 / 8, starts in Shield stance), *The Thousand-Year Scarab* (6 Ankhs + Offering of 2: 6 / 12, its strike hits
+2 cells), *Sunbeam Lance* (spell: projectile, speed 3, 4 damage), *Shifting Sands* (spell: push the enemy 2 cells),
+*Pharaoh's Gambit* (spell: draw 2 cards), *Quicksand Snare* (snare: the enemy is rooted 3 ticks), *Mummy's Wrap* (snare:
+the enemy's next strike is cancelled), *Tomb Echo* (spell: return a destroyed guardian to your hand).
+
+**Runs:** card rewards replace move rewards (choose 1 of 3 cards). **Booster Packs** in shops (60 gold): open a pack
+of 5 and keep 2. Rest nodes can remove a card. **At the Hearth:** unlock new cards into his pool; start-of-run deck
+choices (an aggressive deck, a defensive deck).
+
+**HUD:** the hand of cards replaces the move bar, the Ankh gems and draw/discard counts, the face-up top card, guardian
+stance toggles above each guardian. Card text uses the same tooltip system as moves.
+
+### 9.5 Taro Sunwu, The Ascendant: **energy, charging and forms**
+
+*"I just want to find someone strong! …Is there food after this?"*
+
+**Look:** huge, muscular, cheerful, wide-eyed; a sleeveless training gi in **teal and gold** with a rope belt, wristbands,
+bare feet, wild black hair, and a **long monkey tail** that waves when he's happy. Always hungry. His name nods to the
+ancient Monkey King legend. Stick-figure version: broad shoulders (thicker lines), spiky hair shape, a curling tail line,
+an aura drawn as layered glowing outlines.
+
+**Body:** HP 34, guard 6. Strong, straightforward martial-arts strikes (rapid punches, a rising kick, a tail sweep).
+
+**Ki meter (0–10)**
+- +1 at each decision point, +1 for each clean hit he lands.
+- **Power Up** (replaces Hold for him): stand and yell. +2 Ki per tick held (1–3 ticks), but he is fully hittable. The aura
+  grows as Ki fills. The classic "charging while the enemy watches" moment, made into a perfect-information gamble.
+
+**Energy moves**
+- **Ki Pellet:** 1 Ki, projectile, speed 3, 2 damage. Spammable poke.
+- **Dawnbreaker Wave:** a chargeable beam. Param: charge time 2–6 ticks (that's its startup). When it fires, it hits **every
+  cell in a line** in front of him on one tick. Damage = 2 × charge ticks. Costs 4 Ki. The whole line is telegraphed in the
+  preview, and the enemy AI sees the charge too (some enemies will rush or jump it).
+- **Flash Step:** 2 Ki, teleport to the cell behind the enemy (crosses over; startup 2, 1 tick invulnerable).
+
+**Forms (the upgrade path):** transforming is a move (startup 3, invulnerable during it, so the hilariously long
+transformation can't be interrupted). Each form costs Ki to enter and **drains Ki at each decision point**. When Ki hits
+0 he **reverts** and is **Exhausted** for 1 turn (stamina 0, guard −2). Forms are unlocked **permanently at the Hearth**
+(Shrine of Masks) and can then be used in any run:
+
+| Form | Unlock (Embers) | Enter / Drain | Look | Effect |
+|---|---|---|---|---|
+| Base | — | — | Black hair, no aura | Normal |
+| **Kindled** | 40 | 4 Ki / 1 per turn | Crimson hair and aura | +1 damage on all hits; Ki Pellet becomes speed 4 |
+| **Tempest** | 90 | 6 Ki / 2 per turn | Silver hair, crackling lightning aura | All moves −1 startup (minimum 1); unlocks **Thunder Palm** (guard-crushing strike) |
+| **Ascended** | 160 | 8 Ki / 3 per turn | Long violet-white hair, quiet glow | +2 damage, armor 1 on all strikes; Dawnbreaker Wave hits twice |
+
+Each form must stay visually distinct from any famous transformation: no golden spiky hair as a form.
+
+**Tail:** **Tail Sweep** (low, range 1–2, also hits the cell behind him). His weakness: **enemy grabs deal +2 stun** to him
+(they grab the tail). A Hearth upgrade, **Tail Training** (30 Embers), removes the weakness.
+
+**Runs:** Rest nodes heal him +10% more (he eats everything at camp). Rewards offer his moves plus Ki-related charms.
+
+**HUD:** the Ki bar with form threshold marks, the current form badge, and an Exhausted warning when a revert is coming
+(the preview shows the exact tick Ki will run out).
+
+### 9.6 Hank Boxley, The Contestant: **play to the crowd, open the crates, blow things up**
+
+*"Great. Fantastic. I'm on TV in my underwear and a goblin is trying to eat my shoes."*
+
+**Look:** an ordinary, unshaven guy in his thirties; a battered **leather jacket**, **boxer shorts** with a loud cartoon
+hot-dog print, untied work boots, no pants, and a permanently exasperated expression. A small **floating camera orb**
+follows him everywhere (it represents the audience; it doesn't fight or talk). No animal companion. Stick-figure version:
+jacket outline with a popped collar, boxer-shorts rectangle, chunky boots, the orb bobbing above.
+
+**Body:** HP 30, guard 6. A dirty street brawler: big **kicks** are his best moves (*Steel-Toe Punt*, *Dropkick*,
+*Curb Stomp*, which is `otg`), plus clumsy punches.
+
+**Hype meter (the audience, 0–20)**
+- Gains: landing a move you haven't used yet this fight (+2), wall splats (+3), knockdowns (+2), bombs hitting the enemy
+  (+3), **Taunt** (core move for him: +3 Hype, leaves him wide open for 3 ticks).
+- Losses: using the same move twice in a row (−2), blocking more than twice in a row (−2, "BORING!").
+- The camera orb glows brighter as Hype rises, and fake chat-bubble reactions pop up from the edge of the screen.
+
+**Sponsor Crates:** when Hype crosses 5, 10 and 15, a sponsor crate is **announced**: its **landing cell and contents
+are shown immediately** (perfect information) and it drops at the next decision point, damaging anyone standing under it.
+Walk onto it to open it. Contents are one-use items, for example: an improvised weapon (*Frying Pan*, *Toilet Seat*,
+*Stop Sign*, *Rubber Chicken*), each adding a temporary move with durability; a *Health Potion (Expired)*; a *Bag of
+Firecrackers*; an *Ominous Button*. The enemy can smash an unopened crate on its cell (it's an entity, Section 9.8).
+
+**Explosives and traps** (his loadout moves):
+- **Lit Bomb:** place a bomb on an adjacent cell with a 3-tick fuse (the countdown is shown); it hits the bomb's cell and
+  both neighbors, **hurting anyone, including Hank**.
+- **Punt:** kick an adjacent bomb or crate 2–4 cells (param). The core trick: set it, then kick it at the enemy.
+- **Tripwire:** a hidden-to-the-enemy trap on a cell; the enemy trips (knockdown) when it walks over.
+
+**Achievements:** silly in-fight achievements grant bonus gold, for example *"Wall Pancake"* (wall splat with a crate),
+*"Bombs Away"* (3 bomb hits in one fight), *"Fashion Victim"* (win while at 1 HP). Each fires once per run with a loud
+banner. The list is visible in his Chronicle page.
+
+**Runs and Hearth:** shops have a **Sponsor Offers** shelf (crate contents for sale). At the Hearth, **Sponsor Deals**
+upgrades raise the quality of crate contents and add a fourth crate threshold.
+
+**HUD:** the Hype bar with crate thresholds, the next crate's contents preview, the equipped improvised weapon with
+durability pips, and the achievement tracker.
+
+### 9.7 The Rogue: **dice, with chance shown up front** (reference to be chosen)
+
+*Owner decision pending:* which fictional fighter this dice class nods to. Possible archetypes: a lucky gambler gunslinger,
+a dice-obsessed tabletop gamer who thinks the fight is a campaign, a cursed fortune-teller. Until chosen, keep the
+mechanics below with neutral naming and don't build the art.
+
 - At each decision point, the Rogue rolls **2 Fortune Dice (d6)**, and the results are **shown before choosing**, so
   perfect information holds; chance shapes your options, not your outcomes.
 - Rogue moves have **dice slots**, for example *Loaded Stab: damage = the higher die*, *Snake Eyes Feint: only usable if a
@@ -771,23 +945,31 @@ The battle code calls these hooks. It must never check `classId === 'rogue'`.
 - Charms and upgrades for the class add dice faces, set dice, or extra dice.
 - HUD: a dice tray beside the move bar; previews show the exact effect of the current dice.
 
-### 9.4 Card-Caster (Milestone 11; stub until then): **a deck game inside the fight**
+### 9.8 Engine features the homage classes need (build them generically)
 
-*"Every spell is a page torn from an older book."*
-- Instead of a fixed loadout, the Card-Caster has a **deck of 12+ spell cards**. Each decision point draws up to a
-  **hand of 4**. A card is a move (same schema) with a **mana** cost on top of stamina.
-- **Mana:** +2 per decision point, max 6. Core moves are always available, so the class is never stuck.
-- The draw pile order is seeded and **the next card is visible** (the top of the deck is face up), to keep the puzzle
-  feeling. Discard and reshuffle at the end of the deck.
-- Card ideas: *Bolt of Amber* (projectile), *Wall of Thorns* (creates a hazard cell that only harms enemies), *Blink*
-  (teleport 3 cells, no collision), *Mirror Ward* (reflects projectiles), *Recall* (return a discarded card to your hand).
-- In a run, rewards add cards to the deck, and Rests can remove one.
-- HUD: a hand of cards in place of the move bar, the mana gems, and draw/discard counts.
+These characters need some engine features the Fighter doesn't. Build each as a **general, data-driven feature**, never
+as a special case for one class, and include all of them in previews, telegraphs, save files and tests.
 
-### 9.5 Future class ideas (not scheduled)
+| Feature | Used by | Requirements |
+|---|---|---|
+| **Board entities** (`state.entities[]`) | Duelist guardians, Contestant crates and bombs, future summons | `{id, ownerId, kind, pos, hp, blocksMovement, blocksAttacks, schedule, data}`. Entities take hits, can be destroyed, can act on a schedule shown on the timeline, and can be targeted by enemy AI rules (new condition `entityInRange`). Projectiles and hazards may be refactored into this system. |
+| **Player-owned hazards and traps** | Contestant bombs and tripwires, Duelist snares | Hazards gain an `ownerId` and a `harms: 'all' \| 'enemies'` field. Enemy AI ignores hidden traps unless it has the `wary` trait. |
+| **Class resources** | Ki, Hype, Ankhs, dice | Stored in `fighter.classData`; gained and spent through class hooks; shown in the HUD and in preview delta chips. |
+| **Chargeable moves** | Dawnbreaker Wave | A param that sets the startup length, with damage derived from it in the move data. |
+| **Forms** | Ascendant | A form = a set of move replacements, stat modifiers and an upkeep cost per decision point, applied through `modifyMove`. Reverting is automatic and previewed. |
+| **Hand and deck** | Duelist | Seeded order, a visible top card, draw/discard/exile piles. Saved mid-battle. |
+| **Line attacks** | Dawnbreaker Wave, Ember Wyrm breath | A hit whose range is "every cell from 1 to the wall", resolved on a single tick. |
+| **Per-run and per-fight event counters** | Achievements, Hype, Heart of the Deck | Generic counters fed by battle events (hit, splat, knockdown, move used). |
 
-A **Summoner** who commands a familiar as a second piece on the board; a **Chronomancer** who can rewind a fighter 2 ticks
-once per turn; a **Stance Dancer** whose moves change depending on the previous move.
+Add hooks to the `ClassModule` interface as needed (for example `onBattleEvent(state, event)` and `entityDefs`), and
+document each new hook here. The rule from 9.1 still holds: battle code never checks for a specific class id.
+
+### 9.9 Future homage candidates (not scheduled)
+
+Ideas in the same spirit, to be picked by the owner: a stoic wandering swordsman who only strikes once (all-in counter
+attacks), a magical girl whose transformation sequence is a full turn of invulnerability, a mech pilot fighting from a
+slow armored suit that can be destroyed, a ninja who leaves shadow clones (decoy entities). Each must follow the homage
+rules in 9.3.
 
 ---
 
@@ -871,7 +1053,8 @@ resized and compressed to WebP. The full-size originals are kept outside the rep
 | `hearth.webp` | 1920×1080 | Home base scene with clickable buildings | M6 |
 | `map_parchment.webp` | 1920×1080 | Run map background; draw nodes and paths in the empty middle | M5 |
 | `portrait_goblin/skeleton/troll/brigand/warden.webp` | 512×512 | Enemy intent panel, battle intro card, Chronicle bestiary | M3–M4 |
-| `portrait_fighter/rogue/cardcaster.webp` | 512×512 | Class select at the Hearth and Shrine of Masks; Rogue and Card-caster shown greyed and locked until built | M6 |
+| `portrait_fighter.webp` | 512×512 | Class select at the Hearth and Shrine of Masks | M6 |
+| `portrait_rogue.webp`, `portrait_cardcaster.webp` | 512×512 | **Not matching the new roster** (made before the homage characters were decided). Keep them unused until the owner decides; the hooded card-caster could become a future original character. | — |
 | `charm_*.webp` (12) | 256×256, transparent | Charm icons in rewards, shops, the run HUD and tooltips | M5 |
 
 Charm file names map to charm ids in `data/charms.js`: `whetstone` → Whetstone Fragment, `boots` → Hare's-Foot Boots,
@@ -901,6 +1084,26 @@ and tune by eye in M6). Hovering a hotspot highlights it with a soft gold glow a
 
 The Ember count and a "Begin a Run" button also appear in a DOM bar along the top of the screen, so every action is reachable
 without hunting for hotspots (and by keyboard).
+
+### 10.7 Art still needed for the homage characters
+
+Generate these with the same Gemini workflow (same style rules, upload `bg_act1` as the style reference). **Don't name the
+source characters or works in the prompts** (homage rule 7). Square, 1:1, bust portrait, plain flat dark violet
+(#1b0f2e) background, same style as the existing portraits:
+
+- `portrait_duelist`: *a very tall, lanky teenage boy with a towering sand-colored pompadour, wearing an open school blazer
+  over a lapis-blue-and-gold Egyptian-pattern hoodie, wearing an absurdly huge golden scarab-beetle pendant on a heavy chain,
+  dramatically holding up a fan of glowing playing cards, intensely sincere expression.*
+- `portrait_ascendant`: *a huge, muscular, cheerful young martial artist with wild black hair and a long brown monkey tail
+  curling over his shoulder, wearing a sleeveless teal-and-gold training gi with a rope belt and wristbands, a faint glowing
+  aura, a big friendly grin.*
+- `portrait_ascendant_kindled`, `_tempest`, `_ascended`: *the same martial artist with crimson hair and a crimson aura /
+  silver hair and a crackling lightning aura / long violet-white hair and a calm violet glow.*
+- `portrait_contestant`: *an unshaven, tired-looking man in his thirties wearing a battered leather jacket and boxer
+  shorts with a cartoon hot-dog print, untied work boots, no pants, with a small glowing floating camera orb beside his
+  head, deeply exasperated expression.*
+
+Then process them like the others (512×512 WebP in `assets/art/`) and add them to the inventory table.
 
 ---
 
@@ -1035,13 +1238,26 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
   full keyboard play; focus outlines; a basic touch layout (move bar wraps; tap to preview, tap again to commit); a loading
   state; a credits screen listing font licenses.
 
-### M10 — Rogue class
-- Class framework hooks exercised for real; dice tray HUD; at least 14 Rogue moves; Rogue-specific charms; unlock at the
-  Shrine. All preview, perfect-information and determinism tests extended to cover dice.
+### M10 — The Ascendant (homage character 1)
+- Class resources, chargeable moves, line attacks and forms (9.8); Ki HUD; at least 12 Ascendant moves; the three forms with
+  Hearth unlocks; Tail Training; unlock at the Shrine. Tests: form upkeep and revert are previewed exactly; a charged beam's
+  line is telegraphed and resolved on one tick.
 
-### M11 — Card-Caster class
-- The deck, hand, mana, and visible top card; at least 20 cards; deck building in runs; unlock at the Shrine; tests for
-  draw/discard determinism and preview correctness.
+### M11 — The Contestant (homage character 2)
+- Board entities and player-owned hazards (9.8); the Hype meter; sponsor crates with announced contents; at least 8
+  improvised weapons; bombs, Punt and Tripwire; achievements; Sponsor Offers in shops; Sponsor Deals at the Hearth.
+  Tests: a bomb hurts both sides; a crate's landing and contents are identical in preview and resolution.
+
+### M12 — The Duelist (homage character 3)
+- Hand and deck (9.8); guardians as entities with stances; Offerings; snares and the `wary` trait; Heart of the Deck; at
+  least 30 cards; card rewards, Booster Packs and deck editing in runs; starting deck choices at the Hearth. Tests:
+  draw/discard determinism, guardian schedules in previews, snare triggers.
+
+### M13 — The Rogue
+- Only after the owner chooses its reference (9.7). Dice tray HUD; at least 14 moves; dice charms. Preview, perfect-
+  information and determinism tests extended to cover dice.
+
+Before each homage milestone, re-read the homage rules in 9.3 and run the checklist in Section 16.
 
 ---
 
@@ -1055,6 +1271,8 @@ Before adding content, check:
 - [ ] Is there a way to win without taking damage, even if it's hard?
 - [ ] Do the danger cells, tick numbers and height icons describe the move fully?
 - [ ] Is every name and visual original?
+- [ ] For homage characters: does it pass every homage rule in 9.3 (original name, 3+ design differences, no logos,
+      catchphrases, attack or card names, companions or copied rules, and the source never named in game)?
 
 ---
 
@@ -1077,3 +1295,5 @@ Before adding content, check:
 | Charm | A passive relic that changes rules for the rest of a run. |
 | Wall splat | Being knocked into a wall: extra hitstun and damage. |
 | OTG | "Off the ground": an attack that can hit a knocked-down fighter. |
+| Homage character | An original unlockable character that nods to a famous fiction archetype (Section 9.3). |
+| Entity | A non-fighter object on the board: a guardian, crate or bomb (Section 9.8). |
