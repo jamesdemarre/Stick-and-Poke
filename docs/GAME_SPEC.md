@@ -16,8 +16,10 @@ Fights are strung together into **roguelite runs** across a branching map. Betwe
 (the Hearth) and spend a persistent currency on permanent upgrades, new moves and new classes. You can **change your
 moveset** (loadout) at home and at rest stops. You start as an original Fighter; every **unlockable character is an
 affectionate homage to a famous fighter archetype from fiction** (a card-dueling anime kid, a power-up-forms martial
-artist, a reality-show dungeon survivor in boxers…), each with a completely different way to play (Section 9). The placeholder art is stick figures in an **80s fantasy paperback-cover**
-mood: burning sunsets, purple mountains, chrome-gold lettering, horned helmets and capes.
+artist, a reality-show dungeon survivor in boxers…), each with a completely different way to play (Section 9). It looks like a **mid-90s PlayStation 1 game**: low-poly
+jointed stick fighters on small low-poly stages, rendered at low resolution with chunky pixels, wobbly vertices, warping
+textures and dithered color, in an **80s fantasy** world of burning sunsets, purple mountains, chrome-gold lettering,
+horned helmets and capes (Section 10).
 
 **Genre references are for genre only.** Do not copy names, characters, art, UI layouts, text or numbers from any existing
 game. Every name, move, enemy and visual in this project must be original. The homage characters are **original
@@ -31,8 +33,10 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 
 - **Plain JavaScript (ES2022 modules)**, **HTML** and **CSS**. **No build step, no bundler, no framework, no npm runtime
   dependencies.** The repository *is* the website.
-- **Canvas 2D** draws the battle arena. **HTML/CSS (DOM)** draws menus, the home base, the map, the loadout editor, tooltips
-  and the battle UI panels around the arena. DOM is easier to lay out and is accessible.
+- **Canvas 2D** draws the battle arena and every 3D scene (title, Hearth, portraits) through a small homemade
+  low-poly renderer that fakes the PlayStation 1 look (Section 10.3). **No WebGL.** **HTML/CSS (DOM)** draws menus, the
+  map frame, the loadout editor, tooltips and the battle UI panels around the arena, styled as PS1-era RPG windows
+  (10.6). DOM is easier to lay out and is accessible.
 - Type safety comes from **JSDoc type annotations** plus a `// @ts-check` header in every file. Do not add TypeScript
   compilation. Note that `@ts-check` only reports errors in an editor; nothing enforces it in CI. Before finishing a
   milestone, run `npx -p typescript tsc --noEmit --allowJs --checkJs --target es2022 --module es2022 src/main.js`
@@ -43,10 +47,10 @@ characters that nod to a well-known archetype**; the rules for how close they ma
   `https://jamesdemarre.github.io/Stick-and-Poke/` (the capitals matter: the repository is named `Stick-and-Poke`),
   so **every path in the site must be relative** (`./src/main.js`, never
   `/src/main.js`).
-- **Fonts and assets** are self-hosted in `assets/`. Only use fonts with an open license (SIL OFL), and keep each license file
-  next to its font. Suggested fonts: a display face in the spirit of carved Roman capitals (for example *Cinzel*) and a
-  readable body face (for example *Alegreya* or *EB Garamond*). If a font cannot be downloaded, fall back to
-  `Georgia, serif` and carry on.
+- **Fonts** are self-hosted in `assets/fonts/`. Only use fonts with an open license (SIL OFL), and keep each license file
+  next to its font: *Cinzel* for the logo, a pixel-style face (*Pixelify Sans*) for the UI, and *Alegreya* for the
+  "Readable text" setting (10.6). If a font cannot be downloaded, fall back to `monospace` (UI) or `Georgia, serif`
+  (logo and readable text) and carry on. There are **no image files**: all art is drawn in code (10.1).
 - **Target:** current desktop Chrome, Firefox and Safari. Mouse and keyboard first; touch should work (tap = click) but is
   not optimized until Milestone 9.
 
@@ -56,11 +60,10 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 /
 ├── index.html                 # single page; loads src/main.js as a module
 ├── style.css                  # global styles, theme variables, DOM UI
-├── package.json               # {"type":"module","scripts":{"test":"node --test tests/"}}
+├── package.json               # {"type":"module","scripts":{"test":"node --test \"tests/**/*.test.js\""}}
 ├── CLAUDE.md                  # short agent instructions; points here
 ├── assets/
-│   ├── art/                   # painted WebP images (Section 10.6)
-│   ├── fonts/                 # OFL fonts + license files
+│   ├── fonts/                 # OFL fonts + license files (no image files: art is drawn in code)
 │   └── audio/                 # (optional, later) generated or CC0 sounds
 ├── docs/
 │   ├── GAME_SPEC.md           # this file
@@ -112,14 +115,19 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   ├── rival.js           # rival kit, levels, dialogue lines
 │   │   └── puzzles/           # one .js module per puzzle chapter (exports plain objects)
 │   ├── render/                # Canvas drawing only; reads state, never mutates it
-│   │   ├── assets.js          # image manifest, preloading, getImage(id) → image or null
-│   │   ├── canvas.js          # sizing, DPR, logical 960×540 coordinate space
-│   │   ├── background.js      # 80s fantasy sky/mountains/castle layers
-│   │   ├── skeleton.js        # stick-figure joints, pose interpolation
+│   │   ├── canvas.js          # sizing, DPR, logical 960×540 space, LOW_RES, palette
+│   │   ├── gfx3d.js           # pure 3D math: matrices, projection, snapping, sorting, lighting, 15-bit dither
+│   │   ├── screen.js          # low-res frame buffer, triangle drawing (affine textures), upscale
+│   │   ├── meshes.js          # low-poly primitives: prism, ball, box, cone, quad strips
+│   │   ├── textures.js        # small textures painted by code at boot; getTexture(id)
+│   │   ├── background.js      # low-poly stages per act; title and Hearth scenes
+│   │   ├── skeleton.js        # joints and low-poly limb parts, pose interpolation
 │   │   ├── poses.js           # pose keyframes per move phase
-│   │   ├── fighterDraw.js     # body, accessories, weapons, ghost style
+│   │   ├── fighterDraw.js     # fighter models: body parts, accessories, weapons, ghost style
 │   │   ├── telegraph.js       # danger cells, tick numbers, height icons
 │   │   ├── fx.js              # hit sparks, screen shake, damage numbers
+│   │   ├── portrait.js        # close-up portrait renders of a character's model
+│   │   ├── icons.js           # 16×16 pixel icons (charms, map nodes) defined in code
 │   │   └── arenaView.js       # composes everything for one frame
 │   ├── ui/                    # DOM screens and widgets
 │   │   ├── router.js          # show one screen at a time
@@ -166,7 +174,8 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 6. **No external network requests at runtime.** No CDNs, analytics or remote fonts.
 7. **Every milestone ends green:** `npm test` passes, the page loads with no console errors, `docs/STATUS.md` is updated,
    and the work is committed with a clear message.
-8. **Don't gold-plate.** Placeholder art stays placeholder until the art milestone. Build exactly what the milestone asks for.
+8. **Don't gold-plate.** Models stay simple (a few primitives each) until the polish milestone (M9). Build exactly what
+   the milestone asks for.
 
 ---
 
@@ -579,7 +588,7 @@ owns and how its rules combine them.
  * @property {Rule[]} behavior
  * @property {Object} [passives]            // e.g. {regenIfNotHit: 2}
  * @property {Phase[]} [phases]             // bosses: {atHpPct, replaceBehavior, addMoves, banner}
- * @property {Look} look                    // placeholder art hints: color, accessories, weapon, scale
+ * @property {Look} look                    // model: colors, accessory meshes, weapon, scale (10.4)
  * @property {number} embers, gold          // rewards
  * @property {string} flavor                // one line of 80s-fantasy flavor text
  */
@@ -750,7 +759,7 @@ Every hook is a pure function `(state, ctx) => state`. Examples:
 
 ### 8.1 Concept
 
-A smoky mountain stronghold drawn as a side-view scene. Click a building to open its panel. It shows the current Ember count,
+A smoky mountain stronghold drawn as a low-poly side-view scene (10.5). Click a building to open its panel. It shows the current Ember count,
 the "Begin a Run" gate, and the class selector.
 
 ### 8.2 Persistent currency
@@ -824,7 +833,8 @@ its archetype; they should feel like different games sharing one engine.
 5. **No copied rules.** The Duelist's card game is our own design, not the source's card game.
 6. **Never print the source's name anywhere in the game** (UI, data shown to players, tooltips, credits). The internal field
    `inspiration` in the class data is for developers and is never displayed.
-7. **AI art prompts describe the archetype only** and never name the source character or work (Section 10.7).
+7. **Design notes describe the archetype only.** Model descriptions, code comments and data never name the source
+   character or work (Section 10.7).
 8. Gameplay must still obey the core pillars: **perfect information inside a fight**, deterministic previews, telegraphed
    everything.
 
@@ -846,7 +856,8 @@ its archetype; they should feel like different games sharing one engine.
 (lapis blue and gold zigzags); sandals; a towering sand-colored pompadour. **The necklace:** a comically huge golden
 **scarab beetle** pendant, nearly the size of his head, on a heavy chain. He has to hold it up with both hands to draw
 dramatically, and it clonks against his knees when he moves. He narrates every play with total sincerity.
-Stick-figure version: tall thin figure, big pompadour shape, a gold scarab circle on the chest, cards fanned in one hand.
+Low-poly version: extra-long thin limb prisms with a stoop, a tall wedge-shaped pompadour, a big gold scarab
+(a flattened gold ball with two wing plates) on the chest, and a fan of card quads in one hand.
 
 **Body:** physically weak. HP 22, guard 4. His own strikes are feeble (**Deck Slap**: Jab with 1 damage). He wins through
 cards. Core moves (Hold, Step, Guard) stay available, so he is never stuck.
@@ -898,8 +909,9 @@ icon and schedule above each guardian, and a Command button. Card text uses the 
 
 **Look:** huge, muscular, cheerful, wide-eyed; a sleeveless training gi in **teal and gold** with a rope belt, wristbands,
 bare feet, wild black hair, and a **long monkey tail** that waves when he's happy. Always hungry. His name nods to the
-ancient Monkey King legend. Stick-figure version: broad shoulders (thicker lines), spiky hair shape, a curling tail line,
-an aura drawn as layered glowing outlines.
+ancient Monkey King legend. Low-poly version: thicker limb prisms and broad shoulders, a spiky
+cluster of black cones for hair, a curling tail made of a short chain of prisms, and an aura of dithered, see-through
+shells around the body that grow with Ki. Forms change his markings (texture), eyes, skin color and aura, never his hair.
 
 **Body:** HP 34, guard 6. Strong, straightforward martial-arts strikes (rapid punches, a rising kick, a tail sweep).
 
@@ -945,8 +957,9 @@ and hair shape, so the forms here change his markings, aura shape, eyes and skin
 
 **Look:** an ordinary, unshaven guy in his thirties; a battered **leather jacket**, **boxer shorts** with a loud cartoon
 hot-dog print, untied work boots, no pants, and a permanently exasperated expression. A small **floating camera orb**
-follows him everywhere (it represents the audience; it doesn't fight or talk). No animal companion. Stick-figure version:
-jacket outline with a popped collar, boxer-shorts rectangle, chunky boots, the orb bobbing above.
+follows him everywhere (it represents the audience; it doesn't fight or talk). No animal companion. Low-poly version:
+a boxy jacket with a popped collar, boxer shorts with a tiny hot-dog texture, chunky boots, and the camera orb (a small
+ball with a glowing lens) bobbing above.
 
 **Body:** HP 30, guard 6. A dirty street brawler: big **kicks** are his best moves (*Steel-Toe Punt*, *Dropkick*,
 *Curb Stomp*, which is `otg`), plus clumsy punches.
@@ -1022,154 +1035,159 @@ rules in 9.3.
 
 ---
 
-## 10. Art direction (placeholder, but deliberate)
+## 10. Art direction: pseudo-PlayStation 1
 
-### 10.1 Mood
+### 10.1 Mood and style
 
-The goal is an **80s fantasy paperback cover or tabletop module** look, made from simple shapes: heroic silhouettes against
-huge sunsets, deep purple and teal shadows, burnt orange and magenta skies, chrome-gold titles, and a dithered, airbrushed
-feel. **Fighters, effects and all UI widgets are drawn in code.** Painted still images (backgrounds, the title screen, the
-Hearth, the map, portraits and charm icons) are in `assets/art/`; see Section 10.6. Every image has a code-drawn fallback.
+The game looks like a **mid-90s PlayStation 1 game set in an 80s fantasy world**: low-poly jointed fighters on small
+low-poly stages, rendered at a low resolution and scaled up with chunky pixels, with the period's tell-tale flaws done on
+purpose: vertices that snap and wobble, textures that warp across big polygons, flat shading, distance fog, and colors
+crushed to 15 bits with ordered dithering. The world keeps the 80s fantasy mood: burning sunsets, purple mountains, teal
+shadows, horned helmets, capes and chrome-gold titles.
+
+**Everything is drawn in code.** There are no image files: models are built from primitive shapes, and textures are small
+images painted by code at boot. `assets/` holds only fonts (and, later, generated audio if needed).
+
+**Readability beats authenticity.** Perfect information (Section 2) comes first. Anything the player needs to read
+(danger cells, tick numbers, height icons, the timeline, damage numbers, text) is drawn crisply on top of the low-res
+scene, never warped, dithered or fogged. The PS1 effects apply only to the world.
+
+The style is a genre reference to the look of that era in general. Don't copy any specific game's models, stages, UI or
+textures (Section 0).
 
 ### 10.2 Palette (CSS variables in `style.css`; mirrored in `render/canvas.js`)
 
 | Name | Hex | Use |
 |---|---|---|
-| Night Violet | `#1b0f2e` | Deepest background, UI panels |
-| Dusk Purple | `#3d1f5c` | Distant mountains, panel borders |
+| Night Violet | `#1b0f2e` | Deepest background, UI windows, fog at night |
+| Dusk Purple | `#3d1f5c` | Distant mountains, window gradients |
 | Wizard Teal | `#1f6f78` | Cool shadows, the player's ghost tint |
-| Sunset Magenta | `#c2306e` | Sky gradient middle |
-| Ember Orange | `#f0803c` | Sky horizon, highlights |
-| Molten Gold | `#f5c542` | Titles, selected items, currency |
-| Bone | `#efe3c8` | Text, stick figures |
+| Sunset Magenta | `#c2306e` | Sky gradient middle, fog at dusk |
+| Ember Orange | `#f0803c` | Sky horizon, key light |
+| Molten Gold | `#f5c542` | Titles, selected items, cursor, currency |
+| Bone | `#efe3c8` | Text, the fighters' base color |
 | Blood Red | `#b3202a` | Danger cells, the enemy's ghost tint, damage |
 | Moss | `#5f8a3a` | Healing, positive deltas |
 
-### 10.3 Stick figures (`render/skeleton.js`, `render/poses.js`)
+Models and textures may use darker and lighter shades of these colors; after 15-bit quantization they will shift
+slightly, which is part of the look.
 
-- A skeleton of joints: head, neck, shoulders, elbows, hands, pelvis, knees, feet, plus a **weapon** attached to the leading
-  hand. A **pose** is a set of joint angles. Each move has keyframe poses for **windup** (startup), **strike** (active) and
-  **recover** (recovery); the renderer interpolates by `phaseTick / phaseLength` with ease-in-out. Add generic poses for
-  idle (a gentle breathing bob), guard-stand, guard-crouch, hitstun, blockstun, knockdown, airborne and KO.
-- Draw the body as 4 px "Bone" lines with round caps, the head as a circle, and a 1 px dark outline for contrast.
-- **Accessories show identity** (each is a few lines of path drawing): the Fighter has a headband with trailing tails and a
-  long staff; the Goblin has big ears and a dagger; the Skeleton has visible ribs and a pike; the Troll is scaled 1.4× and
-  hunched with a club; the Brigand has a cape and saber; the Warden has horns and a double axe.
-- **Ghost style:** the same figure at 40% alpha, tinted (teal for the player, red for the enemy), with a dashed outline.
-- The scale is chosen so one cell ≈ 70 px wide; a standing figure is ≈ 120 px tall.
+### 10.3 The low-poly renderer (`render/gfx3d.js`, `render/screen.js`, `render/meshes.js`, `render/textures.js`)
 
-### 10.4 Backgrounds (`render/background.js`)
+A small homemade software renderer on top of **Canvas 2D**. No WebGL, no libraries.
 
-**Normally the battle background is the painted image for the act** (`bg_act1/2/3.webp`, Section 10.6), drawn to fill the
-960×540 arena, with the 12 cell tiles drawn on top of its ground strip. The procedural version below is the **fallback**,
-used if an image fails to load, and in tests.
+- **Low-res frame buffer.** The world is drawn into an offscreen canvas of **480×270** (`LOW_RES` in `render/canvas.js`;
+  a tuning constant), then scaled ×2 to the 960×540 logical arena with image smoothing turned off.
+- **Fixed side camera.** A perspective camera looks at the fighting line from the side, slightly above it (about 8°
+  down, field of view about 40°). The 12 cells lie along the x axis on the ground plane (z = 0 is the fighting line). One
+  function, `projectCell(cell)`, gives each cell's screen quad; the world drawing and the crisp overlays both use it, so
+  they always line up. Zoom and camera moves are limited to the resolve animation (a small push-in on big hits) and are
+  turned off by "reduce motion".
+- **Vertex snapping.** Projected vertices are rounded to whole low-res pixels. This is what makes edges shimmer and
+  models wobble as they move.
+- **Painter's algorithm, no depth buffer.** Triangles are sorted back to front by average depth (an "ordering table"),
+  so the occasional sorting glitch at a joint is acceptable. Back faces are culled.
+- **Flat shading.** One directional key light (Ember Orange tint), one ambient term (Dusk Purple tint) and one rim light
+  from behind the camera so fighters separate from the background. One color per triangle.
+- **Affine texture mapping.** Textured triangles are drawn with `setTransform` + clip + `drawImage`, which is affine by
+  nature: textures warp on large polygons, just like the real thing. Ground and wall quads are subdivided a little to
+  keep the warp charming rather than confusing.
+- **Distance fog.** Triangles fade toward the act's fog color with depth.
+- **15-bit color and dithering.** After the world is drawn, the frame is quantized to 5 bits per channel with a 4×4
+  ordered (Bayer) dither, on the low-res `ImageData`.
+- **Semi-transparency** (ghosts, auras, fog banks) uses a 50% screen-door dither pattern rather than smooth alpha.
+- **Textures** are tiny (16×16 to 64×64) and painted by code at boot from the palette: grass, packed earth, stone,
+  bark, wood, cloth, parchment, metal. Nearest-neighbor only. Texture generation that needs variety uses the seeded RNG
+  from `core/rng.js` with a fixed seed, so it is identical every load.
+- **Pure where possible.** The math in `gfx3d.js` (matrices, projection, snapping, sorting, lighting, quantization and
+  dithering) works on plain arrays and never touches the DOM, so Node tests can check it (Section 13). Only the final
+  canvas calls live in `screen.js`.
+- **Static scenery is cached:** the stage behind the fighters is rendered once per battle into its own low-res buffer
+  and reused every frame, unless the camera moves.
+- **Budget:** about 300 triangles per fighter and 2,000 for a stage; 60 fps on an ordinary laptop.
 
-Fallback layers, from back to front: a sky gradient (Night Violet → Magenta → Ember Orange at the horizon) with a large pale sun or
-moon and soft bands; two mountain ridges (procedurally generated with the seed, Dusk Purple at two shades); an act-specific
-silhouette (a forest for Act 1, a ruined tower in fog for Act 2, a volcano with a castle for Act 3); then the ground strip
-with **12 cell tiles**, subtle checker dither, and numbers on hover. Apply an ordered-dither noise overlay at 6% alpha for the
-airbrushed print look. The scene is static per battle and cached to an offscreen canvas.
+### 10.4 Fighters: low-poly jointed figures (`render/skeleton.js`, `render/poses.js`, `render/fighterDraw.js`)
 
-### 10.5 UI styling
+- **The skeleton:** head, neck, shoulders, elbows, hands, pelvis, knees, feet, plus a **weapon** attached to the leading
+  hand. A **pose** is a set of joint angles (mostly in the side plane, with a little depth so limbs don't overlap
+  exactly). Each move has keyframe poses for **windup** (startup), **strike** (active) and **recover** (recovery); the
+  renderer interpolates by `phaseTick / phaseLength` with ease-in-out. Generic poses: idle (a gentle breathing bob),
+  guard-stand, guard-crouch, hitstun, blockstun, knockdown, airborne and KO.
+- **The body is a set of separate rigid parts, like early PS1 models:** each bone is a thin low-poly prism (4 to 6
+  sides), the head is a low-poly ball (about 20 faces), and the joints aren't welded, so small gaps and overlaps at the
+  elbows and knees are part of the charm. That keeps the "stick" in Stick and Poke.
+- **Accessories show identity** (each is a few primitive meshes attached to a bone, with a small texture or flat color):
+  the Fighter has a headband with two trailing tails and a long staff; the Goblin has big ears and a dagger; the Skeleton
+  has visible ribs and a pike; the Troll is scaled 1.4× and hunched with a club; the Brigand has a cape and saber; the
+  Warden has horns and a double axe. Capes and tails are short chains of quads that swing with the pose.
+- **Ghost style:** the same model drawn with the 50% screen-door dither, tinted (teal for the player, red for the enemy),
+  plus a crisp 1 px dashed outline in the overlay layer so ghosts stay readable on any stage.
+- **Scale:** one cell is about 70 px wide in the 960×540 arena; a standing figure is about 120 px tall.
+- An enemy's `look` (6.2) lists its colors, accessory meshes, weapon and scale. Homage characters describe their models
+  in their own sections (9.4–9.6).
 
-Panels are Night Violet with a **double gold border** and corner ornaments (CSS `border` + pseudo-elements). Titles use the
-display font, gold, with a vertical gradient and a dark drop shadow for an embossed chrome feel. Buttons look like engraved
-plaques. The title screen shows a big "STICK AND POKE" logo, drawn as styled text (not part of any image), in the empty
-upper third of `title.webp`.
+### 10.5 Stages and scenes (`render/background.js`)
 
-### 10.6 Painted art assets (`assets/art/`)
+Each act has a small low-poly stage, seen from the fixed battle camera. From back to front:
+- **Sky:** a full-screen gradient (Night Violet → Magenta → Ember Orange at the horizon) with soft dithered bands and a
+  large flat sun or moon billboard.
+- **Distant ridges:** two or three mountain-ridge meshes (shapes generated with the battle seed), in Dusk Purple shades,
+  mostly swallowed by fog.
+- **Act dressing:** Act 1 *the Wildwood*: cone-and-cylinder pines and a mossy rock; Act 2 *the swamp*: dead trees, a
+  leaning ruined tower in green fog and a green moon; Act 3 *the volcano*: a glowing volcano cone and a dark castle built
+  from boxes and cones. Stage features (18.6) add cliffs, cracked walls and pits.
+- **The ground:** a textured strip with **12 cell tiles**. The tiles and their gold separators are part of the world, but
+  their numbers, danger colors and hover highlights are drawn crisply in the overlay layer.
+- **Readability:** the scenery is drawn slightly darker and foggier than the fighters (about 25% toward the fog color),
+  so fighters, ghosts and danger cells stand out. Check every act with every ghost tint.
 
-The owner generated these images with an AI image tool from original prompts (no named artists or existing games). They were
-resized and compressed to WebP. The full-size originals are kept outside the repo.
+**Other scenes reuse the same renderer:**
+- **Title screen:** the Fighter, staff in hand and headband tails blowing, stands on a rock outcrop looking toward a
+  castle under a huge setting sun. The camera drifts slowly (no drift with "reduce motion"). The "STICK AND POKE" logo
+  is chrome-gold styled text in the empty upper third (10.6), and the menu sits in a PS1-style window below.
+- **The Hearth:** a low-poly mountain stronghold in side view (8.1). Each building is a small group of meshes. Its
+  clickable area is the screen rectangle of its projected meshes, computed by the renderer, not typed in by hand.
+  Hovering a building lights it with a gold rim and shows its name in a window. Buildings: Training Yard (fenced yard
+  with dummies), Weaponsmith (glowing forge), War Table (striped tent), Shrine of Masks (stone shrine), Quartermaster
+  (supply wagon), Chronicle Hall (stone cottage with lit windows), the Begin a Run stairs, and the campfire (class
+  select). The DOM bar along the top still has the Ember count and "Begin a Run", so everything works by keyboard.
+- **The run map:** a flat parchment texture painted by code (stains and creases from a fixed seed), drawn at low res with
+  the same dither. Nodes are small pixel icons; paths are dotted ink lines.
+- **Portraits** (`render/portrait.js`): close-up renders of a character's own model (head and shoulders, three-quarter
+  view) into a small low-res buffer, framed by a window border. Used for the enemy intent panel, battle intro cards, the
+  Chronicle bestiary, class select, the Shrine of Masks and the Ascendant's form badge. No separate portrait art.
+- **Charm icons** (`render/icons.js`): 16×16 pixel icons defined in code as rows of palette letters, drawn at an integer
+  scale. One per charm, all original. A charm without a custom icon gets a generic gem icon in its rarity color.
 
-**Loading rules**
-- `src/render/assets.js` holds a manifest (`id → relative path`), preloads every image on boot behind a short loading screen,
-  and exposes `getImage(id)`. It returns `null` if the image failed or hasn't loaded.
-- **Every consumer must handle `null`** by drawing its code fallback (the procedural sky, a colored panel with the enemy's
-  initial, a simple charm glyph). A missing or broken image must never break the game or throw.
-- Only use relative paths (`./assets/art/bg_act1.webp`).
-- `src/core/` must never import `render/assets.js`. Images are a rendering concern only.
-- New art follows the same naming, sizes and formats. If an image is added, add it to the manifest and to the table below.
+### 10.6 Menus and text (`style.css`)
 
-**Inventory**
+Menus look like **PS1-era RPG windows**, in the game's palette:
+- **Windows:** a vertical gradient fill (Dusk Purple at the top to Night Violet at the bottom), a 2 px bevelled border
+  (light gold top and left, dark bottom and right), and small square rivets at the corners. Window panels open with a
+  quick 3-frame grow (instant with "reduce motion").
+- **Cursor:** a small pointing-hand or arrow sprite next to the focused item, bobbing gently. Mouse hover and keyboard
+  focus move the same cursor. Selected items turn Molten Gold.
+- **Font:** a pixel-style font under the SIL OFL, self-hosted with its license next to it: **Pixelify Sans** (the
+  `@fontsource/pixelify-sans` npm package is a convenient source of the file: copy the file and license, don't add a
+  dependency). Fallbacks: **VT323**, then `monospace`. Use whole-pixel sizes, and a 1 px dark drop shadow on light text.
+- **The logo** "STICK AND POKE" stays in **Cinzel**, chrome-gold, with a vertical gradient and a dark drop shadow. It is
+  the only place Cinzel is used.
+- **Readable text setting:** Settings → "Readable text" switches all body text to **Alegreya** at a larger size, for
+  players who find the pixel font hard to read.
+- Buttons are small windows of their own. Numbers (HP, stamina, damage, frame data) use the pixel font with tabular
+  digits.
 
-| File | Size | Used for | Needed by |
-|---|---|---|---|
-| `bg_act1.webp` | 1920×1080 | Battle background, Act 1 (forest clearing at sunset) | M2 |
-| `bg_act2.webp` | 1920×1080 | Battle background, Act 2 (swamp under a green moon) | M7 |
-| `bg_act3.webp` | 1920×1080 | Battle background, Act 3 (volcano and dark castle) | M7 |
-| `title.webp` | 1920×1080 | Title screen; logo text goes in the empty upper third | M0 |
-| `hearth.webp` | 1920×1080 | Home base scene with clickable buildings | M6 |
-| `map_parchment.webp` | 1920×1080 | Run map background; draw nodes and paths in the empty middle | M5 |
-| `portrait_goblin/skeleton/troll/brigand/warden.webp` | 512×512 | Enemy intent panel, battle intro card, Chronicle bestiary | M3–M4 |
-| `portrait_fighter.webp` | 512×512 | Class select at the Hearth and Shrine of Masks | M6 |
-| `portrait_duelist.webp` | 512×512 | The Duelist: class select, Shrine of Masks, Chronicle | M12 |
-| `portrait_ascendant.webp` (+ `_kindled`, `_tempest`, `_ascended`) | 512×512 | The Ascendant and his three forms: class select, form badge in the HUD, Shrine form unlocks | M10 |
-| `portrait_contestant.webp` | 512×512 | The Contestant: class select, Shrine of Masks, Chronicle | M11 |
-| `portrait_rogue.webp`, `portrait_cardcaster.webp` | 512×512 | **Not matching the new roster** (made before the homage characters were decided). Keep them unused until the owner decides; the hooded card-caster could become a future original character. | — |
-| `charm_*.webp` (12) | 256×256, transparent | Charm icons in rewards, shops, the run HUD and tooltips | M5 |
+### 10.7 Rules for new art
 
-Charm file names map to charm ids in `data/charms.js`: `whetstone` → Whetstone Fragment, `boots` → Hare's-Foot Boots,
-`trollhide` → Troll-Hide Vest, `lantern` → Ember Lantern, `gauntlet` → Iron Gauntlet, `feather` → Raven Feather,
-`hourglass` → Cracked Hourglass, `wolftooth` → Wolf-Tooth Necklace, `purse` → Gilded Purse, `stone` → Stone of the Patient,
-`buckler` → Dragon-Scale Buckler, `spade` → Gravedigger's Spade. Charms without art use the code fallback.
-
-**Battle background placement.** Draw the image to cover the full 960×540 arena. Its ground strip is roughly the bottom
-20–25% of the image. Put the fighters' feet baseline at **y ≈ 450** (of 540) and draw the 12 cell tiles as a translucent
-band (Night Violet at 35% alpha, gold 1 px separators) from y ≈ 440 to 470 so cells stay readable on any background. Darken
-the image with a 25% Night Violet overlay during battle so the stick figures, ghosts and danger cells stand out, and add a
-2 px dark outline to the stick figures. Check the readability of ghosts and danger cells on all three acts.
-
-**Hearth hotspots** (approximate rectangles in the image's 1920×1080 coordinates: `x1, y1 – x2, y2`; scale with the image
-and tune by eye in M6). Hovering a hotspot highlights it with a soft gold glow and shows the building's name.
-
-| Building | Area in the image | Rectangle |
-|---|---|---|
-| Training Yard | Fenced yard with dummies and target, left | 0, 630 – 575, 990 |
-| Weaponsmith | Glowing forge | 410, 440 – 780, 770 |
-| War Table | Large striped tent | 890, 490 – 1260, 795 |
-| Shrine of Masks | Carved stone shrine | 1315, 410 – 1495, 715 |
-| Quartermaster | Supply wagon | 1180, 715 – 1575, 930 |
-| Chronicle Hall | Stone cottage with lit windows, right | 1510, 330 – 1890, 740 |
-| **Begin a Run** | Stone stairs leading down, bottom center | 650, 900 – 830, 1080 |
-| Class select | Campfire (opens the class picker) | 715, 685 – 1040, 880 |
-
-The Ember count and a "Begin a Run" button also appear in a DOM bar along the top of the screen, so every action is reachable
-without hunting for hotspots (and by keyboard).
-
-### 10.7 Homage character portraits (done)
-
-These six portraits were generated on 2026-12-09 with Gemini's image model (`gemini-3-pro-image`) through the API, using
-`portrait_fighter` and `portrait_goblin` as style references, and the base Ascendant as the character reference for his
-forms. They're in `assets/art/` and listed in 10.6. The prompts below were used, and are kept for regenerating or
-for new art in the same style.
-
-**Generating more art:** this cloud environment has a Gemini API key saved as a network secret for
-`generativelanguage.googleapis.com` (header `x-goog-api-key`), so an agent here can call the API directly. Always send
-existing art as a style reference, follow homage rule 7, and check each result before adding it.
-
-Original prompts:
-
-Generate these with the same Gemini workflow (same style rules, upload `bg_act1` as the style reference). **Don't name the
-source characters or works in the prompts** (homage rule 7). Square, 1:1, bust portrait, plain flat dark violet
-(#1b0f2e) background, same style as the existing portraits:
-
-- `portrait_duelist`: *a very tall, lanky teenage boy with a towering sand-colored pompadour, wearing an open school blazer
-  over a lapis-blue-and-gold Egyptian-pattern hoodie, wearing an absurdly huge golden scarab-beetle pendant on a heavy chain,
-  dramatically holding up a fan of glowing playing cards, intensely sincere expression.*
-- `portrait_ascendant`: *a huge, muscular, cheerful young martial artist with wild black hair and a long brown monkey tail
-  curling over his shoulder, wearing a sleeveless teal-and-gold training gi with a rope belt and wristbands, a faint glowing
-  aura, a big friendly grin.*
-- `portrait_ascendant_kindled`, `_tempest`, `_ascended`: *the same martial artist, hair unchanged, with glowing orange
-  tattoo-like markings and drifting ember sparks / with a swirling storm-cloud aura, glowing white eyes and a crackling
-  tail / with pale carved-stone skin split by glowing gold cracks, floating slightly above the ground.*
-- `portrait_contestant`: *an unshaven, tired-looking man in his thirties wearing a battered leather jacket and boxer
-  shorts with a cartoon hot-dog print, untied work boots, no pants, with a small glowing floating camera orb beside his
-  head, deeply exasperated expression.*
-
-Then process them like the others (512×512 WebP in `assets/art/`) and add them to the inventory table.
+- New models, textures and icons are built in code from the palette and follow 10.3–10.6. Don't add image files.
+  If the owner later wants hand-made pixel textures, add a decision record first.
+- Homage characters follow homage rule 7: design notes, code comments and data describe the **archetype** only and never
+  name the source character or work.
+- The painted WebP images used before 2026-12-09 were removed when the style changed (see `docs/DECISIONS.md`). They
+  are still in Git history (`git log --diff-filter=D -- assets/art`) but are not part of the game.
 
 ---
+
 
 ## 11. Audio (optional, Milestone 9)
 
@@ -1193,7 +1211,7 @@ saved setting.
 
 ## 13. Testing requirements
 
-Run with `npm test` (`node --test tests/`). Minimum tests by the end of Milestone 6:
+Run with `npm test` (`node --test "tests/**/*.test.js"`). Minimum tests by the end of Milestone 6:
 
 **Engine**
 1. Determinism: the same initial state + the same choices → identical frames (deep-equal) across 100 random seeds.
@@ -1223,6 +1241,11 @@ Run with `npm test` (`node --test tests/`). Minimum tests by the end of Mileston
 16. Save round-trip: serialize → deserialize → deep-equal; migration from every older version fixture.
 17. Embers are banked on both victory and defeat.
 
+**Renderer** (the pure math in `render/gfx3d.js`; no DOM)
+19. `projectCell` is monotonic: cell 0 is left of cell 1 … cell 11, all inside the arena, for the battle camera.
+20. Vertex snapping returns whole pixels, and the painter's sort orders triangles back to front.
+21. 15-bit quantization with the 4×4 dither is deterministic and maps each palette color to the same output every time.
+
 **Browser smoke test** (in CI, using Playwright with the preinstalled Chromium if available; otherwise a documented manual
 checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the end with the keyboard, check for no console errors.
 
@@ -1251,10 +1274,19 @@ Always follow the latest version of this spec, and stop for owner feedback after
 ### M0 — Scaffold and deploy
 - Create the layout from 1.2 (empty modules with `// @ts-check` and a header comment), `index.html` with a canvas and DOM
   root, `style.css` with the palette variables, `package.json`, the workflow, `README.md`, `STATUS.md`, `DECISIONS.md`.
-- `render/assets.js` with the manifest and preloading (10.6). The title screen shows "STICK AND POKE" in gold over
-  `title.webp` (falling back to a gradient sunset), with a "Begin" button that does nothing yet.
+- The title screen shows "STICK AND POKE" in gold over a sunset drawn in code, with a "Begin" button that does nothing yet.
 - One passing placeholder test.
 - **Done when:** `npm test` passes, the page loads locally with no console errors, the workflow file is valid.
+- *Done 2026-12-09. Amended the same day for the PS1 style: the painted images and their loader were removed.*
+
+### M0b — The PS1 renderer and title scene
+- `render/canvas.js`, `gfx3d.js`, `screen.js`, `meshes.js`, `textures.js` (10.3); the skeleton and low-poly body parts
+  with the Fighter's model and idle pose (10.4).
+- The title screen becomes the low-poly scene from 10.5, with the logo and a PS1-style window (10.6) holding the
+  "Begin" button. Add the pixel font.
+- Tests 19–21 from Section 13.
+- **Done when:** the title scene renders at a steady frame rate with no console errors, the PS1 effects (snapping,
+  affine warp, fog, 15-bit dither) are visible, "reduce motion" stops the camera drift, and tests 19–21 pass.
 
 ### M1 — Headless combat engine
 - `rng.js`, `battleState.js`, `sim.js`, `rules.js`, `moves.js`, `preview.js`, plus `moves.core.js` and the Fighter
@@ -1265,8 +1297,9 @@ Always follow the latest version of this spec, and stop for owner feedback after
 - **Done when:** all of them pass. No rendering in this milestone.
 
 ### M2 — Battle screen with ghost previews (against a training dummy)
-- Canvas scaling, background, skeleton and poses for the Fighter's 6 starting moves and the generic poses, danger cells,
-  the timeline strip, the move bar with params, the summary line, commit, the resolve animation.
+- The Act 1 stage (10.5), the training dummy's model, poses for the Fighter's 6 starting moves and the generic poses,
+  ghosts, danger cells and the crisp overlay layer, the timeline strip, the move bar with params, the summary line,
+  commit, the resolve animation, all in PS1-style windows.
 - The enemy is a **training dummy** (HP 99) with a scripted cycle: Hold → Poke → Shin Rake → Collar Grab.
 - **Done when:** you can play the dummy with mouse and keyboard; hovering each move shows the correct ghost; scrubbing works;
   the timeline matches the frames.
@@ -1297,7 +1330,7 @@ Always follow the latest version of this spec, and stop for owner feedback after
   Hearth upgrades → new run works.
 
 ### M7 — Acts 2 and 3
-- Hazard cells; the Act 2 and Act 3 enemies, elites and bosses from 6.4 with full numbers; act-specific backgrounds; the
+- Hazard cells; the Act 2 and Act 3 enemies, elites and bosses from 6.4 with full numbers; the Act 2 and Act 3 stages; the
   remaining charms (16+ total); a run victory after the Ember Wyrm.
 - **Done when:** a full 3-act run is winnable by a skilled player; the fuzz test passes for every enemy.
 
@@ -1313,7 +1346,8 @@ Always follow the latest version of this spec, and stop for owner feedback after
 - Record the results in `docs/STATUS.md`.
 
 ### M9 — Juice, accessibility and polish
-- Hit-stop, shake, particles, callouts, WebAudio sounds, settings for them; a color-blind-safe check of every telegraph;
+- Hit-stop, shake, particles, callouts, WebAudio sounds, settings for them; a pass over every model's detail and
+  textures; the "Readable text" setting; a color-blind-safe check of every telegraph;
   full keyboard play; focus outlines; a basic touch layout (move bar wraps; tap to preview, tap again to commit); a loading
   state; a credits screen listing font licenses.
 
@@ -1490,9 +1524,9 @@ a sneer, slicked-back pale hair, a fancy rapier with a jewel in the pommel.
 - **He remembers:** before and after each fight he says one line picked from data by conditions about the meta history:
   your class, the last result between you, how many times you've beaten him, what killed you last run ("A *goblin*? You
   lost to a *goblin*?"), your heat level, and whether you used a move he taught you to fear. Write at least 40 lines.
-- **Rivalry Settled:** beating him at level 5 in Act 3 plays a short epilogue scene (painted portrait + text). He
+- **Rivalry Settled:** beating him at level 5 in Act 3 plays a short epilogue scene (a close-up render of his model + text). He
   grudgingly hands over his legendary move **Vale's Gambit**, which is unlocked for every character from then on.
-- **Art needed:** `portrait_rival` (add the prompt to Section 10.7 when building it).
+- **Art needed:** his model and `look` (10.4); his portrait is rendered from it (10.5).
 
 ### 18.5 Heat levels (unlocked by your first full victory)
 
@@ -1537,7 +1571,8 @@ on one side, a lava pit), *Castle Gate* (breakable walls on both sides). Bosses 
 - **AI:** add conditions `foeNearCliff` and `selfNearCliff`. Most enemies avoid standing next to a cliff; `reckless`
   enemies don't.
 - **Charm:** *Grappling Hook*: once per fight, a ring-out leaves you on the last cell at 1 HP instead.
-- **Art:** cliff edges, cracks and pits are drawn in code over the painted backgrounds.
+- **Art:** cliff edges, cracked walls and pits are low-poly parts of the stage (10.5); the crack meter is drawn in the
+  crisp overlay layer.
 
 ### 18.7 Move fusion
 

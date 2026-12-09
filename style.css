@@ -64,39 +64,6 @@ body {
   height: 100%;
 }
 
-/* Loading screen */
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1.2cqw;
-  background: var(--night-violet);
-}
-
-.loading-label {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 2cqw;
-  letter-spacing: 0.3em;
-  color: var(--molten-gold);
-}
-
-.loading-bar {
-  width: 30cqw;
-  height: 0.6cqw;
-  border: 1px solid var(--molten-gold);
-  background: var(--dusk-purple);
-}
-
-.loading-fill {
-  width: 0;
-  height: 100%;
-  background: linear-gradient(90deg, var(--ember-orange), var(--molten-gold));
-  transition: width 120ms linear;
-}
-
 /* Title screen */
 .title-backdrop {
   position: absolute;
@@ -105,7 +72,7 @@ body {
   height: 100%;
 }
 
-/* Chrome-gold logo, placed in the empty upper third of title.webp. */
+/* Chrome-gold logo in the upper third of the title screen. */
 .logo {
   position: absolute;
   top: 6%;
@@ -184,5 +151,5 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-fill, .plaque { transition: none; }
+  .plaque { transition: none; }
 }

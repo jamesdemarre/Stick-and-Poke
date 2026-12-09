@@ -1,13 +1,17 @@
 // @ts-check
 /**
- * Canvas sizing, DPR and the logical 960×540 coordinate space.
+ * Canvas sizing, DPR, the logical 960×540 coordinate space and the low-res world buffer size.
  * The palette (Section 10.2) mirrors the CSS variables in style.css and is used from M0.
- * Sizing and DPR handling are planned for milestone M2. See docs/GAME_SPEC.md, Section 5.4, 10.2.
+ * Sizing and DPR handling are planned for milestone M0b. See docs/GAME_SPEC.md, Section 5.4, 10.2, 10.3.
  */
 
 /** Logical drawing size. */
 export const LOGICAL_WIDTH = 960;
 export const LOGICAL_HEIGHT = 540;
+
+/** Size of the low-res buffer the world is drawn into before the ×2 upscale (Section 10.3). */
+export const LOW_RES_WIDTH = 480;
+export const LOW_RES_HEIGHT = 270;
 
 /** Palette, mirrored from the CSS variables in style.css. */
 export const PALETTE = Object.freeze({

@@ -1,20 +1,19 @@
 // @ts-check
 /**
- * Title screen: the painted title image (or a code-drawn sunset if it is missing),
- * the "STICK AND POKE" logo as styled text in the empty upper third, and a Begin button.
- * See docs/GAME_SPEC.md, Section 10.5, 10.6 and M0.
+ * Title screen: a sunset drawn in code, the "STICK AND POKE" logo as styled text in the
+ * upper third, and a Begin button. M0b replaces the sunset with the low-poly title scene.
+ * See docs/GAME_SPEC.md, Section 10.5, 10.6, M0 and M0b.
  */
 
-import { getImage } from '../render/assets.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, PALETTE } from '../render/canvas.js';
 
 /**
- * Draws the code fallback: a gradient sunset with a pale sun and two mountain ridges.
+ * Draws a gradient sunset with a pale sun and two mountain ridges.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} w
  * @param {number} h
  */
-export function drawSunsetFallback(ctx, w, h) {
+export function drawSunset(ctx, w, h) {
   const horizon = h * 0.72;
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, PALETTE.nightViolet);
@@ -64,16 +63,7 @@ export function titleScreen(root) {
   backdrop.width = LOGICAL_WIDTH * 2;
   backdrop.height = LOGICAL_HEIGHT * 2;
   const ctx = backdrop.getContext('2d');
-  const img = getImage('title');
-  if (ctx) {
-    if (img) {
-      ctx.drawImage(img, 0, 0, backdrop.width, backdrop.height);
-      backdrop.dataset.source = 'image';
-    } else {
-      drawSunsetFallback(ctx, backdrop.width, backdrop.height);
-      backdrop.dataset.source = 'fallback';
-    }
-  }
+  if (ctx) drawSunset(ctx, backdrop.width, backdrop.height);
   backdrop.setAttribute('aria-hidden', 'true');
 
   const logo = document.createElement('h1');

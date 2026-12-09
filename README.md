@@ -5,8 +5,9 @@ fully solvable puzzle: the enemy's next move is telegraphed before you choose, a
 ghost preview of exactly what will happen, tick by tick, before you commit. Fights are strung together into roguelite
 runs across a branching map. Between runs you return to the Hearth, spend Embers on permanent upgrades, new moves and
 new classes, and change your moveset. You start as an original Fighter; every unlockable character is an affectionate
-homage to a famous fighter archetype from fiction, each with a completely different way to play. The look is stick
-figures against an 80s fantasy paperback cover: burning sunsets, purple mountains and chrome-gold lettering.
+homage to a famous fighter archetype from fiction, each with a completely different way to play. It looks like a
+mid-90s PlayStation 1 game set in an 80s fantasy world: low-poly jointed stick fighters, chunky pixels, wobbly vertices
+and dithered sunsets, all drawn in code.
 
 **Play it:** https://jamesdemarre.github.io/Stick-and-Poke/ (not published yet; run it locally for now)
 
@@ -43,4 +44,4 @@ repository, *Settings → Pages → Build and deployment → Source* must be set
 
 - Fonts: [Cinzel](assets/fonts/Cinzel-OFL.txt) and [Alegreya](assets/fonts/Alegreya-OFL.txt), both under the SIL Open
   Font License.
-- Painted art in `assets/art/` was made for this project by the owner from original prompts.
+- All art is drawn in code; the game ships no image files.

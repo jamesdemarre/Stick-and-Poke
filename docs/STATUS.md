@@ -2,30 +2,31 @@
 
 ## Current milestone
 
-**M0 — Scaffold and deploy: done** (2026-12-09). Waiting for owner review before starting M1.
+**M0 — Scaffold and deploy: done** (2026-12-09), then amended the same day for the new **pseudo-PS1 art style**
+(see `docs/DECISIONS.md`). Waiting for owner review. Next up is **M0b — the PS1 renderer and title scene**.
 
 ## Done
 
 ### M0 — Scaffold and deploy
-- `index.html` (stage, arena canvas, screen root, loading screen), `style.css` (palette variables from Section 10.2,
-  self-hosted Cinzel and Alegreya, plaque buttons), `package.json` (ES modules, `npm test`, no dependencies).
-- `src/main.js` boots: preloads all art behind a loading bar, builds the router, shows the title screen.
-- `src/ui/router.js`: one screen at a time, with cleanup.
-- `src/render/assets.js`: manifest of all 32 images, `preloadAll()` (never rejects; 8 s cap) and `getImage(id)`, which
-  returns `null` for failed, unloaded or unknown images.
-- `src/render/canvas.js`: logical size and the palette mirror (the rest is M2).
-- `src/ui/title.js`: "STICK AND POKE" as chrome-gold styled text over `title.webp`; a code-drawn sunset if the image is
-  missing; a "Begin" button that does nothing yet.
-- Placeholder modules for the rest of the layout in Section 1.2 (added the missing `data/tuning.js`,
-  `data/puzzles/firstSteps.js`, `platform/storage.js` and `platform/codec.js`).
-- `.github/workflows/pages.yml`: tests on Node 22, then deploy to GitHub Pages.
-- Tests (`tests/`): every manifest image exists and every art file is listed; `getImage` returns null when not loaded;
-  `@ts-check` headers; purity of `src/core` and `src/data`; relative paths only; router behavior; `package.json` shape.
+- `index.html` (stage, arena canvas, screen root), `style.css` (palette variables from Section 10.2, self-hosted Cinzel
+  and Alegreya, placeholder buttons), `package.json` (ES modules, `npm test`, no dependencies).
+- `src/main.js` builds the router and shows the title screen; `src/ui/router.js` shows one screen at a time.
+- `src/ui/title.js`: "STICK AND POKE" as chrome-gold styled text over a sunset drawn in code; a "Begin" button that
+  does nothing yet. M0b replaces the sunset with the low-poly scene and the button with a PS1-style window.
+- `src/render/canvas.js`: logical size, the low-res buffer size and the palette mirror.
+- Placeholder modules for the whole layout in Section 1.2, including the new renderer files.
+- `.github/workflows/pages.yml`: tests on Node 22 on every push; deploying is manual (see Publishing).
+- Tests (`tests/`): every module in the spec layout exists; no image files are shipped; every font has its license;
+  `@ts-check` headers; purity of `src/core` and `src/data`; relative paths only; the router; `package.json` shape.
+
+### Amended for the PS1 style
+- Removed the 32 painted images, the image loader (`render/assets.js`) and the loading screen.
+- Rewrote the spec for the new style (Section 10 and the places listed in `docs/DECISIONS.md`).
 
 ### Checked in the browser (Playwright, Chromium)
-- Served under `/Stick-and-Poke/` like GitHub Pages: no console errors, title image and logo render, fonts load.
-- With `title.webp` returning 404, and with every image blocked: no page errors, the sunset fallback is drawn.
-- Narrow portrait window: the 16:9 stage letterboxes correctly.
+- Served under `/Stick-and-Poke/` like GitHub Pages: no console errors or warnings, no failed requests, the title and
+  fonts render, and the 16:9 stage letterboxes in a narrow window.
+- The optional TypeScript check (Section 1.1) passes with no errors.
 
 ## Publishing (not live yet, by choice)
 
@@ -36,8 +37,8 @@
 
 ## Next
 
-- **M1 — Headless combat engine** (after owner review of M0).
+- **M0b — The PS1 renderer and title scene** (after owner review of M0), then **M1 — Headless combat engine**.
 
 ## Known issues
 
-- None. The optional TypeScript check (Section 1.1) passes with no errors.
+- None.

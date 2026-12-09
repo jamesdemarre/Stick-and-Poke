@@ -2,6 +2,26 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — Art style: pseudo-PlayStation 1, everything drawn in code
+
+The owner moved the game away from the AI-generated painted images and toward a **pseudo-PS1 look**. Choices made:
+
+- **Rendering:** a small homemade low-poly renderer on **Canvas 2D** (no WebGL): a 480×270 world buffer scaled ×2,
+  vertex snapping, painter's sort, flat shading, affine texture warp, distance fog, 15-bit color with 4×4 ordered
+  dither. Its math lives in `render/gfx3d.js`, free of the DOM, so Node can test it. Readable information (telegraphs,
+  numbers, text) is drawn crisply on top and never gets the PS1 effects.
+- **Fighters:** low-poly **jointed figures** made of separate rigid parts (thin prisms and a ball head), which keeps
+  the "stick" figure idea and the planned skeleton-and-poses system.
+- **The 32 painted images were removed** from the repo and the game, with their loader (`render/assets.js`) and the
+  Gemini art workflow in the spec. They remain in Git history. Portraits are now close-up renders of each model; charm
+  icons are 16×16 pixel icons defined in code; the map's parchment is a texture painted by code.
+- **Menus:** PS1-era RPG windows (gradient fill, bevelled border, bobbing cursor) with a pixel font (Pixelify Sans,
+  OFL). Cinzel stays for the logo only. Alegreya stays as the "Readable text" accessibility setting.
+- **New milestone M0b** (the renderer and a low-poly title scene) goes between M0 and M1, so the new look can be
+  checked early and on its own. M1 (the headless engine) doesn't depend on it.
+- Spec sections changed: 0, 1.1, 1.2, 1.3, 6.2, 8.1, 9.3 (rule 7), 9.4–9.6, all of 10, 13 (renderer tests 19–21),
+  15 (M0, M0b, M2, M7, M9), 18.4, 18.6.
+
 ## 2026-12-09 — Deploys are manual while the repo is private
 
 The owner is keeping the repository private and checking milestones locally for now. Pages on a private repository
