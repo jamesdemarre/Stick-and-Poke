@@ -2,7 +2,7 @@
 
 A single-player, turn-based 2D fighting game with roguelite runs that plays in the browser and is hosted on GitHub Pages.
 
-- **The full spec is `docs/GAME_SPEC.md`.** Read it before working. Build the milestones in Section 15, in order.
+- **The full spec is `docs/GAME_SPEC.md`.** Read it before working. Build the milestones in Section 15 (M0–M13), then Section 18.9 (M14–M21), in order. Section 18.0 lists engine requirements that start in M1.
 - Track progress in `docs/STATUS.md` and record design decisions in `docs/DECISIONS.md`.
 - Plain JavaScript ES modules, HTML and CSS. No build step and no runtime dependencies. Use JSDoc with `// @ts-check`.
 - `src/core/` and `src/data/` are pure: no DOM, no `Math.random`, no `Date`. All randomness goes through the seeded RNG in state.

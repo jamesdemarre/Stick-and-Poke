@@ -78,6 +78,14 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   ├── run.js             # run state: map generation, node resolution, rewards
 │   │   ├── meta.js            # home base progression, unlocks, currency
 │   │   ├── save.js            # serialize/deserialize/migrate (storage-agnostic)
+│   │   ├── hash.js            # canonical-JSON FNV-1a state hash (replays, desync checks)
+│   │   ├── replay.js          # record / encode / decode / verify replays (Section 18.3)
+│   │   ├── daily.js           # daily challenge seed and rules (18.1)
+│   │   ├── puzzle.js          # puzzle setup, goals, verification (18.2)
+│   │   ├── rival.js           # rival progression and dialogue selection (18.4)
+│   │   ├── heat.js            # heat modifiers (18.5)
+│   │   ├── stages.js          # arena edges, ring-outs, breakable walls (18.6)
+│   │   ├── fusion.js          # move fusion rules (18.7)
 │   │   └── classes/
 │   │       ├── classApi.js    # the ClassModule interface (Section 9)
 │   │       ├── fighter.js     # launch class
@@ -94,7 +102,12 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   ├── enemies.act3.js
 │   │   ├── charms.js
 │   │   ├── events.js
-│   │   └── hearth.js          # home-base buildings and upgrade costs
+│   │   ├── hearth.js          # home-base buildings and upgrade costs
+│   │   ├── stages.js          # stage definitions per act
+│   │   ├── heat.js            # the 10 heat modifiers
+│   │   ├── fusionTraits.js    # what each move can donate in a fusion
+│   │   ├── rival.js           # rival kit, levels, dialogue lines
+│   │   └── puzzles/           # one JSON file per puzzle chapter
 │   ├── render/                # Canvas drawing only; reads state, never mutates it
 │   │   ├── assets.js          # image manifest, preloading, getImage(id) → image or null
 │   │   ├── canvas.js          # sizing, DPR, logical 960×540 coordinate space
@@ -119,6 +132,12 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   ├── event.js
 │   │   ├── runEnd.js          # victory / defeat summary
 │   │   ├── settings.js
+│   │   ├── mainMenu.js        # Continue / New Run / Daily / Puzzles / Versus / Replays / Settings
+│   │   ├── daily.js
+│   │   ├── puzzles.js
+│   │   ├── replayViewer.js
+│   │   ├── versus.js          # setup, pass-the-device screens
+│   │   ├── fusion.js
 │   │   └── tooltip.js
 │   └── platform/
 │       ├── storage.js         # localStorage wrapper (the only file that touches it)
@@ -152,7 +171,8 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 1. **Perfect information.** At every decision you can see everything that will happen up to the next point where somebody
    has to make a new choice: what the enemy has committed to, when its attack becomes active, which cells it will hit, at
    what height, and for how much damage. Randomness, where it exists (later classes), is **rolled and shown before you
-   choose**, never after.
+   choose**, never after. **The only exception is Local Versus mode (18.8)**, where two humans pick in secret at the same
+   time; everything else (frame data, loadouts, resources) stays visible there too.
 2. **Chess-like exchanges with a fighting-game feel.** Time moves in **ticks**. Moves have startup, active and recovery
    ticks; hitstun and blockstun create **advantage** (who acts first next). Spacing, heights (low/overhead/mid), throws,
    guards, parries, armor, knockback and walls all matter.
@@ -173,7 +193,9 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 
 ### 3.1 Arena
 
-- The arena is a horizontal line of **`ARENA_WIDTH = 12` cells**, numbered `0`–`11`. Cells `0` and `11` are next to the walls.
+- The arena is a horizontal line of **`ARENA_WIDTH = 12` cells** by default, numbered `0`–`11`. Cells `0` and `11` are next
+  to the edges. **The width and the type of each edge come from the stage** (`state.stage`, Section 18.6), so never
+  hard-code 12 or assume walls; read `state.stage.width` and `state.stage.edges`.
 - The player starts at cell `3` facing right; the enemy starts at cell `8` facing left (distance 5). Bosses can override this.
 - Only one grounded fighter can occupy a cell. Airborne fighters may pass over a grounded one (Section 4.4).
 - **Distance** `d = |enemy.pos − player.pos|`. Adjacent means `d = 1`.
@@ -1188,6 +1210,7 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
 - `rng.js`, `battleState.js`, `sim.js`, `rules.js`, `moves.js`, `preview.js`, plus `moves.core.js` and the Fighter
   starting loadout and the Goblin in data.
 - Implement 4.1–4.5 and 4.8 fully (projectiles and hazards may wait for M4).
+- **Build in the early-architecture requirements from 18.0 now** (controllers, stage object, choice log, state hash).
 - Tests 1–12 from Section 13.
 - **Done when:** all of them pass. No rendering in this milestone.
 
@@ -1297,3 +1320,210 @@ Before adding content, check:
 | OTG | "Off the ground": an attack that can hit a knocked-down fighter. |
 | Homage character | An original unlockable character that nods to a famous fiction archetype (Section 9.3). |
 | Entity | A non-fighter object on the board: a guardian, crate or bomb (Section 9.8). |
+| Stage | The arena for one fight: its width, edge types (wall, cliff, breakable) and features (18.6). |
+| Ring-out | Being knocked past a cliff edge: an instant KO. |
+| Heat | Optional stacking difficulty levels unlocked after the first win (18.5). |
+| Replay | The setup plus every choice; replays a fight exactly (18.3). |
+| Fusion | Combining a base move with one trait from a donor move (18.7). |
+
+---
+
+## 18. Extra modes and features (approved by the owner)
+
+The owner approved these eight additions. Build them after the core game unless a milestone says otherwise. Two ideas were
+**considered and declined**: assist calls (calling another character in mid-fight) and a cosmetic shop. Don't add them.
+
+### 18.0 Early-architecture requirements (build these into M1–M5 so nothing needs rewriting later)
+
+| Requirement | Why | When |
+|---|---|---|
+| Each fighter has `controller: 'human' \| 'ai'`. Halting rules (4.5) are written in terms of controllers: the sim halts when any **human**-controlled fighter becomes actionable; AI-controlled fighters with nothing queued ask their AI (live) or mark a horizon (preview). | Local Versus has two human fighters. | M1 |
+| `state.stage = {id, width, edges: {left, right}, features: []}`. The default stage is width 12 with two `wall` edges. All movement, knockback and hit code reads the stage. | Ring-outs, breakable walls, bridges. | M1 |
+| Every committed choice is appended to `state.choiceLog` as `{turn, fighterId, moveId, params}`. | Replays and puzzles. | M1 |
+| `core/hash.js`: a stable hash of canonical JSON (sorted keys) for any state. | Replay verification, desync detection, tests. | M1 |
+| A battle can be created from a **complete, self-contained setup object** (stage, fighters with loadouts/charms/statuses, enemy, seed), and the run layer only *builds* that object. | Replays, puzzles and versus all start battles without a run. | M3 |
+| Map nodes carry a `stageId` and the node-type list is data-driven. | Stage icons on the map; Rival and Forge Altar nodes. | M5 |
+| The main menu (title screen) lists modes, with unbuilt ones hidden. | Daily, Puzzles, Versus, Replays. | M6 |
+
+### 18.1 Daily Challenge
+
+- **One fixed run per day, identical for every player.** The seed is `daily-YYYY-MM-DD` using the **UTC** date. The date is
+  read in `platform/` and passed into `core/daily.js` (core never reads the clock).
+- **Equal footing:** daily runs ignore Hearth upgrades and use base stats. The character is picked by the day's seed from
+  all *built* characters (even ones the player hasn't unlocked; they're "on trial" for the day). One **daily modifier** is
+  also picked from the Heat list (18.5) and shown up front.
+- **One scored attempt per day.** The player can replay it afterward, marked "practice". The result is stored in the save.
+  Completing it gives +5 Embers (once per day).
+- **Share text**, copied to the clipboard with one button, never containing personal data:
+  ```
+  Stick and Poke · Daily 2026-12-09
+  The Contestant · reached Act 2, floor 5 💀
+  ⚔️⭐⚔️👑⚔️🐉 ⚔️⚔️💀
+  Damage taken 41 · Turns 87
+  ```
+  Legend: ⚔️ fight won, ⭐ fight won without taking damage, 👑 elite won, 🐉 boss won, 💀 the fight lost, 🏆 run won.
+  A space separates acts.
+- The daily screen shows today's character, modifier, a countdown to the next daily (local display only), and your
+  streak of days completed.
+- No leaderboard (there's no server). If one is wanted later, it would need a backend; record that in DECISIONS.md.
+
+### 18.2 Puzzle Mode (and the new tutorial)
+
+Hand-authored "win this exchange" problems. Perfect information makes every one solvable by thinking.
+
+**Puzzle file schema** (`src/data/puzzles/<chapter>.json`):
+```js
+{ id, chapter, order, title,
+  text,                    // "The Troll's Club Swing is armored. Win in 2 turns."
+  setup,                   // a full battle setup object (18.0): stage, fighters, hp, stamina, guard, positions, loadout
+  enemyScript,             // a fixed list of intents, one per enemy decision, so the puzzle never varies
+  goal: { type: 'ko' | 'survive' | 'noDamage' | 'advantage' | 'ringOut', turns, value? },
+  hint,                    // one gentle hint, revealed on request
+  solution }               // a list of player choices that achieves the goal (verified by tests)
+```
+
+- **Rules in puzzle mode:** unlimited retries and an **Undo** button (undo the last turn). Stars: ★ solved, ★★ solved
+  without the hint, ★★★ solved in the minimum number of turns.
+- **Chapters (30 puzzles at launch):** 1 *First Steps* (6, this is the tutorial), 2 *Heights* (4), 3 *Grabs and Parries* (4),
+  4 *Armor* (4), 5 *Walls and Ring-outs* (4), 6 *Combos* (4), 7 *Boss Moments* (4). Later, one chapter per homage
+  character (for example, Duelist puzzles about guardian stances).
+- **Tutorial:** once Puzzle Mode exists, **Chapter 1 replaces the dummy tutorial** from M3. A new save is offered it before
+  its first run. Each step highlights the relevant UI (the intent panel, the ghost, the timeline).
+- **Rewards:** first-time ★ gives +2 Embers, and finishing a chapter unlocks one move at the Weaponsmith for free.
+- **Tests:** every puzzle's `solution` must achieve its goal. A dev tool `tests/tools/solve.js` brute-forces all choice
+  sequences up to the turn limit and reports how many solutions exist; a puzzle with none fails, and a puzzle with "too
+  many" solutions is flagged as too easy in the report.
+- **Dev puzzle editor:** with `?dev=1` in the URL, a "Save as puzzle" button in any battle exports the current state as a
+  puzzle JSON skeleton. Hidden from normal players.
+
+### 18.3 Replays and share codes
+
+- **A replay is the setup plus the choices:** `{v, engineVersion, kind: 'battle'|'puzzle'|'daily'|'versus', setup,
+  choiceLog, finalHash}`. Because the engine is deterministic, this reproduces the fight exactly.
+- **Encoding:** canonical JSON → `CompressionStream('deflate-raw')` → base64url. Share links use the URL **fragment** so
+  nothing is sent to a server: `https://jamesdemarre.github.io/stick-and-poke/#replay=<code>`. Opening a link goes straight
+  to the replay viewer.
+- **Verification:** playback recomputes `finalHash`. If `engineVersion` differs or the hash doesn't match, show "This
+  replay was made with a different version and may not play back correctly" and continue anyway.
+- **Viewer:** play/pause, step one turn, step one tick, speed 0.5×–4×, and at each player decision it shows the enemy intent
+  and the ghost of the move that was chosen.
+- **Saved locally:** the last 20 fights automatically, plus any the player stars ("Keep replay" on the result screen).
+- **Bug reports:** Settings → "Copy debug replay" copies the current or last battle's replay. Saved bug replays go in
+  `tests/replays/*.json`, and a test replays each one and checks its stored `finalHash` (a permanent regression suite).
+- `engineVersion` is a constant in `core/` that must be increased whenever a change alters simulation results.
+
+### 18.4 The Rival
+
+**Ser Dorian Vale, the Self-Appointed Champion.** An homage to the classic anime **rival archetype**: arrogant, rich,
+convinced he's the hero of the story, always one step behind you and furious about it. He follows the homage rules (9.3):
+original look and name, no source named. **Look:** a polished silver breastplate, a long crimson cape he keeps adjusting,
+a sneer, slicked-back pale hair, a fancy rapier with a jewel in the pommel.
+
+- **Where:** a **Rival node** (crest icon) appears once per act on the map, on an optional branch (never forced). It
+  replaces one Elite node. Beating him gives elite rewards plus 8 Embers.
+- **He mirrors you:** his kit is his signature moves (*Glorious Thrust*, *Cape Flourish* — a parry that also pushes 1
+  cell, *Champion's Riposte*) plus **copies of the 3 moves you used most in your previous run**, taken from the save's
+  history. Before the fight, a card shows "He's been studying you: Poke, Vault, Shin Rake."
+- **He levels up:** rival level 1–5 is stored in the meta save and goes up by 1 each time you beat him (more HP, upgraded
+  moves, one extra counter-rule in his AI aimed at your most-used move). His intents are still fully telegraphed.
+- **He remembers:** before and after each fight he says one line picked from data by conditions about the meta history:
+  your class, the last result between you, how many times you've beaten him, what killed you last run ("A *goblin*? You
+  lost to a *goblin*?"), your heat level, and whether you used a move he taught you to fear. Write at least 40 lines.
+- **Rivalry Settled:** beating him at level 5 in Act 3 plays a short epilogue scene (painted portrait + text). He
+  grudgingly hands over his legendary move **Vale's Gambit**, which is unlocked for every character from then on.
+- **Art needed:** `portrait_rival` (add the prompt to Section 10.7 when building it).
+
+### 18.5 Heat levels (unlocked by your first full victory)
+
+After the first win, a **Heat** selector (0–10) appears at the Begin a Run gate. Each level adds the next modifier, and
+all lower ones stay on. Embers earned get **+10% per heat level**. The Chronicle shows the best heat cleared per character.
+
+| Heat | Modifier |
+|---|---|
+| 1 | Enemies have +15% HP. |
+| 2 | Rest nodes heal 20% instead of 30%. |
+| 3 | Elites appear more often, and each elite's biggest move gains armor 1. |
+| 4 | Shop prices +25%. |
+| 5 | Enemy strikes deal +1 damage. |
+| 6 | Start each run at 80% HP. |
+| 7 | Bosses gain a third phase (each boss defines a `heatPhase` in its data). |
+| 8 | Reward screens offer 2 choices instead of 3. |
+| 9 | −1 max stamina. |
+| 10 | *Champion's Gauntlet*: every normal fight in Act 3 is an elite. |
+
+Heat modifiers are data in `data/heat.js`; each is a set of hooks like charms, so the engine needs nothing new.
+
+### 18.6 Interactive stages and ring-outs
+
+Each battle happens on a **stage** (`data/stages.js`). The map shows each fight node's stage icon, so you know before you
+choose a path.
+
+**Edge types:**
+- `wall`: the default; wall splats as in Section 3.3.
+- `cliff`: there's no wall. Knockback that would push a fighter past the last cell is a **RING-OUT** and an instant KO, for
+  either side. Bosses are `heavy`: they can only be rung out below 25% HP (shown on their intent panel). The preview shows
+  ring-outs in big red letters, and fighters standing on the last cell before a cliff have a warning glow.
+- `breakable`: a wall with 3 HP. Each wall splat removes 1. When it breaks, a big crash and the edge becomes a `cliff` for
+  the rest of the fight (shown as a crack meter on the wall).
+
+**Stage features:** `pit` cells (a fighter knocked onto one falls: 3 damage, knockdown, placed back on the nearest safe cell),
+a narrow `bridge` stage (width 8), and act-specific dressing.
+
+**Launch stages:** Act 1 *Forest Clearing* (walls), *Ravine Ledge* (cliff on the right), *Old Mill* (breakable wall on the
+left); Act 2 *Rotten Bridge* (width 8, cliffs on both sides), *Sunken Graveyard* (2 pit cells); Act 3 *Volcano Rim* (cliff
+on one side, a lava pit), *Castle Gate* (breakable walls on both sides). Bosses get their own stage.
+
+- **AI:** add conditions `foeNearCliff` and `selfNearCliff`. Most enemies avoid standing next to a cliff; `reckless`
+  enemies don't.
+- **Charm:** *Grappling Hook*: once per fight, a ring-out leaves you on the last cell at 1 HP instead.
+- **Art:** cliff edges, cracks and pits are drawn in code over the painted backgrounds.
+
+### 18.7 Move fusion
+
+Fuse two moves into a hybrid. It's a run-only decision, like other run upgrades.
+
+- **Rule:** choose a **base** move and a **donor** move. The result is the base move plus **one fusion trait** from the
+  donor. Each move lists the traits it can donate in `data/fusionTraits.js`, for example: Vault → *airborne approach*,
+  Lunge → *2-cell advance*, Shoulder Ram → *armor 1*, Shin Rake → *knockdown*, Hook and Haul → *pull 2*, Riposte →
+  *parry window on tick 1*, Pommel Bash → *guard crush*. Each trait lists which move kinds may receive it (no armor on
+  grabs, for example), and a move can't receive a trait it already has.
+- **Cost of fusing:** both moves are consumed. The fused move costs the base's stamina + 1 and has +1 startup. The fused
+  move's name combines `fusionPrefix` of the donor and the base's name, for example "Vaulting Poke" or "Armored Haymaker".
+  The upgrade level is the higher of the two.
+- **Perfect information:** the fusion screen shows the resulting move's full card and a ghost demo before you confirm.
+- **Where:** a new rare map node, **Forge Altar** (weight 4%), and a **Fusion service** in shops (80 gold).
+- **Hearth:** at the Weaponsmith, *Fusion Codex* (20 Embers) records every fusion you discover in the Chronicle, and
+  discovered fusions can then show up as rare rewards.
+- **Homage characters:** the Duelist fuses cards (same trait system, cards donate traits), the Ascendant can fuse energy
+  moves, and the Contestant can fuse an improvised weapon into a move permanently.
+
+### 18.8 Local Versus (two players, one computer)
+
+- **Setup:** each player picks a character and a loadout from all unlocked characters (or turn on "everything unlocked"
+  for versus), then a stage. Best of 3 rounds.
+- **Turn flow:** when **both** fighters are actionable, each picks in secret: Player 1 chooses and confirms, a full-screen
+  "Pass to Player 2 — Player 1 look away" card appears, Player 2 chooses, then both resolve at once. When only **one**
+  fighter is actionable (because of frame advantage), only that player picks, openly.
+- **What stays visible:** both loadouts, frame data, resources and the timeline. What's hidden: only the opponent's pick
+  at a simultaneous decision.
+- **Preview in versus:** your ghost preview shows your own move against a **"what if" opponent move** that you choose
+  from their loadout (default: Hold). This lets players reason through the mind game the same way the single-player
+  preview lets them solve puzzles.
+- **Engine:** uses the `controller: 'human'` support from 18.0; the opponent's hidden pick is only stored in the state
+  after both confirm, so the preview can never leak it.
+- **Not included:** online play (it would need a server), and versus against AI. Record either as a future decision.
+- Balance between characters is best-effort; versus is a fun extra, not a competitive mode.
+
+### 18.9 Milestones for these features
+
+Recommended order (each can be pulled forward once its dependencies exist; Replays and Puzzles can follow M6 directly):
+
+- **M14 — Replays and share codes** (18.3). Done when a shared link replays a fight with a matching hash, and the
+  `tests/replays/` suite runs in `npm test`.
+- **M15 — Puzzle Mode** (18.2). 30 puzzles, the solver tool, Chapter 1 becomes the tutorial.
+- **M16 — Daily Challenge** (18.1).
+- **M17 — Heat levels** (18.5).
+- **M18 — Interactive stages and ring-outs** (18.6). Includes the launch stages and the Puzzle chapter about walls and ring-outs.
+- **M19 — The Rival** (18.4).
+- **M20 — Move fusion** (18.7).
+- **M21 — Local Versus** (18.8).
