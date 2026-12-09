@@ -2,6 +2,20 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — M0 scaffold choices
+
+- **Test script is `node --test "tests/**/*.test.js"`, not `node --test tests/`.** Node 22 treats a bare directory
+  argument as a file and fails. The quoted glob is expanded by Node itself, so it works the same on every OS and won't
+  pick up helper scripts such as `tests/tools/solve.js`.
+- **The stage is a 16:9 box sized with CSS** (`min(100vw, 100vh × 16/9)`) and DOM sizes use container units (`cqw`), so
+  menus scale with the 960×540 arena without any JavaScript resize code.
+- **The palette lives in `render/canvas.js` from M0**, because the title screen's code fallback needs it; the rest of
+  `canvas.js` (DPR, sizing) is still M2.
+- **Preloading never blocks for long:** `preloadAll()` resolves when every image has settled or after 8 seconds, and a
+  failed image only logs a warning. Late images still become available to `getImage()`.
+- **The deploy job copies the site into `_site/`** (without `tests/`, `docs/`, `.github/`, `package.json` and
+  `CLAUDE.md`) and uploads that folder, rather than uploading `.` directly.
+
 ## 2026-12-09 — Spec review fixes
 
 The owner approved these fixes after a review of `GAME_SPEC.md`:

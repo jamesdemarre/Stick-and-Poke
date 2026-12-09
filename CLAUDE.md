@@ -8,7 +8,7 @@ A single-player, turn-based 2D fighting game with roguelite runs that plays in t
 - `src/core/` and `src/data/` are pure: no DOM, no `Math.random`, no `Date`. All randomness goes through the seeded RNG in state.
 - The ghost preview must run the same simulation code as the real resolution.
 - Use only relative paths, because the site is served from `/Stick-and-Poke/` (capitals matter).
-- Run `npm test` (`node --test tests/`) before every commit. Each milestone ends green and committed.
+- Run `npm test` (`node --test "tests/**/*.test.js"`) before every commit. Each milestone ends green and committed.
 - All names, art and content must be original. Other games are genre references only.
 - The unlockable characters are homages to archetypes from fiction. They must follow the homage rules in spec Section 9.3:
   original names and designs, and the source is never named in the game or in art prompts.
