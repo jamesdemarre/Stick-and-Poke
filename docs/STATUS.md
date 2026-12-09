@@ -30,7 +30,11 @@
 ## Owner action needed
 
 - In the GitHub repo, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, or the deploy job
-  cannot publish the site.
+  cannot publish the site. Until then the workflow's test job passes and its deploy job fails at
+  `configure-pages` ("Get Pages site failed"). After changing the setting, re-run the workflow (Actions tab →
+  "Test and deploy to GitHub Pages" → Run workflow) or push to `main`.
+- The repository is **private**. GitHub Pages on a private repository needs a paid GitHub plan, and the published site
+  is public either way.
 
 ## Next
 
