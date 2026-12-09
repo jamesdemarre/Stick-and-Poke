@@ -1,0 +1,1014 @@
+# Stick and Poke — Game Specification and Build Plan
+
+> **Audience:** an AI coding agent building this game in this repository, one milestone at a time.
+> **Owner:** the repository owner makes all design calls. When this spec is ambiguous, pick the simplest option that keeps the
+> core rules (Section 2) intact, write the decision down in `docs/DECISIONS.md`, and keep going.
+> **Status file:** keep `docs/STATUS.md` up to date. It should say which milestone is done, what is in progress, and known issues.
+
+---
+
+## 0. One-paragraph pitch
+
+**Stick and Poke** is a single-player, turn-based 2D fighting game that runs in the browser. Each exchange is a small,
+fully-solvable puzzle. The enemy's next move is **telegraphed** before you choose, so you have **perfect information**.
+When you hover one of your own moves, a **ghost preview** plays out exactly what will happen, tick by tick, before you commit.
+Fights are strung together into **roguelite runs** across a branching map. Between runs you return to a **home base**
+(the Hearth) and spend a persistent currency on permanent upgrades, new moves and new classes. You can **change your
+moveset** (loadout) at home and at rest stops. The placeholder art is stick figures in an **80s fantasy paperback-cover**
+mood: burning sunsets, purple mountains, chrome-gold lettering, horned helmets and capes.
+
+**Genre references are for genre only.** Do not copy names, characters, art, UI layouts, text or numbers from any existing
+game. Every name, move, enemy and visual in this project must be original.
+
+---
+
+## 1. Technology and project rules
+
+### 1.1 Stack (do not change without writing a decision record)
+
+- **Plain JavaScript (ES2022 modules)**, **HTML** and **CSS**. **No build step, no bundler, no framework, no npm runtime
+  dependencies.** The repository *is* the website.
+- **Canvas 2D** draws the battle arena. **HTML/CSS (DOM)** draws menus, the home base, the map, the loadout editor, tooltips
+  and the battle UI panels around the arena. DOM is easier to lay out and is accessible.
+- Type safety comes from **JSDoc type annotations** plus a `// @ts-check` header in every file. Do not add TypeScript
+  compilation.
+- **Tests:** Node's built-in test runner (`node --test`). The core game logic is pure ES modules with no DOM, so Node can
+  import it directly. A `package.json` exists only to hold `"type": "module"` and a `test` script. It has **no dependencies**.
+- **Hosting:** GitHub Pages, deployed by a GitHub Actions workflow that runs the tests first. The live URL is
+  `https://jamesdemarre.github.io/stick-and-poke/`, so **every path in the site must be relative** (`./src/main.js`, never
+  `/src/main.js`).
+- **Fonts and assets** are self-hosted in `assets/`. Only use fonts with an open license (SIL OFL), and keep each license file
+  next to its font. Suggested fonts: a display face in the spirit of carved Roman capitals (for example *Cinzel*) and a
+  readable body face (for example *Alegreya* or *EB Garamond*). If a font cannot be downloaded, fall back to
+  `Georgia, serif` and carry on.
+- **Target:** current desktop Chrome, Firefox and Safari. Mouse and keyboard first; touch should work (tap = click) but is
+  not optimized until Milestone 9.
+
+### 1.2 Repository layout
+
+```
+/
+├── index.html                 # single page; loads src/main.js as a module
+├── style.css                  # global styles, theme variables, DOM UI
+├── package.json               # {"type":"module","scripts":{"test":"node --test tests/"}}
+├── CLAUDE.md                  # short agent instructions; points here
+├── assets/
+│   ├── fonts/                 # OFL fonts + license files
+│   └── audio/                 # (optional, later) generated or CC0 sounds
+├── docs/
+│   ├── GAME_SPEC.md           # this file
+│   ├── STATUS.md              # milestone progress, known issues
+│   └── DECISIONS.md           # short dated decision records
+├── src/
+│   ├── main.js                # boot: load save, build screen router, start title screen
+│   ├── core/                  # PURE LOGIC. No DOM, no window, no Date.now, no Math.random.
+│   │   ├── rng.js             # seeded PRNG (mulberry32 or sfc32), serializable state
+│   │   ├── types.js           # JSDoc typedefs only
+│   │   ├── battleState.js     # create/clone battle state
+│   │   ├── sim.js             # tick engine: stepTick, runUntilHalt
+│   │   ├── rules.js           # hit/block/parry/grab/armor resolution helpers
+│   │   ├── moves.js           # move lookup, parameter expansion, upgrades
+│   │   ├── preview.js         # ghost preview = sim on a cloned state
+│   │   ├── turn.js            # battle turn controller (state machine)
+│   │   ├── ai.js              # enemy intent selection from behavior scripts
+│   │   ├── run.js             # run state: map generation, node resolution, rewards
+│   │   ├── meta.js            # home base progression, unlocks, currency
+│   │   ├── save.js            # serialize/deserialize/migrate (storage-agnostic)
+│   │   └── classes/
+│   │       ├── classApi.js    # the ClassModule interface (Section 9)
+│   │       ├── fighter.js     # launch class
+│   │       ├── rogue.js       # stub: locked, "coming soon"
+│   │       └── cardcaster.js  # stub: locked, "coming soon"
+│   ├── data/                  # PURE DATA (plain objects). Balance lives here.
+│   │   ├── tuning.js          # global numbers: HP, stamina, scaling, arena width…
+│   │   ├── moves.fighter.js
+│   │   ├── moves.core.js      # Hold, Step, Guard (every class has these)
+│   │   ├── enemies.act1.js
+│   │   ├── enemies.act2.js
+│   │   ├── enemies.act3.js
+│   │   ├── charms.js
+│   │   ├── events.js
+│   │   └── hearth.js          # home-base buildings and upgrade costs
+│   ├── render/                # Canvas drawing only; reads state, never mutates it
+│   │   ├── canvas.js          # sizing, DPR, logical 960×540 coordinate space
+│   │   ├── background.js      # 80s fantasy sky/mountains/castle layers
+│   │   ├── skeleton.js        # stick-figure joints, pose interpolation
+│   │   ├── poses.js           # pose keyframes per move phase
+│   │   ├── fighterDraw.js     # body, accessories, weapons, ghost style
+│   │   ├── telegraph.js       # danger cells, tick numbers, height icons
+│   │   ├── fx.js              # hit sparks, screen shake, damage numbers
+│   │   └── arenaView.js       # composes everything for one frame
+│   ├── ui/                    # DOM screens and widgets
+│   │   ├── router.js          # show one screen at a time
+│   │   ├── title.js
+│   │   ├── hearth.js          # home base
+│   │   ├── loadout.js         # moveset editor
+│   │   ├── map.js             # run map
+│   │   ├── battle.js          # battle screen: move bar, timeline, intent panel
+│   │   ├── timeline.js        # tick timeline strip widget
+│   │   ├── reward.js
+│   │   ├── shop.js
+│   │   ├── rest.js
+│   │   ├── event.js
+│   │   ├── runEnd.js          # victory / defeat summary
+│   │   ├── settings.js
+│   │   └── tooltip.js
+│   └── platform/
+│       ├── storage.js         # localStorage wrapper (the only file that touches it)
+│       └── input.js           # keyboard shortcuts
+├── tests/                     # node --test files, *.test.js
+└── .github/workflows/pages.yml
+```
+
+### 1.3 Hard rules for the agent
+
+1. **`src/core/` and `src/data/` must never touch the DOM, `window`, `document`, `localStorage`, `Date`, `performance` or
+   `Math.random`.** All randomness goes through `core/rng.js`, and its state lives inside the game state that gets saved.
+2. **Integers only** in game state: HP, damage, positions, ticks and currency. Where a percentage is needed, use integer math
+   with an explicit rounding rule (`Math.floor`), and always keep a minimum of 1 damage on a hit.
+3. **The preview and the real resolution run the same code.** `preview.js` clones the state and calls the same `sim.js`
+   functions. Never write a second "estimate" path. A test enforces this (Section 13).
+4. **State is plain JSON-serializable data.** No classes with methods inside state, no `Map`/`Set`, no functions. Behavior
+   lives in modules that take state and return new state (or mutate a clone they own).
+5. **Data-driven content.** Moves, enemies, charms, events and costs live in `src/data/`. Adding a move must not require
+   engine changes unless it needs a new mechanic tag; if it does, add the tag to the engine, document it in Section 4.6 of
+   this spec, and test it.
+6. **No external network requests at runtime.** No CDNs, analytics or remote fonts.
+7. **Every milestone ends green:** `npm test` passes, the page loads with no console errors, `docs/STATUS.md` is updated,
+   and the work is committed with a clear message.
+8. **Don't gold-plate.** Placeholder art stays placeholder until the art milestone. Build exactly what the milestone asks for.
+
+---
+
+## 2. Core design pillars (the rules everything else serves)
+
+1. **Perfect information.** At every decision you can see everything that will happen up to the next point where somebody
+   has to make a new choice: what the enemy has committed to, when its attack becomes active, which cells it will hit, at
+   what height, and for how much damage. Randomness, where it exists (later classes), is **rolled and shown before you
+   choose**, never after.
+2. **Chess-like exchanges with a fighting-game feel.** Time moves in **ticks**. Moves have startup, active and recovery
+   ticks; hitstun and blockstun create **advantage** (who acts first next). Spacing, heights (low/overhead/mid), throws,
+   guards, parries, armor, knockback and walls all matter.
+3. **Ghost previews.** Hovering a move shows a translucent ghost of both fighters acting out the exact simulated result,
+   plus a timeline strip and a plain-language summary ("You parry; Goblin is stunned; you are +3").
+4. **Enemies are puzzles, not mind-readers.** Each enemy has a readable personality (a behavior script) and a small move
+   list. The difficulty comes from what the enemy commits to (armor, reach, unblockables, multi-hits, hazards) and from your
+   own limited resources (stamina, guard, HP, the six moves you brought), not from hidden information.
+5. **Roguelite progression on two layers.** Inside a run you gain moves, upgrades and charms, which are lost when the run
+   ends. At home you spend persistent Embers on permanent upgrades, on unlocking moves so they can show up in runs, and on
+   unlocking classes.
+6. **Your moveset is your deck.** You bring a limited **loadout** of moves into a fight. Building and changing the loadout
+   is a central decision.
+
+---
+
+## 3. The arena and fighters
+
+### 3.1 Arena
+
+- The arena is a horizontal line of **`ARENA_WIDTH = 12` cells**, numbered `0`–`11`. Cells `0` and `11` are next to the walls.
+- The player starts at cell `3` facing right; the enemy starts at cell `8` facing left (distance 5). Bosses can override this.
+- Only one grounded fighter can occupy a cell. Airborne fighters may pass over a grounded one (Section 4.4).
+- **Distance** `d = |enemy.pos − player.pos|`. Adjacent means `d = 1`.
+- Fighters always **face each other**. Facing is recomputed at the end of movement each tick. If two fighters share a cell
+  (only possible mid-air), each keeps its previous facing.
+- Later acts add **hazard cells** (Section 7.4): telegraphed area effects such as falling rocks, fire or poison pools.
+
+### 3.2 Fighter state (JSON)
+
+```js
+/** @typedef {Object} FighterState
+ * @property {string} id            // 'player' | 'enemy'
+ * @property {string} defId         // class id or enemy id
+ * @property {number} pos           // 0..ARENA_WIDTH-1
+ * @property {1|-1}  facing         // +1 faces right
+ * @property {number} hp, maxHp
+ * @property {number} stamina, maxStamina   // player only (enemies ignore)
+ * @property {number} guard, maxGuard
+ * @property {'stand'|'crouch'|'air'|'down'} posture
+ * @property {ActionState|null} action      // what it is doing now
+ * @property {StunState|null}   stun        // hitstun/blockstun/guardbreak/parried/knockdown
+ * @property {number} airTicks              // remaining airborne ticks
+ * @property {QueuedAction|null} queued     // committed next action (enemy intent / player choice)
+ * @property {number} comboHitsTaken        // resets when the fighter becomes actionable
+ * @property {Object<string,number>} statuses // e.g. {empowered: 1}
+ * @property {Object} classData             // class subsystem state (Section 9)
+ */
+```
+
+```js
+/** @typedef {Object} ActionState
+ * @property {string} moveId
+ * @property {Object} params       // e.g. {dir:'fwd', cells:2, stance:'crouch', duration:2}
+ * @property {number} tick         // 1-based tick within the move
+ * @property {boolean} hasHit      // for single-hit moves
+ * @property {number} armorLeft
+ */
+/** @typedef {Object} StunState
+ * @property {'hit'|'block'|'guardbreak'|'parried'|'knockdown'} kind
+ * @property {number} ticksLeft
+ */
+```
+
+A fighter is **actionable** when `action === null`, `stun === null`, `airTicks === 0` and `posture !== 'down'`.
+
+### 3.3 Starting numbers (in `data/tuning.js`, all to be tuned)
+
+| Value | Number |
+|---|---|
+| Player max HP | 30 |
+| Player max stamina / starting stamina | 5 / 3 |
+| Stamina regen | +1 at each player decision point (cap at max) |
+| Player max guard | 6 |
+| Guard regen | +1 at each player decision point if the player did not block since the previous one |
+| Guard break stun | 5 ticks, then guard resets to max |
+| Parried stun | 4 ticks |
+| Knockdown duration (default) | 4 ticks (invulnerable except to `otg` moves) |
+| Wall splat | +2 hitstun, +1 damage, once per combo |
+| Combo damage scaling | hit *n* in a combo deals `max(1, floor(base × max(40, 100 − 15×(n−1)) / 100))` |
+| Combo hitstun decay | hitstun − `floor((n−1) / 3)`, minimum 1 |
+| Tick cap per resolution | 40 ticks (safety; should never be reached) |
+| Starting loadout slots | 6 (Hearth upgrades can raise this to 8) |
+
+---
+
+## 4. Moves
+
+### 4.1 Move definition schema
+
+```js
+/** @typedef {Object} MoveDef
+ * @property {string} id
+ * @property {string} name
+ * @property {string} text               // one-line rules text shown in tooltips
+ * @property {'strike'|'grab'|'guard'|'parry'|'movement'|'utility'} kind
+ * @property {number} cost               // stamina, paid on commit
+ * @property {number} startup            // ticks before active (≥0)
+ * @property {number} active             // active ticks (0 for non-attacks)
+ * @property {number} recovery           // ticks after active
+ * @property {Hit|null} hit
+ * @property {number[]} motion           // per-tick forward displacement (+fwd / −back), indexed from tick 1; missing = 0
+ * @property {'stand'|'crouch'|'air'} posture  // posture during the move
+ * @property {number} [airTicks]         // for jumps: ticks airborne, starting tick 1
+ * @property {number} [armor]            // hits absorbed without stun during startup+active
+ * @property {number[]} [invuln]         // ticks (1-based) with full invulnerability
+ * @property {Param[]} [params]          // player-chosen options, e.g. Step direction
+ * @property {string[]} tags             // mechanics flags, see 4.6
+ * @property {Upgrade[]} [upgrades]      // up to 2 upgrade levels
+ * @property {'common'|'uncommon'|'rare'} rarity
+ * @property {string} [classId]          // 'fighter', 'core', …
+ */
+/** @typedef {Object} Hit
+ * @property {[number,number]} range     // cells in front of the attacker: [min,max]; 1 = adjacent
+ * @property {'mid'|'low'|'overhead'|'grab'} height
+ * @property {number} damage
+ * @property {number} guardDamage
+ * @property {number} hitstun
+ * @property {number} blockstun
+ * @property {number} knockback          // cells pushed away on hit (half, floored, on block)
+ * @property {number} [pull]             // cells pulled toward the attacker on hit (stops adjacent)
+ * @property {boolean} [multi]           // can hit on every active tick
+ */
+```
+
+**Total duration** = `startup + active + recovery`. Ticks `1..startup` are startup, the next `active` ticks are active, and the
+rest are recovery. A move with `startup: 2, active: 1, recovery: 2` is active on tick 3 and finishes after tick 5, so the
+fighter is actionable from tick 6.
+
+### 4.2 Heights and guards
+
+| Attack height | Blocked by standing guard | Blocked by crouching guard | Hits airborne? | Hits knocked-down? |
+|---|---|---|---|---|
+| mid | yes | yes | yes | only with `otg` |
+| low | **no** | yes | **no** (whiffs) | only with `otg` |
+| overhead | yes | **no** | yes | only with `otg` |
+| grab | **no** (unblockable) | **no** | **no** | no |
+
+Grabs also **whiff** against a fighter in hitstun, blockstun or knockdown, or one that is invulnerable.
+
+### 4.3 Core moves (every class has these; they don't use loadout slots)
+
+| Move | Kind | Cost | Timing | Effect |
+|---|---|---|---|---|
+| **Hold** | utility | 0 | duration 1–3 ticks (param) | Stand still. Useful to wait out an attack that will whiff. |
+| **Step** | movement | 0 | 1 tick moving + 1 tick recovery | Move 1 cell forward or back (param). |
+| **Guard** | guard | 0 | duration 1–4 ticks (param), 0 startup | Stance param: `stand` or `crouch`. Blocks matching heights (4.2). Blockstun extends the guard. |
+
+### 4.4 Movement and collision (resolved every tick, in single-cell sub-steps)
+
+1. Each fighter's motion for this tick (from `motion[tick-1]` of its action, converted to an absolute direction using its
+   facing at the start of the tick) is split into single-cell sub-steps. Run `max(|motionA|, |motionB|)` sub-steps.
+2. In each sub-step, every fighter with motion left proposes moving 1 cell.
+   - A proposal into a wall (outside `0..ARENA_WIDTH-1`) is dropped, along with any remaining motion that tick.
+   - If both propose the **same** cell and neither is airborne, neither moves, and both lose that sub-step.
+   - If a grounded fighter proposes the other fighter's current cell and the other isn't moving away this sub-step, it
+     doesn't move.
+   - An **airborne** fighter may enter or pass through a grounded fighter's cell (this is how fighters cross sides).
+3. **Landing:** when `airTicks` reaches 0, if the fighter is on an occupied cell, it is pushed 1 cell in the direction it was
+   traveling. If that cell is a wall, the *other* fighter is pushed 1 cell the opposite way instead.
+4. **Knockback/pull** happens instantly when a hit lands, using the same sub-step rules. Knockback that is stopped by a wall
+   with at least 1 cell remaining causes a **wall splat** (Section 3.3).
+5. Recompute facing.
+
+### 4.5 Tick resolution order (the heart of the engine; implement exactly and test each step)
+
+For each tick:
+
+1. **Begin queued actions.** Any actionable fighter with a `queued` action starts it (`action.tick = 1`, pay nothing — cost
+   was paid when it was committed) and clears `queued`.
+2. **Movement** for the current tick of each action (4.4).
+3. **Hit detection.** For each fighter whose action is in an active tick (and either hasn't hit yet, or is `multi`): the hit
+   cells are `pos + facing × k` for `k` in `range`. A hit **connects** if the defender is on one of those cells, isn't
+   invulnerable on this tick, and the height can hit the defender's posture (4.2). Collect every connecting hit from both
+   sides **before applying any**, so two attacks connecting on the same tick trade.
+4. **Interaction resolution** for the collected hits:
+   - **Strike vs grab connecting on the same tick:** the strike wins and the grab is cancelled.
+   - **Grab vs grab:** a "tech": no damage; both are pushed apart to distance 2 and both actions end.
+   - **Parry:** if the defender's action is a parry in its active window and the incoming hit is a strike (not a grab), the
+     hit is nullified, the attacker gets `parried` stun (4 ticks), and the defender's parry ends immediately (actionable next
+     tick).
+   - **Block:** if the defender is in a guard action whose stance blocks this height: no damage; `guard −= guardDamage`;
+     the defender gets blockstun and half knockback (floored). If guard ≤ 0, the defender is guard-broken instead.
+   - **Armor:** if the defender's current move has `armorLeft > 0` and is in startup or active: the defender takes damage
+     (scaled normally) but no stun or knockback; `armorLeft −= 1`; its move continues.
+   - **Clean hit:** the defender takes damage (combo-scaled), its current action is cancelled, it gets hitstun
+     (decayed), then knockback or pull. If the defender was airborne, it falls: `airTicks = 0`, posture `down`, knockdown 4
+     ticks. A move tagged `knockdown` also knocks down.
+   - **Trade:** if both fighters land clean hits, apply both.
+   - Mark `hasHit = true` on the attacker's action.
+5. **Advance timers:** `action.tick += 1`; finish actions whose duration is complete; decrement stun and `airTicks`. When a
+   knockdown ends, posture becomes `stand`. **Stun applied during this tick is not decremented this tick**, so hitstun 3
+   applied on tick 2 means the defender can't act on ticks 3, 4 and 5 and is actionable on tick 6. (Worked example: Jab
+   1/1/2 is active on tick 2, and the attacker is actionable on tick 5, so Jab is +1 on hit and ±0 on block.)
+6. **KO check:** a fighter at HP ≤ 0 is KO'd. If both are KO'd on the same tick, **the player wins**.
+7. **Record a frame snapshot** for rendering and preview (Section 5.3).
+
+**Halting rules for `runUntilHalt(state, mode)`:** after each tick:
+- If the **player** is actionable (and not queued) → halt with reason `playerDecision`.
+- Else if the **enemy** is actionable with nothing queued:
+  - In `live` mode, ask the AI for a new intent, queue it, and continue.
+  - In `preview` mode, halt with reason `horizon` (the preview can't know a choice the enemy hasn't made yet). The UI shows
+    a "the enemy chooses here" marker at that tick.
+- KO → halt with reason `ko`.
+- Tick cap → halt with reason `cap`, and log an error (tests assert this never happens).
+
+### 4.6 Mechanic tags (the engine must support all of these by the end of Milestone 4)
+
+| Tag | Meaning |
+|---|---|
+| `knockdown` | A clean hit knocks the defender down. |
+| `otg` | Can hit a knocked-down fighter. |
+| `antiAir` | +2 damage and +2 hitstun against airborne targets. |
+| `crossup` | The jump may pass over the opponent (airborne crossing). |
+| `wallBounce` | A wall splat also bounces the defender 1 cell back out, and the hitstun bonus becomes +3. |
+| `guardCrush` | Double guard damage. |
+| `empower` | Utility: the next strike this fight deals +N damage (`statuses.empowered`). |
+| `restoreStamina` | Utility: restore N stamina at the end of the move. |
+| `projectile` | Spawns a projectile entity instead of a direct hitbox (Section 4.7). |
+| `swapSides` | Grab: after a hit, swap the two fighters' positions. |
+| `selfStunOnWhiff` | If the move's active window ends without connecting, the user is stunned N ticks (big enemy moves). |
+
+### 4.7 Projectiles (needed in Act 2; build in Milestone 4)
+
+Projectiles live in `state.projectiles[]`: `{ownerId, pos, dir, speed, ticksLeft, hit: Hit}`. Each tick, after fighter
+movement, each projectile moves `speed` cells in single-cell sub-steps, checking for the opposing fighter on each cell. Blocks,
+parries and armor apply as in 4.5. Grabs can't hit projectiles, and two projectiles meeting cancel each other. Projectiles are
+drawn in previews and telegraphs exactly like attacks.
+
+### 4.8 Frame advantage (shown everywhere)
+
+After a resolution (or a preview), **advantage** = (the tick the enemy next becomes actionable) − (the tick the player next
+becomes actionable). Show it as `+3` (green), `−2` (red) or `±0`. In the preview, if the enemy reaches its horizon first,
+show `?`.
+
+### 4.9 Fighter move pool (launch class). All numbers are starting points; tuning lives in the data file.
+
+Format: startup/active/recovery, cost, range, height, damage, guard damage, hitstun, blockstun, knockback.
+
+**Starting loadout (6):**
+
+| Move | S/A/R | Cost | Range | Height | Dmg | GDmg | HS | BS | KB | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Jab** | 1/1/2 | 0 | 1–1 | mid | 1 | 1 | 3 | 2 | 0 | Fast; +1 on hit, ±0 on block. Combo starter. |
+| **Poke** | 2/1/3 | 1 | 1–2 | mid | 3 | 2 | 4 | 2 | 1 | The signature stick poke. |
+| **Shin Rake** | 3/1/4 | 1 | 1–2 | low | 2 | 2 | 6 | 2 | 0 | `knockdown`. Crouching posture. −2 on block. |
+| **Skull Tap** | 4/1/3 | 1 | 1–1 | overhead | 4 | 3 | 4 | 2 | 1 | Beats crouching guard. |
+| **Collar Grab** | 2/1/4 | 1 | 1–1 | grab | 3 | — | — | — | 2 | `knockdown`, `swapSides` (param: throw forward or backward). |
+| **Vault** | jump | 1 | — | — | — | — | — | — | — | `crossup`; `airTicks` 4; motion param 0/1/2 forward over ticks 1–2; 1 tick landing recovery. |
+
+**Reward pool (unlocked via the Hearth Weaponsmith or found in runs):**
+
+| Move | S/A/R | Cost | Range | Height | Dmg | GDmg | HS | BS | KB | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Lunge** | 3/1/4 | 2 | 1–1 | mid | 4 | 3 | 4 | 1 | 1 | `motion: [1,1]` (moves 2 cells during startup). −3 on block. |
+| **Riposte** (parry) | 1/2/3 | 1 | — | — | — | — | — | — | — | Parries strikes in the active window. Whiffing leaves you −3. |
+| **Rising Crook** | 2/2/5 | 2 | 1–1 | mid | 3 | 2 | 5 | 2 | 0 | `antiAir`, invulnerable on ticks 1–2 against airborne attackers only. |
+| **Shoulder Ram** | 4/1/3 | 2 | 1–1 | mid | 3 | 4 | 4 | 3 | 2 | `armor: 1`, `motion: [0,1]`. |
+| **Haymaker** | 5/1/5 | 2 | 1–1 | mid | 7 | 5 | 6 | 3 | 2 | `wallBounce`. Huge risk. |
+| **Hook and Haul** | 3/1/3 | 1 | 2–3 | mid | 1 | 1 | 4 | 2 | — | `pull: 2` (drags the target adjacent). Ranged combo starter. |
+| **Back-Step Poke** | 2/1/3 | 1 | 1–2 | mid | 2 | 1 | 3 | 2 | 1 | `motion: [-1]` (steps back 1, then pokes). |
+| **Stomp** | 4/1/4 | 1 | 1–1 | low | 3 | 2 | 4 | 2 | 0 | `otg`. |
+| **Whirling Staff** | 3/3/4 | 2 | 1–1 | mid | 1 | 1 | 2 | 1 | 0 | `multi` (up to 3 hits). Beats single armor. |
+| **Leaping Cleave** | 1/1/3 + air | 2 | 1–1 | overhead | 4 | 3 | 5 | 2 | 1 | `airTicks: 3`, `motion: [1,1]`; active on tick 3 while airborne. |
+| **Battle Cry** | 0/0/3 | 1 | — | — | — | — | — | — | — | `empower: 2`. |
+| **Second Wind** | 0/0/3 | 0 | — | — | — | — | — | — | — | `restoreStamina: 3`. |
+| **Pommel Bash** | 2/1/3 | 1 | 1–1 | mid | 2 | 3 | 3 | 3 | 0 | `guardCrush`. |
+| **Dash** | 2 ticks move + 1 rec | 1 | — | — | — | — | — | — | — | Move 2 cells forward or back. |
+
+**Upgrades:** each move has up to 2 upgrade levels defined in data as small diffs (for example Poke+: damage 4; Poke++: range
+1–3). An upgraded move shows `+` or `++` after its name.
+
+---
+
+## 5. The battle turn: intent, preview, commit, resolve
+
+### 5.1 Turn controller state machine (`core/turn.js`)
+
+```
+BATTLE_START
+  → ENEMY_PLAN        AI picks an intent if the enemy has none queued (it may already be mid-action)
+  → PLAYER_PLAN       UI waits; the player hovers moves to preview, chooses params, confirms
+  → RESOLVE           runUntilHalt(live); the UI animates the recorded frames
+  → CHECK_END         KO? → BATTLE_END ; else → ENEMY_PLAN (at the next player decision point)
+BATTLE_END → result {won, hpLeft, turns, damageDealt, perfect?}
+```
+
+- **Decision points** are the moments when the player is actionable. Stamina and guard regen happen when one is reached.
+- **Stamina check:** moves that cost more than the current stamina are greyed out, with the reason shown in the tooltip.
+- **Commit:** pay the stamina cost and set `player.queued = {moveId, params}`.
+- **No undo after commit.** The preview is exact, so undo isn't needed. (A charm may grant one "Rewind" per fight; see
+  Section 8.)
+
+### 5.2 Enemy intent (the telegraph)
+
+At `ENEMY_PLAN`, the enemy's intent is shown on the arena and in the **Intent panel**:
+
+- A **red-tinted ghost** of the enemy performing the move (as if the player did Hold).
+- **Danger cells** under the arena, drawn on every cell the move will threaten, labeled with the **tick numbers** when it is
+  active there and an **icon for the height**: ▼ low, ▲ overhead, ◆ mid, ✋ grab. Use pattern fills (stripes for low, dots for
+  overhead) as well as color, so color-blind players can read them.
+- Panel text: move name, damage, height, startup (tick it becomes active), special properties ("Armored: absorbs 1 hit",
+  "Unblockable", "Stunned 4 if it misses").
+- If the enemy is in stun or recovery, the panel says: "Recovering: actionable in 3 ticks. Then: Club Swing."
+
+### 5.3 The ghost preview (the player's tool)
+
+When the player hovers (or keyboard-selects) a move with chosen params:
+
+1. `preview(state, playerChoice)` clones the battle state, queues the player's choice, and runs `runUntilHalt(clone, 'preview')`.
+   It returns `{frames: FrameSnapshot[], haltReason, haltTick, events: BattleEvent[], advantage}`.
+2. The **arena** shows a translucent **blue ghost** of the player and a **red ghost** of the enemy at the *final* frame, with
+   faint motion trails connecting their positions at each tick.
+3. The **timeline strip** (below the arena) shows one row per fighter and one column per tick: startup in yellow, active in
+   red, recovery in grey, hitstun in purple, blockstun in blue, knockdown in black, and actionable as an empty cell. Icons
+   mark the tick where a hit, block, parry, armor or wall splat happens. A vertical marker shows the `horizon` if there is one.
+4. **Scrubbing:** dragging across the timeline, or using ←/→, moves both ghosts to that tick's frame.
+5. **Summary line** in plain language, generated from `events`, for example:
+   - "Your Poke hits on tick 3 for 3. Goblin is knocked back to distance 2. You are +1."
+   - "Club Swing's armor absorbs your Jab. You take 6. You are knocked down."
+   - "You block the low. Guard 6→4. You are −1."
+6. **Delta chips:** HP, stamina and guard changes for both fighters (for example `Enemy HP 16→13`, `Your Guard 6→4`).
+
+`FrameSnapshot` is a small object: `{tick, fighters:[{pos, facing, posture, moveId, phase, phaseTick, stunKind, hp, guard}], projectiles:[…], events:[…]}`.
+The renderer draws any frame from it.
+
+### 5.4 Battle UI layout (960×540 logical; scales to fit the window, letterboxed)
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ [Player HP ███████░░ 24/30] [Stamina ●●●○○] [Guard ▮▮▮▮▮▮]   Turn 7  │
+│                                   [Enemy name] [HP ████░░ 13/16]      │
+│                                                                       │
+│                ARENA CANVAS (sky, mountains, ground, cells)            │
+│          fighters, ghosts, danger cells, projectiles, FX              │
+│                                                                       │
+│  [ Timeline strip: P row / E row, ticks 1..N, scrubbable ]            │
+├──────────────────────────────────────────────────────────────────────┤
+│ Intent panel (left)   │ Move bar: [Hold][Step][Guard] | 6 loadout     │
+│ "Club Swing ◆ 6 dmg   │ moves with cost pips, hotkeys 1–9             │
+│  active t5, armored"  │ Params row: ◀Fwd/Back▶  ◀1–3 ticks▶  Stance   │
+│                       │ Summary line…                [ COMMIT ⏎ ]     │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### 5.5 Controls
+
+| Input | Action |
+|---|---|
+| Mouse hover / click a move | Preview / select it |
+| `1`–`9` | Select a move (core moves are `1`–`3`, the loadout is `4`–`9`) |
+| `Q` / `E` | Cycle the first param (direction or stance) |
+| `A` / `D` | Cycle the second param (cells or duration) |
+| `←` / `→` | Scrub the preview timeline |
+| `Space` or `Enter` | Commit |
+| `Esc` | Clear the selection / open the pause menu |
+| `F` | Fast-forward the resolve animation |
+
+### 5.6 Resolve animation
+
+Play the recorded live frames at **8 ticks per second** by default (setting: 4/8/16/instant). Ease positions between frames.
+Add hit-stop (the next 2 animation frames freeze) on clean hits, a screen shake of 2–6 px scaled by damage, floating damage
+numbers, and a "BLOCK", "PARRY!", "ARMOR", "WALL SPLAT!" or "TECH" callout. A "reduce motion" setting turns off shake and flashes.
+
+---
+
+## 6. Enemy AI (behavior scripts)
+
+### 6.1 Philosophy
+
+Enemies don't search the game tree. Each has a **readable personality**: an ordered list of rules. The first rule whose
+condition matches picks the intent. The randomness used for weighted choices comes from the seeded battle RNG, but the
+**result is always shown** before the player acts, so perfect information holds. Difficulty comes from the moves the enemy
+owns and how its rules combine them.
+
+### 6.2 Enemy definition schema
+
+```js
+/** @typedef {Object} EnemyDef
+ * @property {string} id, name, title       // "Grubb", "Goblin Cutpurse"
+ * @property {number} hp, guard
+ * @property {number} act                   // 1..3
+ * @property {'common'|'elite'|'boss'} tier
+ * @property {MoveDef[]} moves              // its own moves (same schema as player moves)
+ * @property {Rule[]} behavior
+ * @property {Object} [passives]            // e.g. {regenIfNotHit: 2}
+ * @property {Phase[]} [phases]             // bosses: {atHpPct, replaceBehavior, addMoves, banner}
+ * @property {Look} look                    // placeholder art hints: color, accessories, weapon, scale
+ * @property {number} embers, gold          // rewards
+ * @property {string} flavor                // one line of 80s-fantasy flavor text
+ */
+/** @typedef {Object} Rule
+ * @property {Condition} [if]
+ * @property {string|WeightedPick[]} do     // moveId, or [{move:'x', w:3}, {move:'y', w:1}]
+ * @property {Object} [params]
+ */
+```
+
+**Condition vocabulary** (all fields optional; all present fields must hold):
+`dist`, `distGte`, `distLte`, `selfHpPctLte`, `foeHpPctLte`, `foePosture`, `foeGuardLte`, `foeInCorner` (the player is
+within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n equals r), `lastMoveWas`, `lastMoveWasNot`,
+`foeLastMoveWas` (the player's previous committed move, which the player knows about), `cooldownReady: moveId`
+(moves may have a `cooldown` in turns).
+
+### 6.3 Act 1 enemies: The Wildwood (full numbers)
+
+**Goblin Cutpurse** — HP 12, guard 4. *"It wants your purse, your boots, and probably your teeth."*
+- Moves: **Shiv** 1/1/2 range 1 mid dmg 2 (HS 3, BS 2); **Ankle Slice** 2/1/3 range 1–2 low dmg 2; **Scurry**: motion 2
+  forward over 2 ticks.
+- Behavior: `distGte 3 → Scurry`; `dist 2 → Ankle Slice`; `dist 1, turnMod [2,0] → Shiv`; `dist 1 → Ankle Slice`.
+- Lesson: crouch-guard lows, punish the slow Ankle Slice.
+
+**Skeleton Pikeman** — HP 16, guard 6. *"Two hundred years dead and still drilling."*
+- Moves: **Pike Thrust** 3/1/3 range 2–3 mid dmg 3, KB 1; **Shove** 2/1/3 range 1 mid dmg 1, KB 2; **Shield Up**: guard
+  stand 2 ticks; **Shuffle Back**: motion −1.
+- Behavior: `dist 1 → Shove`; `distGte 4 → Shuffle forward (Step)`; `foeLastMoveWas 'poke' → Shield Up`; `else → Pike Thrust`.
+- Lesson: spacing; get inside its reach.
+
+**Bog Troll** — HP 24, guard 8, passive `regenIfNotHit: 2`. *"It smells you before it sees you. It does not see well."*
+- Moves: **Club Swing** 5/1/4 range 1–2 mid dmg 6, KB 2, `armor 1`; **Mire Stomp** 4/1/4 range 1–2 low dmg 3;
+  **Lumber**: motion 1.
+- Behavior: `distGte 3 → Lumber`; `turnMod [3,2] → Mire Stomp`; `else → Club Swing`.
+- Lesson: armor (multi-hit or a grab before the armor window, or just get out of range).
+
+**Elite — Brigand Captain** — HP 28, guard 8. *"Wears a cape stolen from a dead prince. Fights like he earned it."*
+- Moves: **Saber Cut** 2/1/3 range 1–2 mid dmg 3; **Low Sweep** 3/1/4 range 1–2 low dmg 2, `knockdown`; **Hilt Throw**
+  2/1/4 grab dmg 4; **Counter Stance** (parry) 1/2/3; **Feint Step** back 1.
+- Behavior: `foeLastMoveWas any strike, cooldownReady 'counterStance' → Counter Stance`; `dist 1, foePosture 'stand' → [Hilt Throw w2, Saber Cut w1]`;
+  `dist 1 → Low Sweep`; `dist 2 → Saber Cut`; `else → Step forward`.
+- Lesson: parries punish predictable strikes; respond to the shown counter with a grab or Hold.
+
+**Boss — The Horned Warden** — HP 45, guard 10, starts at cell 9. *"Keeper of the stone maze. Its axe is older than the maze."*
+- Moves: **Maze Charge** 3/4/2 `multi` motion 1 per active tick, range 1 mid dmg 5 KB 3, `selfStunOnWhiff 4`;
+  **Axe Fall** 5/2/4 range 1–2 overhead dmg 7; **Gore** 2/1/4 grab dmg 5 `knockdown`; **Snort** utility 0/0/2 (gains `empower 2`).
+- Phase 1 behavior: `distGte 4 → Maze Charge`; `dist 1 → [Gore w1, Axe Fall w1]`; `turnMod [4,3] → Snort`; `else → Axe Fall`.
+- Phase 2 (at 50% HP, banner "THE WARDEN BELLOWS"): adds `foeInCorner → Maze Charge` and Axe Fall becomes 4/2/4.
+- Lesson: dodge the charge (Vault over it), punish its self-stun, crouch-guard is wrong against Axe Fall.
+
+### 6.4 Acts 2 and 3 (design briefs; fill in numbers in Milestone 7)
+
+**Act 2: The Drowned Fens** (purple fog, a green moon). New mechanics: projectiles, airborne enemies, hazard cells.
+- *Fen Harpy*: spends most turns airborne; dives with overheads; vulnerable to `antiAir`.
+- *Hex Acolyte*: keeps distance and throws Hex Bolts (projectile, speed 2); teaches closing distance and parrying projectiles.
+- *Bog Mummy*: slow, grabs a lot, and its grab has range 1–2. Teaches stepping back and punishing.
+- *Elite — Twin Lantern Wisps*: two small foes fought as one entity with two hitboxes. Optional stretch; if it complicates
+  the engine, replace it with a single wisp that teleports (a telegraphed destination cell).
+- *Boss — The Witch-Queen of the Fens*: summons **poison pools** (hazard cells telegraphed one turn ahead) and swaps
+  sides with teleport strikes.
+
+**Act 3: The Obsidian Peaks** (a red sky, a volcano, a castle).
+- *Knight of Ash*: high guard, frequent parries, guard-crush attacks.
+- *Gargoyle*: **Stone Form** (invulnerable for 3 ticks, then a big counter) — teaches Hold and timing.
+- *Fire Imp*: projectile spam plus fire cells.
+- *Elite — Iron Golem*: two armor on everything; weak to `multi` and grabs.
+- *Final Boss — The Ember Wyrm*: arena-wide **breath attacks** that cover telegraphed cells (safe cells exist), tail sweeps
+  (low, range 1–3), and wing gusts that push the player toward a wall.
+
+### 6.5 AI tests
+
+- Each enemy's behavior always returns a legal intent for every reachable state (fuzz 2,000 random states per enemy).
+- Same seed + same state → same intent.
+
+---
+
+## 7. Roguelite run structure
+
+### 7.1 Run state
+
+```js
+/** @typedef {Object} RunState
+ * @property {string} seed
+ * @property {Object} rng            // serialized RNG state
+ * @property {string} classId
+ * @property {number} act            // 1..3
+ * @property {MapState} map
+ * @property {string|null} currentNodeId
+ * @property {number} hp, maxHp
+ * @property {number} gold           // run currency, lost at run end
+ * @property {number} embersEarned   // persistent currency, banked at run end (win or lose)
+ * @property {OwnedMove[]} collection  // {moveId, level}; every move owned this run
+ * @property {string[]} loadout      // indices into collection; length ≤ slots
+ * @property {string[]} charms
+ * @property {Object} stats          // fights won, damage dealt, perfect fights…
+ */
+```
+
+### 7.2 Map generation (per act, seeded)
+
+- **7 floors + a boss floor.** Each floor has 2–4 nodes. Each node links to 1–2 nodes on the next floor; paths may not cross.
+- **Node types and weights:** Fight 45%, Elite 12%, Event 18%, Shop 10%, Rest 10%, Treasure 5%.
+- **Constraints** (test these over 1,000 seeds):
+  - Floor 1 is all Fights.
+  - Floor 7 (just before the boss) is all Rests.
+  - No Elite on floors 1–2; no Elite directly after another Elite on the same path.
+  - At least one Shop is reachable on every act's map.
+  - Every node is reachable from floor 1, and every node reaches the boss.
+- **Map screen:** the nodes are drawn as icons on an aged parchment, with an ink path, a compass rose and a little stick
+  figure for the player. Only nodes connected to the current node can be clicked. Hovering shows the node type, and for
+  fights the act's possible enemy pool.
+
+### 7.3 Nodes
+
+| Node | What happens |
+|---|---|
+| **Fight** | A random common from the act pool (no repeats until the pool is exhausted). Reward screen: gold 8–14, then choose **1 of 3** (new move / upgrade an owned move / +10 gold instead). |
+| **Elite** | An elite. Reward: gold 20–30, a **charm** choice (1 of 2), and a move choice weighted toward uncommon/rare. |
+| **Rest** | Choose one: **heal 30% max HP**, **upgrade a move**, or **retrain** (edit the loadout and also drop one move from the collection). The loadout can be edited for free at every Rest regardless of the choice. |
+| **Shop** | 3 moves (40/70/110 gold by rarity), 2 charms (90–150), 1 upgrade service (60), a heal of 8 HP (30), and a "forget a move" service (50). |
+| **Event** | A short text vignette with 2–3 choices and visible outcomes (Section 7.5). |
+| **Treasure** | A free charm (1 of 2). |
+| **Boss** | The act boss. Reward: heal 50%, a rare move choice, a charm, and +15 Embers. Then the next act; after Act 3, victory. |
+
+**Losing a fight** ends the run. Show a defeat screen with stats, then bank `embersEarned` and return to the Hearth.
+
+### 7.4 Hazard cells (Acts 2–3)
+
+`state.hazards[]`: `{cells:[…], activeOnTick, damage, kind:'rock'|'fire'|'poison', telegraphTurns}`. Hazards are announced
+one decision point ahead, drawn as pulsing patterned cells with a countdown, and included in previews. They hit **both**
+fighters (players can bait enemies into them).
+
+### 7.5 Events (write at least 8 for launch; 80s fantasy tone)
+
+The schema is `{id, title, text, choices:[{label, requires?, outcome}]}`, where outcomes are data (`{gold:+20, hp:-5}`,
+`{gainMove:'random_uncommon'}`, `{upgradeRandom:1}`, `{charm:'random'}`, `{fight:'enemyId'}`). **Outcomes are always shown
+on the button** (perfect information applies to events too). Examples:
+- *The Wishing Well of Bones*: give 15 gold → upgrade a random move; give 5 HP → gain a random charm; leave.
+- *A Wounded Sellsword*: share your rations (−6 HP) → gain the move Pommel Bash; rob him (+25 gold, fight a Brigand); leave.
+- *The Mirror Pool*: duplicate one owned move (the copy can be upgraded separately); leave.
+
+### 7.6 Charms (passive relics; at least 16 for launch)
+
+Schema: `{id, name, text, rarity, hooks:{…}}`. Hooks are named engine events the charm subscribes to:
+`onBattleStart`, `onDecisionPoint`, `onHitDealt`, `onHitTaken`, `onBlock`, `onParry`, `onKO`, `onRest`, `modifyMove`.
+Every hook is a pure function `(state, ctx) => state`. Examples:
+
+| Charm | Effect |
+|---|---|
+| Whetstone Fragment | Your first clean hit each fight deals +3. |
+| Hare's-Foot Boots | Step moves 2 cells (param still allows 1). |
+| Troll-Hide Vest | +6 max HP. |
+| Ember Lantern | Start each fight with full stamina. |
+| Iron Gauntlet | +2 max guard. |
+| Raven Feather | Once per fight, Rewind: undo your last committed turn. |
+| Cracked Hourglass | Your blockstun is 1 shorter. |
+| Wolf-Tooth Necklace | +1 damage on hits while you are at or below 50% HP. |
+| Gilded Purse | +25% gold from fights. |
+| Stone of the Patient | Hold restores 1 stamina per tick held. |
+| Dragon-Scale Buckler | The first guard break each fight is prevented. |
+| Gravedigger's Spade | Your `otg` hits deal +2. |
+
+---
+
+## 8. The home base: The Hearth
+
+### 8.1 Concept
+
+A smoky mountain stronghold drawn as a side-view scene. Click a building to open its panel. It shows the current Ember count,
+the "Begin a Run" gate, and the class selector.
+
+### 8.2 Persistent currency
+
+**Embers** are earned during runs: Fight +2, Elite +5, Boss +15, first-ever kill of an enemy type +3, and on defeat, +1 for
+every floor reached. They are kept whether the run is won or lost.
+
+### 8.3 Buildings (data in `data/hearth.js`; costs escalate)
+
+| Building | Purchases |
+|---|---|
+| **Training Yard** | +3 max HP (5 tiers: 10/20/35/55/80); +1 starting stamina (2 tiers: 25/60); +1 max guard (3 tiers: 15/35/60). |
+| **Weaponsmith** | Unlock a move so it can appear in runs (common 8, uncommon 15, rare 25). Unlocked moves can also go into the **starting loadout**. |
+| **War Table** | Loadout slots +1 (2 tiers: 40/90); Rest nodes heal +10% (30); see one extra move option in rewards (50). |
+| **Shrine of Masks** | Unlock classes. Fighter is unlocked from the start. Rogue and Card-Caster show "Coming soon" until those milestones; once built, they cost 60 and 100. |
+| **Quartermaster** | Start each run with one charm from a choice of two commons (45); start with 25 gold (20). |
+| **Chronicle Hall** | Read-only: a bestiary (enemy cards with their moves and frame data, unlocked by encountering them), run history, and lifetime stats. |
+
+### 8.4 Loadout editor (also used at Rest nodes)
+
+- Left: the **collection** (at home: unlocked moves for the chosen class; in a run: moves owned this run) as cards showing
+  name, cost pips, a frame-data mini-bar (S/A/R), height icon, damage and tags.
+- Right: the **loadout slots**. Drag and drop, or click to add/remove. Core moves are shown pinned and can't be removed.
+- **Practice preview:** clicking a card plays its animation on a training dummy in a small canvas, with its hit cells
+  highlighted. This reuses the battle preview code with a dummy enemy that Holds.
+- Validation: the loadout can't be empty and can't have duplicate move instances.
+
+---
+
+## 9. Classes and the class framework
+
+### 9.1 ClassModule interface (`core/classes/classApi.js`)
+
+Every class implements:
+
+```js
+/** @typedef {Object} ClassModule
+ * @property {string} id, name, tagline
+ * @property {(meta) => ClassStart} start        // starting HP mod, loadout, classData
+ * @property {string[]} movePool                 // move ids this class can find
+ * @property {(state, fighter) => MoveOption[]} [availableMoves]   // default: core + loadout
+ * @property {(state, fighter) => state} [onDecisionPoint]         // e.g. roll dice, draw cards
+ * @property {(move, state, fighter) => MoveDef} [modifyMove]      // e.g. apply the dice result
+ * @property {(state) => HudSpec} [hud]          // extra HUD widgets (dice tray, hand, mana)
+ * @property {(state, choice) => PreviewNote[]} [previewNotes]     // extra preview text
+ */
+```
+
+The battle code calls these hooks. It must never check `classId === 'rogue'`.
+
+### 9.2 Fighter (launch)
+
+*"A wanderer with a stick and a grudge."* The baseline: no subsystem. Its moves are Section 4.9. Its twist is
+**Momentum**: each clean hit in a combo gives +1 stamina on the next decision point (max +2). This rewards learning combos.
+
+### 9.3 Rogue (Milestone 10; stub until then): **dice, with chance shown up front**
+
+*"Fortune favors the cutpurse."*
+- At each decision point, the Rogue rolls **2 Fortune Dice (d6)**, and the results are **shown before choosing**, so
+  perfect information holds; chance shapes your options, not your outcomes.
+- Rogue moves have **dice slots**, for example *Loaded Stab: damage = the higher die*, *Snake Eyes Feint: only usable if a
+  die shows 1; becomes unblockable*, *Gambler's Dash: move as many cells as the lower die*.
+- **Reroll:** spend 1 stamina to reroll one die (the new roll is shown before you commit).
+- Charms and upgrades for the class add dice faces, set dice, or extra dice.
+- HUD: a dice tray beside the move bar; previews show the exact effect of the current dice.
+
+### 9.4 Card-Caster (Milestone 11; stub until then): **a deck game inside the fight**
+
+*"Every spell is a page torn from an older book."*
+- Instead of a fixed loadout, the Card-Caster has a **deck of 12+ spell cards**. Each decision point draws up to a
+  **hand of 4**. A card is a move (same schema) with a **mana** cost on top of stamina.
+- **Mana:** +2 per decision point, max 6. Core moves are always available, so the class is never stuck.
+- The draw pile order is seeded and **the next card is visible** (the top of the deck is face up), to keep the puzzle
+  feeling. Discard and reshuffle at the end of the deck.
+- Card ideas: *Bolt of Amber* (projectile), *Wall of Thorns* (creates a hazard cell that only harms enemies), *Blink*
+  (teleport 3 cells, no collision), *Mirror Ward* (reflects projectiles), *Recall* (return a discarded card to your hand).
+- In a run, rewards add cards to the deck, and Rests can remove one.
+- HUD: a hand of cards in place of the move bar, the mana gems, and draw/discard counts.
+
+### 9.5 Future class ideas (not scheduled)
+
+A **Summoner** who commands a familiar as a second piece on the board; a **Chronomancer** who can rewind a fighter 2 ticks
+once per turn; a **Stance Dancer** whose moves change depending on the previous move.
+
+---
+
+## 10. Art direction (placeholder, but deliberate)
+
+### 10.1 Mood
+
+The goal is an **80s fantasy paperback cover or tabletop module** look, made from simple shapes: heroic silhouettes against
+huge sunsets, deep purple and teal shadows, burnt orange and magenta skies, chrome-gold titles, and a dithered, airbrushed
+feel. **Everything is drawn in code**; there are no image files until a future art pass.
+
+### 10.2 Palette (CSS variables in `style.css`; mirrored in `render/canvas.js`)
+
+| Name | Hex | Use |
+|---|---|---|
+| Night Violet | `#1b0f2e` | Deepest background, UI panels |
+| Dusk Purple | `#3d1f5c` | Distant mountains, panel borders |
+| Wizard Teal | `#1f6f78` | Cool shadows, the player's ghost tint |
+| Sunset Magenta | `#c2306e` | Sky gradient middle |
+| Ember Orange | `#f0803c` | Sky horizon, highlights |
+| Molten Gold | `#f5c542` | Titles, selected items, currency |
+| Bone | `#efe3c8` | Text, stick figures |
+| Blood Red | `#b3202a` | Danger cells, the enemy's ghost tint, damage |
+| Moss | `#5f8a3a` | Healing, positive deltas |
+
+### 10.3 Stick figures (`render/skeleton.js`, `render/poses.js`)
+
+- A skeleton of joints: head, neck, shoulders, elbows, hands, pelvis, knees, feet, plus a **weapon** attached to the leading
+  hand. A **pose** is a set of joint angles. Each move has keyframe poses for **windup** (startup), **strike** (active) and
+  **recover** (recovery); the renderer interpolates by `phaseTick / phaseLength` with ease-in-out. Add generic poses for
+  idle (a gentle breathing bob), guard-stand, guard-crouch, hitstun, blockstun, knockdown, airborne and KO.
+- Draw the body as 4 px "Bone" lines with round caps, the head as a circle, and a 1 px dark outline for contrast.
+- **Accessories show identity** (each is a few lines of path drawing): the Fighter has a headband with trailing tails and a
+  long staff; the Goblin has big ears and a dagger; the Skeleton has visible ribs and a pike; the Troll is scaled 1.4× and
+  hunched with a club; the Brigand has a cape and saber; the Warden has horns and a double axe.
+- **Ghost style:** the same figure at 40% alpha, tinted (teal for the player, red for the enemy), with a dashed outline.
+- The scale is chosen so one cell ≈ 70 px wide; a standing figure is ≈ 120 px tall.
+
+### 10.4 Backgrounds (`render/background.js`)
+
+Layers, from back to front: a sky gradient (Night Violet → Magenta → Ember Orange at the horizon) with a large pale sun or
+moon and soft bands; two mountain ridges (procedurally generated with the seed, Dusk Purple at two shades); an act-specific
+silhouette (a forest for Act 1, a ruined tower in fog for Act 2, a volcano with a castle for Act 3); then the ground strip
+with **12 cell tiles**, subtle checker dither, and numbers on hover. Apply an ordered-dither noise overlay at 6% alpha for the
+airbrushed print look. The scene is static per battle and cached to an offscreen canvas.
+
+### 10.5 UI styling
+
+Panels are Night Violet with a **double gold border** and corner ornaments (CSS `border` + pseudo-elements). Titles use the
+display font, gold, with a vertical gradient and a dark drop shadow for an embossed chrome feel. Buttons look like engraved
+plaques. The title screen shows a big "STICK AND POKE" logo over a sunset and a stick-figure hero on a cliff.
+
+---
+
+## 11. Audio (optional, Milestone 9)
+
+Generate simple sounds with WebAudio (no files needed): a short noise burst for hits, a ping for blocks, a rising chime for
+parries, and a low thud for knockdowns. Music is out of scope for now. Provide a mute toggle and volume slider; respect a
+saved setting.
+
+---
+
+## 12. Saving
+
+- `platform/storage.js` wraps `localStorage` under the key `stick-and-poke/save`. `core/save.js` serializes and migrates.
+- Save shape: `{version, meta:{embers, unlocks, upgrades, bestiary, stats, history}, run: RunState|null, settings}`.
+- **When to save:** after every node is resolved, after every Hearth purchase, and on settings change. Mid-battle, save at
+  each player decision point (the battle state is part of the run), so refreshing the page resumes the battle.
+- **Versioning:** `version` is an integer. `migrate(save)` upgrades older versions step by step. Unknown or corrupted saves
+  are backed up under `stick-and-poke/save-corrupt-<n>` and the player starts fresh with a notice.
+- Settings menu: **Export save** (downloads JSON), **Import save** (file picker, validated), **Delete save** (confirm twice).
+
+---
+
+## 13. Testing requirements
+
+Run with `npm test` (`node --test tests/`). Minimum tests by the end of Milestone 6:
+
+**Engine**
+1. Determinism: the same initial state + the same choices → identical frames (deep-equal) across 100 random seeds.
+2. **Preview equals reality:** for random states and random legal player choices, `preview()` frames up to its halt tick
+   deep-equal the live `runUntilHalt()` frames for the same ticks.
+3. Frame data: Jab is active on tick 2, actionable on tick 5; Jab on hit gives +1 and on block ±0, against an opponent who Holds.
+4. Height table (4.2): every height × posture combination.
+5. Strike beats grab on the same tick; grab vs grab techs to distance 2.
+6. Parry nullifies a strike and stuns the attacker 4 ticks; a parry doesn't stop a grab.
+7. Armor absorbs exactly `armor` hits during startup/active and not during recovery.
+8. Knockback into a wall → wall splat, once per combo.
+9. Combo scaling and hitstun decay match the formulas exactly for hits 1–8.
+10. Movement: two fighters stepping into the same cell both stop; a jump crosses over; landing push-out.
+11. Guard break at guard ≤ 0, then the guard resets.
+12. Simultaneous KO → the player wins.
+13. **Fuzz:** 500 full battles per enemy with a random legal player policy — no exceptions, no `cap` halts, every battle ends
+    within 200 turns.
+
+**Run and meta**
+14. Map generation constraints over 1,000 seeds (7.2).
+15. Rewards never offer a locked move or a duplicate in the same choice.
+16. Save round-trip: serialize → deserialize → deep-equal; migration from every older version fixture.
+17. Embers are banked on both victory and defeat.
+
+**Browser smoke test** (in CI, using Playwright with the preinstalled Chromium if available; otherwise a documented manual
+checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the end with the keyboard, check for no console errors.
+
+---
+
+## 14. Deployment
+
+`.github/workflows/pages.yml`:
+
+- Triggers on pushes to `main` and manual dispatch.
+- Job 1, **test**: `actions/checkout`, `actions/setup-node` (Node 22), `npm test`.
+- Job 2, **deploy** (needs test): `actions/configure-pages`, `actions/upload-pages-artifact` with `path: .` (exclude `tests/`,
+  `docs/` and `.github/` via a staging copy step), `actions/deploy-pages`. Permissions: `pages: write`, `id-token: write`.
+- **One-time manual step for the owner:** in the GitHub repo, go to *Settings → Pages → Build and deployment → Source* and
+  choose **GitHub Actions**. Note this in `docs/STATUS.md` and in the README.
+- A `README.md` with: the game's one-paragraph pitch, the live link, how to run it locally
+  (`python3 -m http.server` in the repo root, then open `http://localhost:8000`), and how to run tests.
+
+---
+
+## 15. Milestones (build in order; each ends playable or testable, committed, with STATUS.md updated)
+
+### M0 — Scaffold and deploy
+- Create the layout from 1.2 (empty modules with `// @ts-check` and a header comment), `index.html` with a canvas and DOM
+  root, `style.css` with the palette variables, `package.json`, the workflow, `README.md`, `STATUS.md`, `DECISIONS.md`.
+- The title screen shows "STICK AND POKE" in gold over a gradient sunset, with a "Begin" button that does nothing yet.
+- One passing placeholder test.
+- **Done when:** `npm test` passes, the page loads locally with no console errors, the workflow file is valid.
+
+### M1 — Headless combat engine
+- `rng.js`, `battleState.js`, `sim.js`, `rules.js`, `moves.js`, `preview.js`, plus `moves.core.js` and the Fighter
+  starting loadout and the Goblin in data.
+- Implement 4.1–4.5 and 4.8 fully (projectiles and hazards may wait for M4).
+- Tests 1–12 from Section 13.
+- **Done when:** all of them pass. No rendering in this milestone.
+
+### M2 — Battle screen with ghost previews (against a training dummy)
+- Canvas scaling, background, skeleton and poses for the Fighter's 6 starting moves and the generic poses, danger cells,
+  the timeline strip, the move bar with params, the summary line, commit, the resolve animation.
+- The enemy is a **training dummy** (HP 99) with a scripted cycle: Hold → Poke → Shin Rake → Collar Grab.
+- **Done when:** you can play the dummy with mouse and keyboard; hovering each move shows the correct ghost; scrubbing works;
+  the timeline matches the frames.
+
+### M3 — Real enemies, intent telegraphs, complete battles
+- `ai.js` and `turn.js`; the intent panel; KO and win/lose screens; the three Act 1 commons.
+- Tutorial: the first fight of a new save is the dummy with step-by-step tooltips (read the intent → hover a move → read the
+  ghost → commit). It can be skipped.
+- **Done when:** you can beat or lose to each Act 1 common; AI tests from 6.5 pass; the fuzz test (13) passes for these enemies.
+
+### M4 — Full Fighter kit and mechanics
+- All Fighter reward-pool moves, all tags from 4.6, projectiles (4.7), the Brigand Captain elite, the Horned Warden boss
+  with phases, and move upgrades.
+- **Done when:** every move has a pose set, a tooltip and at least one engine test for its special tag; the boss is beatable.
+
+### M5 — The run
+- `run.js`: map generation and the map screen; Fight, Elite, Rest, Shop, Event and Treasure nodes; rewards; gold; charms
+  (at least 12 implemented via hooks); 8 events; the loadout editor at Rests; run victory and defeat screens. Act 1 only.
+- **Done when:** a full Act 1 run can be played start to finish; tests 14–15 pass.
+
+### M6 — The Hearth and saving
+- `meta.js`, `save.js`, `storage.js`; the Hearth scene and all buildings from 8.3; Embers; the starting-loadout editor; the
+  Chronicle bestiary; save/resume including mid-battle; settings (animation speed, reduce motion, volume placeholder,
+  export/import/delete save).
+- **Done when:** closing the tab and reopening resumes exactly; tests 16–17 pass; the full loop of Hearth → run → defeat →
+  Hearth upgrades → new run works.
+
+### M7 — Acts 2 and 3
+- Hazard cells; the Act 2 and Act 3 enemies, elites and bosses from 6.4 with full numbers; act-specific backgrounds; the
+  remaining charms (16+ total); a run victory after the Ember Wyrm.
+- **Done when:** a full 3-act run is winnable by a skilled player; the fuzz test passes for every enemy.
+
+### M8 — Balance pass
+- Add a headless **balance harness** script (`tests/tools/simulate.js`, not part of `npm test`) that plays N runs with a
+  simple greedy policy using `preview()` to pick the best outcome each turn, and reports the win rate per act, average HP
+  lost per enemy, and the most- and least-picked moves. Use it to tune `data/` so the greedy bot wins Act 1 ~70% of the
+  time but rarely beats Act 3 without Hearth upgrades.
+- Record the results in `docs/STATUS.md`.
+
+### M9 — Juice, accessibility and polish
+- Hit-stop, shake, particles, callouts, WebAudio sounds, settings for them; a color-blind-safe check of every telegraph;
+  full keyboard play; focus outlines; a basic touch layout (move bar wraps; tap to preview, tap again to commit); a loading
+  state; a credits screen listing font licenses.
+
+### M10 — Rogue class
+- Class framework hooks exercised for real; dice tray HUD; at least 14 Rogue moves; Rogue-specific charms; unlock at the
+  Shrine. All preview, perfect-information and determinism tests extended to cover dice.
+
+### M11 — Card-Caster class
+- The deck, hand, mana, and visible top card; at least 20 cards; deck building in runs; unlock at the Shrine; tests for
+  draw/discard determinism and preview correctness.
+
+---
+
+## 16. Definition of "good" for each fight (design checklist for new enemies and moves)
+
+Before adding content, check:
+
+- [ ] Can the player always see what will happen until the next decision? (No hidden rolls, no unshown reactions.)
+- [ ] Does every enemy intent have **at least two** reasonable answers from the starting loadout? (Block and avoid count.)
+- [ ] Does the enemy teach one clear lesson, written in its data as `lesson`?
+- [ ] Is there a way to win without taking damage, even if it's hard?
+- [ ] Do the danger cells, tick numbers and height icons describe the move fully?
+- [ ] Is every name and visual original?
+
+---
+
+## 17. Glossary
+
+| Term | Meaning |
+|---|---|
+| Tick | The smallest unit of game time. |
+| Startup / Active / Recovery | The phases of a move: before it can hit, when it can hit, and after it can hit. |
+| Hitstun / Blockstun | Ticks a fighter can't act after being hit / after blocking. |
+| Advantage | How many ticks earlier you can act than the enemy (+ is good). |
+| Intent / Telegraph | The enemy's committed next action, shown before you choose. |
+| Ghost preview | A translucent simulation of the outcome of a move you're considering. |
+| Horizon | The tick where a preview stops because the enemy must make a new choice. |
+| Decision point | A moment when the player is actionable and must choose. |
+| Loadout | The moves you bring into a fight (plus the three core moves). |
+| Collection | All moves you own in the current run. |
+| Embers | Persistent currency, spent at the Hearth. |
+| Gold | Run currency, spent at shops; lost when a run ends. |
+| Charm | A passive relic that changes rules for the rest of a run. |
+| Wall splat | Being knocked into a wall: extra hitstun and damage. |
+| OTG | "Off the ground": an attack that can hit a knocked-down fighter. |
