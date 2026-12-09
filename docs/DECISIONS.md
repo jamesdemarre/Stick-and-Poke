@@ -1,0 +1,28 @@
+# Decisions
+
+Short, dated records of design and technical decisions. Newest first.
+
+## 2026-12-09 — Spec review fixes
+
+The owner approved these fixes after a review of `GAME_SPEC.md`:
+
+- **Resources are gained per tick or per event, never per decision point.** Otherwise holding for 1 tick at a time farms
+  stamina, guard, Ki, Ankhs, cards and dice rerolls.
+- **Jab costs 1 stamina, and no strike is free.** A combo ends only after the defender has been out of hitstun for 4 ticks,
+  which stops infinite Jab loops.
+- **Riposte (parry) costs 2,** can't be used twice in a row, and doesn't work on `unparryable` moves. Every elite and boss has one.
+- **The Ascendant's Power Up has a drawback:** +50% damage taken, and he can't Guard on the next tick.
+- **Homage characters made more distinct:**
+  - "Heart of the Deck" became "The Scarab Stirs", and "Thousand-Year Scarab" became "Great Sun Beetle".
+  - Guardian positions became fixed card roles (Striker, Bulwark, Totem) plus Command. Summoning by sacrifice is kept.
+  - The Ascendant's forms change markings, aura, eyes and skin, never hair, and his quote is new.
+- **Versus:** a simultaneous KO replays the round, and traps are shown face down to the opponent.
+- **The Rival** copies only standard moves; class-specific actions are replaced by his signature moves.
+- **Fixed** Leaping Cleave frame data and the Pikeman's Step; every enemy has the core moves.
+- **The live URL uses the capitalized repository name:** `/Stick-and-Poke/`.
+- **Technical:**
+  - Puzzle chapters are `.js` modules, not `.json`.
+  - Replay compression lives in `platform/codec.js`.
+  - The TypeScript check is optional and runs locally only.
+- **The tutorial is built once,** as the first puzzle chapter, in M3.
+- **Ember economy targets** were added to the M8 balance pass.

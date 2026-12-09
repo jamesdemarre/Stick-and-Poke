@@ -34,11 +34,14 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 - **Canvas 2D** draws the battle arena. **HTML/CSS (DOM)** draws menus, the home base, the map, the loadout editor, tooltips
   and the battle UI panels around the arena. DOM is easier to lay out and is accessible.
 - Type safety comes from **JSDoc type annotations** plus a `// @ts-check` header in every file. Do not add TypeScript
-  compilation.
+  compilation. Note that `@ts-check` only reports errors in an editor; nothing enforces it in CI. Before finishing a
+  milestone, run `npx -p typescript tsc --noEmit --allowJs --checkJs --target es2022 --module es2022 src/main.js`
+  locally if it's available and fix what it reports. This is a check only; it adds no dependency.
 - **Tests:** Node's built-in test runner (`node --test`). The core game logic is pure ES modules with no DOM, so Node can
   import it directly. A `package.json` exists only to hold `"type": "module"` and a `test` script. It has **no dependencies**.
 - **Hosting:** GitHub Pages, deployed by a GitHub Actions workflow that runs the tests first. The live URL is
-  `https://jamesdemarre.github.io/stick-and-poke/`, so **every path in the site must be relative** (`./src/main.js`, never
+  `https://jamesdemarre.github.io/Stick-and-Poke/` (the capitals matter: the repository is named `Stick-and-Poke`),
+  so **every path in the site must be relative** (`./src/main.js`, never
   `/src/main.js`).
 - **Fonts and assets** are self-hosted in `assets/`. Only use fonts with an open license (SIL OFL), and keep each license file
   next to its font. Suggested fonts: a display face in the spirit of carved Roman capitals (for example *Cinzel*) and a
@@ -107,7 +110,7 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   ├── heat.js            # the 10 heat modifiers
 │   │   ├── fusionTraits.js    # what each move can donate in a fusion
 │   │   ├── rival.js           # rival kit, levels, dialogue lines
-│   │   └── puzzles/           # one JSON file per puzzle chapter
+│   │   └── puzzles/           # one .js module per puzzle chapter (exports plain objects)
 │   ├── render/                # Canvas drawing only; reads state, never mutates it
 │   │   ├── assets.js          # image manifest, preloading, getImage(id) → image or null
 │   │   ├── canvas.js          # sizing, DPR, logical 960×540 coordinate space
@@ -141,6 +144,7 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │   └── tooltip.js
 │   └── platform/
 │       ├── storage.js         # localStorage wrapper (the only file that touches it)
+│       ├── codec.js           # browser-only compression + base64url for replay codes
 │       └── input.js           # keyboard shortcuts
 ├── tests/                     # node --test files, *.test.js
 └── .github/workflows/pages.yml
@@ -172,7 +176,8 @@ characters that nod to a well-known archetype**; the rules for how close they ma
    has to make a new choice: what the enemy has committed to, when its attack becomes active, which cells it will hit, at
    what height, and for how much damage. Randomness, where it exists (later classes), is **rolled and shown before you
    choose**, never after. **The only exception is Local Versus mode (18.8)**, where two humans pick in secret at the same
-   time; everything else (frame data, loadouts, resources) stays visible there too.
+   time, and set traps show their location but not their identity to the opponent; everything else (frame data,
+   loadouts, resources) stays visible there too.
 2. **Chess-like exchanges with a fighting-game feel.** Time moves in **ticks**. Moves have startup, active and recovery
    ticks; hitstun and blockstun create **advantage** (who acts first next). Spacing, heights (low/overhead/mid), throws,
    guards, parries, armor, knockback and walls all matter.
@@ -219,7 +224,9 @@ characters that nod to a well-known archetype**; the rules for how close they ma
  * @property {StunState|null}   stun        // hitstun/blockstun/guardbreak/parried/knockdown
  * @property {number} airTicks              // remaining airborne ticks
  * @property {QueuedAction|null} queued     // committed next action (enemy intent / player choice)
- * @property {number} comboHitsTaken        // resets when the fighter becomes actionable
+ * @property {number} comboHitsTaken        // resets after 4 ticks out of hitstun (Section 3.3)
+ * @property {number} ticksOutOfHitstun
+ * @property {number} regenTicks            // tick counters for stamina/guard regen
  * @property {Object<string,number>} statuses // e.g. {empowered: 1}
  * @property {Object} classData             // class subsystem state (Section 9)
  */
@@ -247,9 +254,9 @@ A fighter is **actionable** when `action === null`, `stun === null`, `airTicks =
 |---|---|
 | Player max HP | 30 |
 | Player max stamina / starting stamina | 5 / 3 |
-| Stamina regen | +1 at each player decision point (cap at max) |
+| Stamina regen | +1 for every 3 ticks that pass (cap at max), tracked by a per-fighter tick counter |
 | Player max guard | 6 |
-| Guard regen | +1 at each player decision point if the player did not block since the previous one |
+| Guard regen | +1 for every 4 consecutive ticks without blocking |
 | Guard break stun | 5 ticks, then guard resets to max |
 | Parried stun | 4 ticks |
 | Knockdown duration (default) | 4 ticks (invulnerable except to `otg` moves) |
@@ -258,6 +265,11 @@ A fighter is **actionable** when `action === null`, `stun === null`, `airTicks =
 | Combo hitstun decay | hitstun − `floor((n−1) / 3)`, minimum 1 |
 | Tick cap per resolution | 40 ticks (safety; should never be reached) |
 | Starting loadout slots | 6 (Hearth upgrades can raise this to 8) |
+| Combo ends | When the defender has been out of hitstun for 4 consecutive ticks; then `comboHitsTaken` resets to 0 |
+
+**Resource rule (applies to every class, charm and mode):** resources are gained **per tick that passes** or **per game
+event** (a hit, a block, a knockdown), **never per decision point**. Otherwise a player could Hold for 1 tick over and
+over to farm stamina, guard, Ki, Ankhs, cards or dice rerolls. Test 18 in Section 13 enforces this.
 
 ---
 
@@ -369,7 +381,8 @@ For each tick:
    knockdown ends, posture becomes `stand`. **Stun applied during this tick is not decremented this tick**, so hitstun 3
    applied on tick 2 means the defender can't act on ticks 3, 4 and 5 and is actionable on tick 6. (Worked example: Jab
    1/1/2 is active on tick 2, and the attacker is actionable on tick 5, so Jab is +1 on hit and ±0 on block.)
-6. **KO check:** a fighter at HP ≤ 0 is KO'd. If both are KO'd on the same tick, **the player wins**.
+6. **KO check:** a fighter at HP ≤ 0 is KO'd. If both are KO'd on the same tick: in single-player modes **the player
+   wins**; in Local Versus the round is a **draw and is replayed** (it doesn't count toward best of 3).
 7. **Record a frame snapshot** for rendering and preview (Section 5.3).
 
 **Halting rules for `runUntilHalt(state, mode)`:** after each tick:
@@ -396,6 +409,7 @@ For each tick:
 | `projectile` | Spawns a projectile entity instead of a direct hitbox (Section 4.7). |
 | `swapSides` | Grab: after a hit, swap the two fighters' positions. |
 | `selfStunOnWhiff` | If the move's active window ends without connecting, the user is stunned N ticks (big enemy moves). |
+| `unparryable` | Parries don't work against this move (it can still be blocked, unless it's a grab). **Every elite and boss has at least one unparryable move**, and `multi` moves are unparryable after their first hit. |
 
 ### 4.7 Projectiles (needed in Act 2; build in Milestone 4)
 
@@ -418,7 +432,7 @@ Format: startup/active/recovery, cost, range, height, damage, guard damage, hits
 
 | Move | S/A/R | Cost | Range | Height | Dmg | GDmg | HS | BS | KB | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Jab** | 1/1/2 | 0 | 1–1 | mid | 1 | 1 | 3 | 2 | 0 | Fast; +1 on hit, ±0 on block. Combo starter. |
+| **Jab** | 1/1/2 | 1 | 1–1 | mid | 1 | 1 | 3 | 2 | 0 | Fast; +1 on hit, ±0 on block. Combo starter. Costs 1 so it can't loop forever. |
 | **Poke** | 2/1/3 | 1 | 1–2 | mid | 3 | 2 | 4 | 2 | 1 | The signature stick poke. |
 | **Shin Rake** | 3/1/4 | 1 | 1–2 | low | 2 | 2 | 6 | 2 | 0 | `knockdown`. Crouching posture. −2 on block. |
 | **Skull Tap** | 4/1/3 | 1 | 1–1 | overhead | 4 | 3 | 4 | 2 | 1 | Beats crouching guard. |
@@ -430,7 +444,7 @@ Format: startup/active/recovery, cost, range, height, damage, guard damage, hits
 | Move | S/A/R | Cost | Range | Height | Dmg | GDmg | HS | BS | KB | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
 | **Lunge** | 3/1/4 | 2 | 1–1 | mid | 4 | 3 | 4 | 1 | 1 | `motion: [1,1]` (moves 2 cells during startup). −3 on block. |
-| **Riposte** (parry) | 1/2/3 | 1 | — | — | — | — | — | — | — | Parries strikes in the active window. Whiffing leaves you −3. |
+| **Riposte** (parry) | 1/2/3 | 2 | — | — | — | — | — | — | — | Parries strikes in the active window. Can't be used if your previous move was Riposte. Doesn't work on `unparryable` moves. Whiffing leaves you −3. |
 | **Rising Crook** | 2/2/5 | 2 | 1–1 | mid | 3 | 2 | 5 | 2 | 0 | `antiAir`, invulnerable on ticks 1–2 against airborne attackers only. |
 | **Shoulder Ram** | 4/1/3 | 2 | 1–1 | mid | 3 | 4 | 4 | 3 | 2 | `armor: 1`, `motion: [0,1]`. |
 | **Haymaker** | 5/1/5 | 2 | 1–1 | mid | 7 | 5 | 6 | 3 | 2 | `wallBounce`. Huge risk. |
@@ -438,11 +452,13 @@ Format: startup/active/recovery, cost, range, height, damage, guard damage, hits
 | **Back-Step Poke** | 2/1/3 | 1 | 1–2 | mid | 2 | 1 | 3 | 2 | 1 | `motion: [-1]` (steps back 1, then pokes). |
 | **Stomp** | 4/1/4 | 1 | 1–1 | low | 3 | 2 | 4 | 2 | 0 | `otg`. |
 | **Whirling Staff** | 3/3/4 | 2 | 1–1 | mid | 1 | 1 | 2 | 1 | 0 | `multi` (up to 3 hits). Beats single armor. |
-| **Leaping Cleave** | 1/1/3 + air | 2 | 1–1 | overhead | 4 | 3 | 5 | 2 | 1 | `airTicks: 3`, `motion: [1,1]`; active on tick 3 while airborne. |
+| **Leaping Cleave** | 2/1/3 | 2 | 1–1 | overhead | 4 | 3 | 5 | 2 | 1 | `airTicks: 3`, `motion: [1,1]`; airborne on ticks 1–3, active on tick 3. |
 | **Battle Cry** | 0/0/3 | 1 | — | — | — | — | — | — | — | `empower: 2`. |
 | **Second Wind** | 0/0/3 | 0 | — | — | — | — | — | — | — | `restoreStamina: 3`. |
 | **Pommel Bash** | 2/1/3 | 1 | 1–1 | mid | 2 | 3 | 3 | 3 | 0 | `guardCrush`. |
 | **Dash** | 2 ticks move + 1 rec | 1 | — | — | — | — | — | — | — | Move 2 cells forward or back. |
+
+**No strike costs 0 stamina.** Free moves are limited to the core moves (Hold, Step, Guard) and utilities like Second Wind.
 
 **Upgrades:** each move has up to 2 upgrade levels defined in data as small diffs (for example Poke+: damage 4; Poke++: range
 1–3). An upgraded move shows `+` or `++` after its name.
@@ -462,7 +478,8 @@ BATTLE_START
 BATTLE_END → result {won, hpLeft, turns, damageDealt, perfect?}
 ```
 
-- **Decision points** are the moments when the player is actionable. Stamina and guard regen happen when one is reached.
+- **Decision points** are the moments when the player is actionable. No resources are gained at decision points
+  (Section 3.3, resource rule).
 - **Stamina check:** moves that cost more than the current stamina are greyed out, with the reason shown in the tooltip.
 - **Commit:** pay the stamina cost and set `player.queued = {moveId, params}`.
 - **No undo after commit.** The preview is exact, so undo isn't needed. (A charm may grant one "Rewind" per fight; see
@@ -573,6 +590,8 @@ owns and how its rules combine them.
  */
 ```
 
+**Every enemy also has the core moves** Hold, Step and Guard (4.3), so behavior rules can always use them.
+
 **Condition vocabulary** (all fields optional; all present fields must hold):
 `dist`, `distGte`, `distLte`, `selfHpPctLte`, `foeHpPctLte`, `foePosture`, `foeGuardLte`, `foeInCorner` (the player is
 within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n equals r), `lastMoveWas`, `lastMoveWasNot`,
@@ -590,7 +609,7 @@ within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n eq
 **Skeleton Pikeman** — HP 16, guard 6. *"Two hundred years dead and still drilling."*
 - Moves: **Pike Thrust** 3/1/3 range 2–3 mid dmg 3, KB 1; **Shove** 2/1/3 range 1 mid dmg 1, KB 2; **Shield Up**: guard
   stand 2 ticks; **Shuffle Back**: motion −1.
-- Behavior: `dist 1 → Shove`; `distGte 4 → Shuffle forward (Step)`; `foeLastMoveWas 'poke' → Shield Up`; `else → Pike Thrust`.
+- Behavior: `dist 1 → Shove`; `distGte 4 → Step forward`; `foeLastMoveWas 'poke' → Shield Up`; `else → Pike Thrust`.
 - Lesson: spacing; get inside its reach.
 
 **Bog Troll** — HP 24, guard 8, passive `regenIfNotHit: 2`. *"It smells you before it sees you. It does not see well."*
@@ -600,7 +619,7 @@ within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n eq
 - Lesson: armor (multi-hit or a grab before the armor window, or just get out of range).
 
 **Elite — Brigand Captain** — HP 28, guard 8. *"Wears a cape stolen from a dead prince. Fights like he earned it."*
-- Moves: **Saber Cut** 2/1/3 range 1–2 mid dmg 3; **Low Sweep** 3/1/4 range 1–2 low dmg 2, `knockdown`; **Hilt Throw**
+- Moves: **Saber Cut** 2/1/3 range 1–2 mid dmg 3; **Lunging Cut** 4/1/3 range 1–3 mid dmg 4 `unparryable`; **Low Sweep** 3/1/4 range 1–2 low dmg 2, `knockdown`; **Hilt Throw**
   2/1/4 grab dmg 4; **Counter Stance** (parry) 1/2/3; **Feint Step** back 1.
 - Behavior: `foeLastMoveWas any strike, cooldownReady 'counterStance' → Counter Stance`; `dist 1, foePosture 'stand' → [Hilt Throw w2, Saber Cut w1]`;
   `dist 1 → Low Sweep`; `dist 2 → Saber Cut`; `else → Step forward`.
@@ -608,7 +627,7 @@ within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n eq
 
 **Boss — The Horned Warden** — HP 45, guard 10, starts at cell 9. *"Keeper of the stone maze. Its axe is older than the maze."*
 - Moves: **Maze Charge** 3/4/2 `multi` motion 1 per active tick, range 1 mid dmg 5 KB 3, `selfStunOnWhiff 4`;
-  **Axe Fall** 5/2/4 range 1–2 overhead dmg 7; **Gore** 2/1/4 grab dmg 5 `knockdown`; **Snort** utility 0/0/2 (gains `empower 2`).
+  **Axe Fall** 5/2/4 range 1–2 overhead dmg 7 `unparryable`; **Gore** 2/1/4 grab dmg 5 `knockdown`; **Snort** utility 0/0/2 (gains `empower 2`).
 - Phase 1 behavior: `distGte 4 → Maze Charge`; `dist 1 → [Gore w1, Axe Fall w1]`; `turnMod [4,3] → Snort`; `else → Axe Fall`.
 - Phase 2 (at 50% HP, banner "THE WARDEN BELLOWS"): adds `foeInCorner → Maze Charge` and Axe Fall becomes 4/2/4.
 - Lesson: dodge the charge (Vault over it), punish its self-stun, crouch-guard is wrong against Axe Fall.
@@ -692,7 +711,7 @@ within 1 cell of a wall), `selfInCorner`, `turnMod: [n, r]` (turn index mod n eq
 ### 7.4 Hazard cells (Acts 2–3)
 
 `state.hazards[]`: `{cells:[…], activeOnTick, damage, kind:'rock'|'fire'|'poison', telegraphTurns}`. Hazards are announced
-one decision point ahead, drawn as pulsing patterned cells with a countdown, and included in previews. They hit **both**
+4 ticks ahead (or more), drawn as pulsing patterned cells with a tick countdown, and included in previews. They hit **both**
 fighters (players can bait enemies into them).
 
 ### 7.5 Events (write at least 8 for launch; 80s fantasy tone)
@@ -721,7 +740,7 @@ Every hook is a pure function `(state, ctx) => state`. Examples:
 | Cracked Hourglass | Your blockstun is 1 shorter. |
 | Wolf-Tooth Necklace | +1 damage on hits while you are at or below 50% HP. |
 | Gilded Purse | +25% gold from fights. |
-| Stone of the Patient | Hold restores 1 stamina per tick held. |
+| Stone of the Patient | Stamina regenerates twice as fast while you Hold. |
 | Dragon-Scale Buckler | The first guard break each fight is prevented. |
 | Gravedigger's Spade | Your `otg` hits deal +2. |
 
@@ -785,7 +804,7 @@ The battle code calls these hooks. It must never check `classId === 'rogue'`.
 ### 9.2 Fighter (launch)
 
 *"A wanderer with a stick and a grudge."* The baseline: no subsystem. Its moves are Section 4.9. Its twist is
-**Momentum**: each clean hit in a combo gives +1 stamina on the next decision point (max +2). This rewards learning combos.
+**Momentum**: each clean hit in a combo gives +1 stamina immediately (max +2 per combo). This rewards learning combos.
 
 ### 9.3 The homage roster (the unlockable-character gimmick)
 
@@ -833,31 +852,36 @@ Stick-figure version: tall thin figure, big pompadour shape, a gold scarab circl
 cards. Core moves (Hold, Step, Guard) stay available, so he is never stuck.
 
 **Resources**
-- **Deck:** starting deck of 20 cards; minimum 15. **Hand:** draw 5 at battle start, then 1 at each decision point
-  (maximum hand 7). The **top card of the deck is always face up**, so you know your next draw. Deck order is seeded.
-- **Ankh points** (the card resource): +2 at each decision point, carry over, maximum 8. Each card costs 0–6 Ankhs.
+- **Deck:** starting deck of 20 cards; minimum 15. **Hand:** draw 5 at battle start, then 1 card for every 4 ticks that
+  pass (maximum hand 7). The **top card of the deck is always face up**, so you know your next draw. Deck order is seeded.
+- **Ankh points** (the card resource): +1 for every 2 ticks that pass, carry over, maximum 8. Each card costs 0–6 Ankhs.
 - Playing a card is a **move**: Rami does a "draw and slam" casting animation with its own startup/active/recovery
   (usually 2/1/2), so card play still lives on the tick timeline and is previewed like any move.
 
 **Card types**
 - **Guardian cards (summons).** Place a guardian creature on an empty cell within 2 cells in front of Rami. Guardians are
   board **entities** (Section 9.8): they occupy their cell, block enemy movement, and have **Power** (damage) and
-  **Toughness** (HP). Each decision point, choose each guardian's **stance**:
-  - *Strike stance*: on its own schedule (shown on the timeline), it attacks the enemy if in range.
-  - *Shield stance*: it doesn't attack, but enemy attacks that pass through its cell hit it instead of Rami.
+  **Toughness** (HP). Each guardian card has a fixed **role** printed on it (there are no player-toggled positions):
+  - *Striker*: attacks the enemy on its own schedule when in range (the schedule is shown on the timeline).
+  - *Bulwark*: never attacks; enemy attacks and projectiles that pass through its cell hit it instead of Rami.
+  - *Totem*: doesn't attack or block; gives a passive aura while it stands (for example +1 Ankh every 4 ticks, or +1
+    damage to Rami's spells).
+  - **Command:** once per decision, Rami may spend 1 Ankh to make one guardian act right now, outside its schedule
+    (a Striker strikes, a Bulwark steps 1 cell, a Totem pulses its aura).
   Guardians last until destroyed or until the fight ends. Maximum 3 on the board. **Bigger guardians need an Offering:**
-  remove 1 or 2 of your guardians from the board to play them.
+  remove 1 or 2 of your guardians from the board to play them. (Summoning by sacrifice is a common trading-card-game idea,
+  so the owner chose to keep it; everything else about the card game is our own.)
 - **Spell cards.** Immediate effects performed by Rami: projectiles, pushes, healing, card draw, Ankh gain, swapping
   places with a guardian.
 - **Snare cards (face-down traps).** Set on a cell, shown to the player with a face-down card icon. They trigger when the
   enemy enters the cell, or attacks into it. The enemy AI walks into snares unless it has the `wary` trait (some elites
   and bosses do; this is shown on their intent panel). Triggered effects are fully previewed.
-- **Heart of the Deck** (once per fight): if your hand is empty at a decision point, you may search your deck for any one
-  card. A big golden glow and a dramatic banner.
+- **The Scarab Stirs** (once per fight): if your hand is empty at a decision point, the giant scarab necklace wakes up,
+  clicks its mandibles, and lets you search your deck for any one card. A golden glow and a dramatic banner.
 
-**Starter card ideas (all original):** *Dune Jackal* (1 Ankh guardian, Power 2 / Toughness 3), *Sandstone Sentinel*
-(3 Ankhs, 1 / 8, starts in Shield stance), *The Thousand-Year Scarab* (6 Ankhs + Offering of 2: 6 / 12, its strike hits
-2 cells), *Sunbeam Lance* (spell: projectile, speed 3, 4 damage), *Shifting Sands* (spell: push the enemy 2 cells),
+**Starter card ideas (all original):** *Dune Jackal* (1 Ankh, a Striker, Power 2 / Toughness 3), *Sandstone Sentinel*
+(3 Ankhs, a Bulwark, Toughness 8), *The Great Sun Beetle* (6 Ankhs + Offering of 2: a Striker, 6 / 12, its strike
+hits 2 cells), *Obelisk of Plenty* (2 Ankhs, a Totem: +1 Ankh every 4 ticks), *Sunbeam Lance* (spell: projectile, speed 3, 4 damage), *Shifting Sands* (spell: push the enemy 2 cells),
 *Pharaoh's Gambit* (spell: draw 2 cards), *Quicksand Snare* (snare: the enemy is rooted 3 ticks), *Mummy's Wrap* (snare:
 the enemy's next strike is cancelled), *Tomb Echo* (spell: return a destroyed guardian to your hand).
 
@@ -865,12 +889,12 @@ the enemy's next strike is cancelled), *Tomb Echo* (spell: return a destroyed gu
 of 5 and keep 2. Rest nodes can remove a card. **At the Hearth:** unlock new cards into his pool; start-of-run deck
 choices (an aggressive deck, a defensive deck).
 
-**HUD:** the hand of cards replaces the move bar, the Ankh gems and draw/discard counts, the face-up top card, guardian
-stance toggles above each guardian. Card text uses the same tooltip system as moves.
+**HUD:** the hand of cards replaces the move bar, the Ankh gems and draw/discard counts, the face-up top card, a role
+icon and schedule above each guardian, and a Command button. Card text uses the same tooltip system as moves.
 
 ### 9.5 Taro Sunwu, The Ascendant: **energy, charging and forms**
 
-*"I just want to find someone strong! …Is there food after this?"*
+*"Whoa, you hit HARD! Again! Again! …Wait, is that a sandwich?"*
 
 **Look:** huge, muscular, cheerful, wide-eyed; a sleeveless training gi in **teal and gold** with a rope belt, wristbands,
 bare feet, wild black hair, and a **long monkey tail** that waves when he's happy. Always hungry. His name nods to the
@@ -880,8 +904,9 @@ an aura drawn as layered glowing outlines.
 **Body:** HP 34, guard 6. Strong, straightforward martial-arts strikes (rapid punches, a rising kick, a tail sweep).
 
 **Ki meter (0–10)**
-- +1 at each decision point, +1 for each clean hit he lands.
-- **Power Up** (replaces Hold for him): stand and yell. +2 Ki per tick held (1–3 ticks), but he is fully hittable. The aura
+- +1 for every 3 ticks that pass, +1 for each clean hit he lands.
+- **Power Up** (replaces Hold for him): stand and yell. +2 Ki per tick held (1–3 ticks), but he **takes +50% damage**
+  (rounded down, minimum +1) from anything that hits him while powering up, and can't Guard on the tick after. The aura
   grows as Ki fills. The classic "charging while the enemy watches" moment, made into a perfect-information gamble.
 
 **Energy moves**
@@ -892,18 +917,19 @@ an aura drawn as layered glowing outlines.
 - **Flash Step:** 2 Ki, teleport to the cell behind the enemy (crosses over; startup 2, 1 tick invulnerable).
 
 **Forms (the upgrade path):** transforming is a move (startup 3, invulnerable during it, so the hilariously long
-transformation can't be interrupted). Each form costs Ki to enter and **drains Ki at each decision point**. When Ki hits
+transformation can't be interrupted). Each form costs Ki to enter and **drains Ki as ticks pass**. When Ki hits
 0 he **reverts** and is **Exhausted** for 1 turn (stamina 0, guard −2). Forms are unlocked **permanently at the Hearth**
 (Shrine of Masks) and can then be used in any run:
 
 | Form | Unlock (Embers) | Enter / Drain | Look | Effect |
 |---|---|---|---|---|
-| Base | — | — | Black hair, no aura | Normal |
-| **Kindled** | 40 | 4 Ki / 1 per turn | Crimson hair and aura | +1 damage on all hits; Ki Pellet becomes speed 4 |
-| **Tempest** | 90 | 6 Ki / 2 per turn | Silver hair, crackling lightning aura | All moves −1 startup (minimum 1); unlocks **Thunder Palm** (guard-crushing strike) |
-| **Ascended** | 160 | 8 Ki / 3 per turn | Long violet-white hair, quiet glow | +2 damage, armor 1 on all strikes; Dawnbreaker Wave hits twice |
+| Base | — | — | No aura | Normal |
+| **Kindled** | 40 | 4 Ki / 1 per 3 ticks | Glowing orange tattoo-like markings spread across his arms; ember sparks drift off him | +1 damage on all hits; Ki Pellet becomes speed 4 |
+| **Tempest** | 90 | 6 Ki / 1 per 2 ticks | A swirling storm-cloud aura around his body; his eyes glow white; his tail crackles with static | All moves −1 startup (minimum 1); unlocks **Thunder Palm** (guard-crushing strike) |
+| **Ascended** | 160 | 8 Ki / 1 per tick | His skin turns pale like carved stone with glowing gold cracks; he floats slightly off the ground | +2 damage, armor 1 on all strikes; Dawnbreaker Wave hits twice |
 
-Each form must stay visually distinct from any famous transformation: no golden spiky hair as a form.
+**His hair never changes in any form** (it stays wild and black). Famous anime transformations are mostly about hair color
+and hair shape, so the forms here change his markings, aura shape, eyes and skin instead.
 
 **Tail:** **Tail Sweep** (low, range 1–2, also hits the cell behind him). His weakness: **enemy grabs deal +2 stun** to him
 (they grab the tail). A Hearth upgrade, **Tail Training** (30 Embers), removes the weakness.
@@ -932,7 +958,7 @@ jacket outline with a popped collar, boxer-shorts rectangle, chunky boots, the o
 - The camera orb glows brighter as Hype rises, and fake chat-bubble reactions pop up from the edge of the screen.
 
 **Sponsor Crates:** when Hype crosses 5, 10 and 15, a sponsor crate is **announced**: its **landing cell and contents
-are shown immediately** (perfect information) and it drops at the next decision point, damaging anyone standing under it.
+are shown immediately** (perfect information) and it drops 4 ticks later (with a countdown), damaging anyone standing under it.
 Walk onto it to open it. Contents are one-use items, for example: an improvised weapon (*Frying Pan*, *Toilet Seat*,
 *Stop Sign*, *Rubber Chicken*), each adding a temporary move with durability; a *Health Potion (Expired)*; a *Bag of
 Firecrackers*; an *Ominous Button*. The enemy can smash an unopened crate on its cell (it's an entity, Section 9.8).
@@ -959,8 +985,9 @@ durability pips, and the achievement tracker.
 a dice-obsessed tabletop gamer who thinks the fight is a campaign, a cursed fortune-teller. Until chosen, keep the
 mechanics below with neutral naming and don't build the art.
 
-- At each decision point, the Rogue rolls **2 Fortune Dice (d6)**, and the results are **shown before choosing**, so
-  perfect information holds; chance shapes your options, not your outcomes.
+- The Rogue has **2 Fortune Dice (d6)**, always shown face up. A die is **rerolled only after a move uses it** (when that
+  move finishes); unused dice keep their faces. So the values are always **known before choosing**, perfect
+  information holds, and you can't farm new rolls by waiting. Chance shapes your options, not your outcomes.
 - Rogue moves have **dice slots**, for example *Loaded Stab: damage = the higher die*, *Snake Eyes Feint: only usable if a
   die shows 1; becomes unblockable*, *Gambler's Dash: move as many cells as the lower die*.
 - **Reroll:** spend 1 stamina to reroll one die (the new roll is shown before you commit).
@@ -978,10 +1005,10 @@ as a special case for one class, and include all of them in previews, telegraphs
 | **Player-owned hazards and traps** | Contestant bombs and tripwires, Duelist snares | Hazards gain an `ownerId` and a `harms: 'all' \| 'enemies'` field. Enemy AI ignores hidden traps unless it has the `wary` trait. |
 | **Class resources** | Ki, Hype, Ankhs, dice | Stored in `fighter.classData`; gained and spent through class hooks; shown in the HUD and in preview delta chips. |
 | **Chargeable moves** | Dawnbreaker Wave | A param that sets the startup length, with damage derived from it in the move data. |
-| **Forms** | Ascendant | A form = a set of move replacements, stat modifiers and an upkeep cost per decision point, applied through `modifyMove`. Reverting is automatic and previewed. |
+| **Forms** | Ascendant | A form = a set of move replacements, stat modifiers and an upkeep cost per tick (for example 1 Ki per 3 ticks), applied through `modifyMove`. Reverting is automatic and previewed. |
 | **Hand and deck** | Duelist | Seeded order, a visible top card, draw/discard/exile piles. Saved mid-battle. |
 | **Line attacks** | Dawnbreaker Wave, Ember Wyrm breath | A hit whose range is "every cell from 1 to the wall", resolved on a single tick. |
-| **Per-run and per-fight event counters** | Achievements, Hype, Heart of the Deck | Generic counters fed by battle events (hit, splat, knockdown, move used). |
+| **Per-run and per-fight event counters** | Achievements, Hype, The Scarab Stirs | Generic counters fed by battle events (hit, splat, knockdown, move used). |
 
 Add hooks to the `ClassModule` interface as needed (for example `onBattleEvent(state, event)` and `entityDefs`), and
 document each new hook here. The rule from 9.1 still holds: battle code never checks for a specific class id.
@@ -1119,8 +1146,9 @@ source characters or works in the prompts** (homage rule 7). Square, 1:1, bust p
 - `portrait_ascendant`: *a huge, muscular, cheerful young martial artist with wild black hair and a long brown monkey tail
   curling over his shoulder, wearing a sleeveless teal-and-gold training gi with a rope belt and wristbands, a faint glowing
   aura, a big friendly grin.*
-- `portrait_ascendant_kindled`, `_tempest`, `_ascended`: *the same martial artist with crimson hair and a crimson aura /
-  silver hair and a crackling lightning aura / long violet-white hair and a calm violet glow.*
+- `portrait_ascendant_kindled`, `_tempest`, `_ascended`: *the same martial artist, hair unchanged, with glowing orange
+  tattoo-like markings and drifting ember sparks / with a swirling storm-cloud aura, glowing white eyes and a crackling
+  tail / with pale carved-stone skin split by glowing gold cracks, floating slightly above the ground.*
 - `portrait_contestant`: *an unshaven, tired-looking man in his thirties wearing a battered leather jacket and boxer
   shorts with a cartoon hot-dog print, untied work boots, no pants, with a small glowing floating camera orb beside his
   head, deeply exasperated expression.*
@@ -1160,15 +1188,20 @@ Run with `npm test` (`node --test tests/`). Minimum tests by the end of Mileston
 3. Frame data: Jab is active on tick 2, actionable on tick 5; Jab on hit gives +1 and on block ±0, against an opponent who Holds.
 4. Height table (4.2): every height × posture combination.
 5. Strike beats grab on the same tick; grab vs grab techs to distance 2.
-6. Parry nullifies a strike and stuns the attacker 4 ticks; a parry doesn't stop a grab.
+6. Parry nullifies a strike and stuns the attacker 4 ticks; a parry doesn't stop a grab or an `unparryable` move; Riposte
+   can't be used twice in a row.
 7. Armor absorbs exactly `armor` hits during startup/active and not during recovery.
 8. Knockback into a wall → wall splat, once per combo.
 9. Combo scaling and hitstun decay match the formulas exactly for hits 1–8.
 10. Movement: two fighters stepping into the same cell both stop; a jump crosses over; landing push-out.
 11. Guard break at guard ≤ 0, then the guard resets.
-12. Simultaneous KO → the player wins.
+12. Simultaneous KO → the player wins (single player); a draw that replays the round (versus).
 13. **Fuzz:** 500 full battles per enemy with a random legal player policy — no exceptions, no `cap` halts, every battle ends
     within 200 turns.
+
+**Resource rule**
+18. Holding for 1 tick six times in a row gives exactly the same stamina, guard (and, for later classes, Ki, Ankhs,
+    cards and dice) as Holding for 6 ticks at once.
 
 **Run and meta**
 14. Map generation constraints over 1,000 seeds (7.2).
@@ -1198,6 +1231,9 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
 
 ## 15. Milestones (build in order; each ends playable or testable, committed, with STATUS.md updated)
 
+This is a long roadmap (M0–M21). Expect the owner to cut, reorder or change milestones after playing the first fights.
+Always follow the latest version of this spec, and stop for owner feedback after each milestone.
+
 ### M0 — Scaffold and deploy
 - Create the layout from 1.2 (empty modules with `// @ts-check` and a header comment), `index.html` with a canvas and DOM
   root, `style.css` with the palette variables, `package.json`, the workflow, `README.md`, `STATUS.md`, `DECISIONS.md`.
@@ -1223,8 +1259,10 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
 
 ### M3 — Real enemies, intent telegraphs, complete battles
 - `ai.js` and `turn.js`; the intent panel; KO and win/lose screens; the three Act 1 commons.
-- Tutorial: the first fight of a new save is the dummy with step-by-step tooltips (read the intent → hover a move → read the
-  ghost → commit). It can be skipped.
+- **Tutorial, built once:** a minimal puzzle runner (`core/puzzle.js` with the schema from 18.2: fixed setup, scripted
+  enemy, goal check, undo) and the 6 *First Steps* puzzles from 18.2. A new save is offered the tutorial before its first
+  fight, and it can be skipped. Each step highlights the relevant UI (read the intent → hover a move → read the ghost →
+  commit). M15 later adds the rest of Puzzle Mode on top of this runner.
 - **Done when:** you can beat or lose to each Act 1 common; AI tests from 6.5 pass; the fuzz test (13) passes for these enemies.
 
 ### M4 — Full Fighter kit and mechanics
@@ -1254,6 +1292,10 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
   simple greedy policy using `preview()` to pick the best outcome each turn, and reports the win rate per act, average HP
   lost per enemy, and the most- and least-picked moves. Use it to tune `data/` so the greedy bot wins Act 1 ~70% of the
   time but rarely beats Act 3 without Hearth upgrades.
+- **Tune the Ember economy.** As written, a failed Act 1 run earns about 10–20 Embers while the Hearth costs well over
+  1,000 in total. Targets: the first homage character unlockable after about 5–8 runs, the core Hearth upgrades (Training
+  Yard, War Table) done in about 25–35 runs. Adjust Ember rewards and costs in `data/` to hit these, and report the
+  harness's estimate of Embers per run.
 - Record the results in `docs/STATUS.md`.
 
 ### M9 — Juice, accessibility and polish
@@ -1272,9 +1314,9 @@ checklist in `docs/STATUS.md`): load the page, start a run, play a fight to the 
   Tests: a bomb hurts both sides; a crate's landing and contents are identical in preview and resolution.
 
 ### M12 — The Duelist (homage character 3)
-- Hand and deck (9.8); guardians as entities with stances; Offerings; snares and the `wary` trait; Heart of the Deck; at
+- Hand and deck (9.8); guardians as entities with roles and Command; Offerings; snares and the `wary` trait; The Scarab Stirs; at
   least 30 cards; card rewards, Booster Packs and deck editing in runs; starting deck choices at the Hearth. Tests:
-  draw/discard determinism, guardian schedules in previews, snare triggers.
+  draw/discard determinism, guardian schedules in previews, snare triggers, and the Ankh/draw rates are tick-based.
 
 ### M13 — The Rogue
 - Only after the owner chooses its reference (9.7). Dice tray HUD; at least 14 moves; dice charms. Preview, perfect-
@@ -1371,7 +1413,8 @@ The owner approved these eight additions. Build them after the core game unless 
 
 Hand-authored "win this exchange" problems. Perfect information makes every one solvable by thinking.
 
-**Puzzle file schema** (`src/data/puzzles/<chapter>.json`):
+**Puzzle file schema** (`src/data/puzzles/<chapter>.js`, each exporting an array of plain objects; not `.json`, because
+importing JSON files directly isn't reliable across browsers without a build step):
 ```js
 { id, chapter, order, title,
   text,                    // "The Troll's Club Swing is armored. Win in 2 turns."
@@ -1386,22 +1429,24 @@ Hand-authored "win this exchange" problems. Perfect information makes every one 
   without the hint, ★★★ solved in the minimum number of turns.
 - **Chapters (30 puzzles at launch):** 1 *First Steps* (6, this is the tutorial), 2 *Heights* (4), 3 *Grabs and Parries* (4),
   4 *Armor* (4), 5 *Walls and Ring-outs* (4), 6 *Combos* (4), 7 *Boss Moments* (4). Later, one chapter per homage
-  character (for example, Duelist puzzles about guardian stances).
-- **Tutorial:** once Puzzle Mode exists, **Chapter 1 replaces the dummy tutorial** from M3. A new save is offered it before
-  its first run. Each step highlights the relevant UI (the intent panel, the ghost, the timeline).
+  character (for example, Duelist puzzles about guardian roles and Commands).
+- **Tutorial:** Chapter 1 *is* the tutorial, and its runner and puzzles are built early, in M3. A new save is offered it
+  before its first run. Each step highlights the relevant UI (the intent panel, the ghost, the timeline).
 - **Rewards:** first-time ★ gives +2 Embers, and finishing a chapter unlocks one move at the Weaponsmith for free.
 - **Tests:** every puzzle's `solution` must achieve its goal. A dev tool `tests/tools/solve.js` brute-forces all choice
   sequences up to the turn limit and reports how many solutions exist; a puzzle with none fails, and a puzzle with "too
   many" solutions is flagged as too easy in the report.
 - **Dev puzzle editor:** with `?dev=1` in the URL, a "Save as puzzle" button in any battle exports the current state as a
-  puzzle JSON skeleton. Hidden from normal players.
+  puzzle skeleton (JavaScript object text to paste into a chapter file). Hidden from normal players.
 
 ### 18.3 Replays and share codes
 
 - **A replay is the setup plus the choices:** `{v, engineVersion, kind: 'battle'|'puzzle'|'daily'|'versus', setup,
   choiceLog, finalHash}`. Because the engine is deterministic, this reproduces the fight exactly.
-- **Encoding:** canonical JSON → `CompressionStream('deflate-raw')` → base64url. Share links use the URL **fragment** so
-  nothing is sent to a server: `https://jamesdemarre.github.io/stick-and-poke/#replay=<code>`. Opening a link goes straight
+- **Encoding:** canonical JSON (built in `core/replay.js`) → `CompressionStream('deflate-raw')` → base64url. The
+  compression step lives in `platform/codec.js` because `CompressionStream` is a browser feature; `core/` stays runnable
+  in Node, and tests use Node's `zlib` for the same step. Share links use the URL **fragment** so
+  nothing is sent to a server: `https://jamesdemarre.github.io/Stick-and-Poke/#replay=<code>`. Opening a link goes straight
   to the replay viewer.
 - **Verification:** playback recomputes `finalHash`. If `engineVersion` differs or the hash doesn't match, show "This
   replay was made with a different version and may not play back correctly" and continue anyway.
@@ -1423,7 +1468,9 @@ a sneer, slicked-back pale hair, a fancy rapier with a jewel in the pommel.
   replaces one Elite node. Beating him gives elite rewards plus 8 Embers.
 - **He mirrors you:** his kit is his signature moves (*Glorious Thrust*, *Cape Flourish* — a parry that also pushes 1
   cell, *Champion's Riposte*) plus **copies of the 3 moves you used most in your previous run**, taken from the save's
-  history. Before the fight, a card shows "He's been studying you: Poke, Vault, Shin Rake."
+  history. He only copies moves he can use: standard moves from the shared pool (Fighter-style moves and core moves).
+  Class-specific actions (cards, Ki moves, crates, dice moves) are replaced by his own signature moves, and his card says
+  "He couldn't make sense of your cards, so he'll just stab you." Before the fight, a card shows "He's been studying you: Poke, Vault, Shin Rake."
 - **He levels up:** rival level 1–5 is stored in the meta save and goes up by 1 each time you beat him (more HP, upgraded
   moves, one extra counter-rule in his AI aimed at your most-used move). His intents are still fully telegraphed.
 - **He remembers:** before and after each fight he says one line picked from data by conditions about the meta history:
@@ -1511,6 +1558,8 @@ Fuse two moves into a hybrid. It's a run-only decision, like other run upgrades.
   preview lets them solve puzzles.
 - **Engine:** uses the `controller: 'human'` support from 18.0; the opponent's hidden pick is only stored in the state
   after both confirm, so the preview can never leak it.
+- **Traps:** in versus, snares and tripwires are shown to the opponent **face down**: they can see that a trap is on a cell,
+  but not which one.
 - **Not included:** online play (it would need a server), and versus against AI. Record either as a future decision.
 - Balance between characters is best-effort; versus is a fun extra, not a competitive mode.
 
@@ -1520,7 +1569,8 @@ Recommended order (each can be pulled forward once its dependencies exist; Repla
 
 - **M14 — Replays and share codes** (18.3). Done when a shared link replays a fight with a matching hash, and the
   `tests/replays/` suite runs in `npm test`.
-- **M15 — Puzzle Mode** (18.2). 30 puzzles, the solver tool, Chapter 1 becomes the tutorial.
+- **M15 — Puzzle Mode** (18.2). The puzzle menu, stars, hints, rewards, the remaining 24 puzzles, the solver tool and the
+  dev editor, on top of the runner and tutorial chapter built in M3.
 - **M16 — Daily Challenge** (18.1).
 - **M17 — Heat levels** (18.5).
 - **M18 — Interactive stages and ring-outs** (18.6). Includes the launch stages and the Puzzle chapter about walls and ring-outs.
