@@ -1,5 +1,8 @@
 name: Test and deploy to GitHub Pages
 
+# Tests run on every push to main. Deploying runs only when started by hand from the
+# Actions tab ("Run workflow"), while the repository is private and Pages is off.
+# See docs/DECISIONS.md (2026-12-09, manual deploys).
 on:
   push:
     branches: [main]
@@ -24,6 +27,7 @@ jobs:
 
   deploy:
     needs: test
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read

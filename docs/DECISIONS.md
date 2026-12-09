@@ -2,6 +2,14 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — Deploys are manual while the repo is private
+
+The owner is keeping the repository private and checking milestones locally for now. Pages on a private repository
+needs a paid plan, so an automatic deploy on every push would fail and mark every commit red. The workflow still runs
+the tests on every push to `main`; the deploy job runs only when started by hand (Actions tab → Run workflow).
+To go live later: make the repository public (or upgrade), set Settings → Pages → Source to GitHub Actions, and either
+run the workflow by hand or remove the `if:` line from the deploy job to deploy on every push again.
+
 ## 2026-12-09 — M0 scaffold choices
 
 - **Test script is `node --test "tests/**/*.test.js"`, not `node --test tests/`.** Node 22 treats a bare directory

@@ -27,14 +27,12 @@
 - With `title.webp` returning 404, and with every image blocked: no page errors, the sunset fallback is drawn.
 - Narrow portrait window: the 16:9 stage letterboxes correctly.
 
-## Owner action needed
+## Publishing (not live yet, by choice)
 
-- In the GitHub repo, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, or the deploy job
-  cannot publish the site. Until then the workflow's test job passes and its deploy job fails at
-  `configure-pages` ("Get Pages site failed"). After changing the setting, re-run the workflow (Actions tab →
-  "Test and deploy to GitHub Pages" → Run workflow) or push to `main`.
-- The repository is **private**. GitHub Pages on a private repository needs a paid GitHub plan, and the published site
-  is public either way.
+- The repository is private and the owner checks each milestone locally. Tests run on every push; deploying only runs
+  when started by hand (see `docs/DECISIONS.md`).
+- To go live later: make the repository public (GitHub Pages on a private repository needs a paid plan), set
+  **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, then run the workflow from the Actions tab.
 
 ## Next
 

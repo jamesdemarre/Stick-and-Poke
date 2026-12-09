@@ -8,7 +8,7 @@ new classes, and change your moveset. You start as an original Fighter; every un
 homage to a famous fighter archetype from fiction, each with a completely different way to play. The look is stick
 figures against an 80s fantasy paperback cover: burning sunsets, purple mountains and chrome-gold lettering.
 
-**Play it:** https://jamesdemarre.github.io/Stick-and-Poke/
+**Play it:** https://jamesdemarre.github.io/Stick-and-Poke/ (not published yet; run it locally for now)
 
 Status: early development. See [docs/STATUS.md](docs/STATUS.md) for progress and
 [docs/GAME_SPEC.md](docs/GAME_SPEC.md) for the full design.
@@ -33,11 +33,11 @@ npm test
 
 ## Deployment
 
-Every push to `main` runs the tests and then deploys the site to GitHub Pages
-(`.github/workflows/pages.yml`).
+Every push to `main` runs the tests (`.github/workflows/pages.yml`). Deploying to GitHub Pages is manual for now:
+start the workflow from the Actions tab ("Run workflow").
 
-**One-time setup:** in the GitHub repository, go to *Settings → Pages → Build and deployment → Source* and choose
-**GitHub Actions**. Until this is set, the deploy job cannot publish the site.
+**One-time setup before the first deploy:** the repository must be public (or on a paid plan), and in the GitHub
+repository, *Settings → Pages → Build and deployment → Source* must be set to **GitHub Actions**.
 
 ## Credits
 
