@@ -51,6 +51,9 @@ export function calloutFor(e) {
     case 'weaponBreak': return { text: 'BROKE!', color: '#ff8a5a' };
     case 'achievement': return { text: `ACHIEVEMENT: ${e.text}`, color: '#ffe070' };
     case 'summon': return { text: 'SUMMON', color: '#f5c542' };
+    case 'dodge': return { text: 'SLIPPED', color: '#b9a8ff' };
+    case 'cloak': return { text: 'DUSKCLOAK', color: '#9a86d8' };
+    case 'dice': return { text: 'DICE', color: '#ffe9a0' };
     case 'snareSet': return { text: 'SNARE SET', color: '#c9a2ff' };
     case 'snare': return { text: `SNARED: ${e.text}`, color: '#c9a2ff', big: true };
     case 'snareCancel': return { text: 'WRAPPED!', color: '#c9a2ff' };

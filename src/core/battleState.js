@@ -8,6 +8,7 @@ import { isEnemyDef } from './moves.js';
 import { CLASS_BASE } from '../data/moves.ascendant.js';
 import { initHype, applyContents } from './contestant.js';
 import { setupDeck } from './duelist.js';
+import { setupDice } from './rogue.js';
 import { STARTER_DECKS } from '../data/cards.js';
 import { DUELIST_LOADOUT, DUELIST_BASE } from '../data/moves.duelist.js';
 /** @param {string} id */
@@ -76,6 +77,7 @@ export function createBattle(setup) {
     fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
     projectiles: [], hazards: [], entities: [], achieved: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
   };
+  if (setup.player.defId === 'rogue') setupDice(st, st.fighters[0]);
   if (setup.player.defId === 'duelist') setupDeck(st, st.fighters[0], setup.player.deck || STARTER_DECKS.aggressive.cards);
   if (def_wary(setup.enemy.defId)) st.fighters[1].classData.wary = true;
   for (const id of setup.player.startItems || []) applyContents(st, st.fighters[0], id, []);   // Sponsor Offers bought in the last shop

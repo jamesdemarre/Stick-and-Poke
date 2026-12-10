@@ -199,3 +199,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - The new puzzles were drafted as setups and the solver then decided their turn limits and enemy HP; every stored `solution` is the shortest one the solver found, which is what "three stars" means.
 - Puzzle text is generated to match the goal, so the number of turns in the text must be edited together with `goal.turns`.
 - Stars and chapter rewards live in the save (`meta.puzzles`), not in the old localStorage list, so they follow Settings export and import.
+
+## M13 decisions
+- The owner chose the reference privately. Per the homage rules (9.3) it is not named anywhere in the game, notes or code: the class is "The Rogue", the cloak is the "Duskcloak" and the thrown projectiles are "Fortune Coins". Mechanics keep the spec's dice; the cloak and the coin projectiles are the added flavour.
+- Dice are applied inside `getMoveDef` (a live lookup), so no other system needed to know about them; the dice only change between moves, never during one, which keeps previews exact.
+- Dice charms are tagged `cls: 'rogue'` and `rollCharms` filters on it, so other classes' seeded draws are unchanged.

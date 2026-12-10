@@ -86,6 +86,7 @@ export function createBattleScreen(router, params) {
       <div class="bar"><span class="bar-label">GRD</span><div class="pips guard" id="p-grd"></div></div>
       <div class="bar hidden" id="p-ankh-row"><span class="bar-label">ANKH</span><div class="pips ankh" id="p-ankh"></div></div>
       <div class="c-text hidden" id="p-deck-note"></div>
+      <div class="bar hidden" id="p-dice-row"><span class="bar-label">DICE</span><div class="dice" id="p-dice"></div></div>
       <div class="bar hidden" id="p-hype-row"><span class="bar-label">HYPE</span><div class="pips hype" id="p-hype"></div></div>
       <div class="c-text hidden" id="p-hype-note"></div>
       <div class="bar hidden" id="p-ki-row"><span class="bar-label">KI</span><div class="pips ki" id="p-ki"></div><span class="form-badge" id="p-form"></span></div></div>
@@ -170,6 +171,7 @@ export function createBattleScreen(router, params) {
       if (i === 0 && pv.before[i].ki !== null) add(names[i], 'Ki', pv.before[i].ki, pv.after[i].ki);
       if (i === 0 && pv.before[i].hype !== null) add(names[i], 'Hype', pv.before[i].hype, pv.after[i].hype);
       if (i === 0 && pv.before[i].ankh !== null) add(names[i], 'Ankh', pv.before[i].ankh, pv.after[i].ankh);
+      if (i === 0 && pv.before[i].dieA !== null) { add(names[i], 'Die 1', pv.before[i].dieA, pv.after[i].dieA); add(names[i], 'Die 2', pv.before[i].dieB, pv.after[i].dieB); }
       add(names[i], 'Guard', pv.before[i].guard, pv.after[i].guard);
     }
     if (pv.advantage !== null && pv.advantage !== undefined) out.push(`<span class="chip adv">Adv ${advText(pv.advantage)}</span>`);
@@ -211,8 +213,8 @@ export function createBattleScreen(router, params) {
     (def.params || []).forEach((/** @type {any} */ prm, /** @type {number} */ pi) => {
       const wrap = document.createElement('span');
       wrap.className = 'param';
-      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells', charge: 'Charge', offset: 'Cells ahead', guardian: 'Guardian #', card: 'Search for' }[/** @type {'dir'} */ (prm.key)] || prm.key;
-      const shown = prm.key === 'card' ? (CARDS[vals[prm.key]] ? CARDS[vals[prm.key]].name : vals[prm.key]) : prm.key === 'guardian' ? vals[prm.key] + 1 : vals[prm.key];
+      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells', charge: 'Charge', offset: 'Cells ahead', guardian: 'Guardian #', card: 'Search for', die: 'Which die' }[/** @type {'dir'} */ (prm.key)] || prm.key;
+      const shown = prm.key === 'card' ? (CARDS[vals[prm.key]] ? CARDS[vals[prm.key]].name : vals[prm.key]) : prm.key === 'guardian' || prm.key === 'die' ? vals[prm.key] + 1 : vals[prm.key];
       wrap.innerHTML = `<button type="button" class="pbtn">&#9664;</button><span class="pval">${label}: ${shown}</span><button type="button" class="pbtn">&#9654;</button>`;
       const [l, , r] = /** @type {HTMLElement[]} */ ([...wrap.children]);
       l.addEventListener('click', () => cycle(id, pi, -1));
@@ -279,6 +281,9 @@ export function createBattleScreen(router, params) {
       const gs = (snap.entities || []).filter((/** @type {any} */ e) => e.kind === 'guardian');
       $('p-deck-note').textContent = `Hand ${p.duel.hand.length}/7 | Deck ${p.duel.deck}${p.duel.top ? ` (next: ${CARDS[p.duel.top].name})` : ''} | Discard ${p.duel.discard}${gs.length ? ` | Guardians ${gs.length}/3` : ''}`;
     }
+    const hasDice = !!p.rogue;
+    $('p-dice-row').classList.toggle('hidden', !hasDice);
+    if (hasDice) $('p-dice').innerHTML = p.rogue.dice.map((/** @type {number} */ d) => `<b class="die">${d}</b>`).join('') + (p.rogue.cloak > 0 ? `<span class="cloak-tag">cloaked ${p.rogue.cloak}</span>` : '');
     const hasHype = p.hype !== null && p.hype !== undefined;
     $('p-hype-row').classList.toggle('hidden', !hasHype);
     $('p-hype-note').classList.toggle('hidden', !hasHype);

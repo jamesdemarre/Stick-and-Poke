@@ -15,6 +15,9 @@
 
 /** @type {Record<string, Charm>} */
 export const CHARMS = {
+  weightedDie: { id: 'weightedDie', name: 'Weighted Die', text: 'The Rogue: your dice never roll a 1.', rarity: 'uncommon', price: 100, cls: 'rogue', hooks: ['dice'] },
+  loadedPair: { id: 'loadedPair', name: 'Loaded Pair', text: 'The Rogue: each fight starts with your dice showing 6 and 5.', rarity: 'rare', price: 140, cls: 'rogue', hooks: ['dice'] },
+  grifterRing: { id: 'grifterRing', name: 'Grifter Ring', text: 'The Rogue: rerolling a die costs no stamina.', rarity: 'uncommon', price: 110, cls: 'rogue', hooks: ['dice'] },
   satchel: { id: 'satchel', name: 'Deep Satchel', text: '+1 max stamina.', rarity: 'common', price: 90, stats: { maxStamina: 1 } },
   bandolier: { id: 'bandolier', name: 'Bandolier of Breaths', text: '+2 max stamina.', rarity: 'rare', price: 150, stats: { maxStamina: 2 } },
   emberLantern: { id: 'emberLantern', name: 'Ember Lantern', text: 'Start each fight with full stamina.', rarity: 'uncommon', price: 110, stats: { startStamina: 'full' } },

@@ -7,6 +7,7 @@ import { ASCENDANT_START_LOADOUT, CLASS_BASE, FORMS } from '../data/moves.ascend
 import { CHARACTERS } from '../data/hearth.js';
 import { CONTESTANT_START_LOADOUT } from '../data/moves.contestant.js';
 import { DUELIST_LOADOUT } from '../data/moves.duelist.js';
+import { ROGUE_START_LOADOUT, ROGUE_MOVES } from '../data/moves.rogue.js';
 import { CARDS, STARTER_DECKS, CARD_UNLOCK_COST, isStarterCard } from '../data/cards.js';
 import { TUNING } from '../data/tuning.js';
 
@@ -74,11 +75,12 @@ export function unlockMove(m, id) {
 export const classOf = (m) => (m.characters || ['fighter']).includes(m.character || 'fighter') ? (m.character || 'fighter') : 'fighter';
 
 /** A character's starting kit. @param {string} cls */
-export const classKit = (cls) => (cls === 'duelist' ? DUELIST_LOADOUT : cls === 'ascendant' ? ASCENDANT_START_LOADOUT : cls === 'contestant' ? CONTESTANT_START_LOADOUT : FIGHTER_START_LOADOUT);
+export const classKit = (cls) => (cls === 'rogue' ? ROGUE_START_LOADOUT : cls === 'duelist' ? DUELIST_LOADOUT : cls === 'ascendant' ? ASCENDANT_START_LOADOUT : cls === 'contestant' ? CONTESTANT_START_LOADOUT : FIGHTER_START_LOADOUT);
 
 /** Moves the player may put in a starting loadout: the character's kit plus what is unlocked for them. @param {Meta} m @param {string} [cls] */
 export function startPool(m, cls = classOf(m)) {
   if (cls === 'duelist') return [...DUELIST_LOADOUT];
+  if (cls === 'rogue') return Object.keys(ROGUE_MOVES).filter((id) => ['shiv', 'loadedStab', 'coinFlick', 'gamblersDash', 'duskcloak', 'reroll', 'palmTrick', 'rooftopRoll', 'dustToss', 'slipKnife', 'cutpurseGrab'].includes(id));
   if (cls === 'ascendant') {
     const forms = (m.forms || []).map((f) => FORMS[f].moveId);
     return [...ASCENDANT_START_LOADOUT, ...forms, ...((m.forms || []).includes('tempest') ? ['thunderPalm'] : [])];

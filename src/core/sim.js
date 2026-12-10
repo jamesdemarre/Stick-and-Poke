@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, moveBlocker } from './moves.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import * as Contestant from './contestant.js';
+import * as Rogue from './rogue.js';
 import * as Duelist from './duelist.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
@@ -148,6 +149,7 @@ function startAction(s, f, events) {
   if (Duelist.onEnemyMoveStart(f, ex, s, events)) { refreshPosture(f); return; }
   Contestant.onMoveStart(s, f, ex, events);
   Duelist.onMoveStart(s, f, ex, events);
+  Rogue.onMoveStart(s, f, ex, events);
   refreshPosture(f);
 }
 
@@ -227,6 +229,7 @@ export function collectHits(s, events = /** @type {BattleEvent[]} */ ([])) {
     if (!heightConnects(ex.hit.height, d.posture, ex.tags.includes('otg'))) continue;
     if (ex.hit.height === 'grab' && (d.stun || downed)) continue;
     if (downed && d.stun && d.stun.kind !== 'knockdown') continue;
+    if (Rogue.dodges(s, a, d, ex.hit, events)) { a.action.hasHit = true; continue; }
     if (Duelist.intercept(s, a, d, ex.hit.damage, events)) { a.action.hasHit = true; continue; }
     out.push({ a, d, ex, hit: ex.hit });
   }
@@ -412,6 +415,7 @@ function moveProjectiles(s, events = /** @type {BattleEvent[]} */ ([])) {
       if (other) { gone.add(p); gone.add(other); continue; }
       const owner = /** @type {FighterState} */ (s.fighters.find((f) => f.id === p.ownerId));
       const d = foeOf(s, owner);
+      if (d.pos === p.pos && Rogue.dodges(s, owner, d, p.hit, events)) continue;
       if (Duelist.intercept(s, owner, d, p.hit.damage, events, p.pos)) { gone.add(p); continue; }
       if (d.pos === p.pos && heightConnects(p.hit.height, d.posture, false)) {
         const base = getMoveDef(owner, p.moveId);
@@ -552,6 +556,7 @@ function perTickBookkeeping(s, events) {
     }
     kiTick(s, f, events);
     Duelist.tick(s, f, events);
+    Rogue.tick(s, f, events);
     const free = isActionable(f);
     if (free && !f.wasFree) f.freeTick = s.tick + 1;
     f.wasFree = free;
@@ -586,6 +591,7 @@ function snapshot(s, events, during) {
       else if (f.airTicks > 0) phase = 'air';
       return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
         stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null, hype: f.classData.hype ?? null, weapon: f.classData.weapon ?? null,
+        rogue: Array.isArray(f.classData.dice) ? { dice: [...f.classData.dice], cloak: f.classData.cloak || 0 } : null,
         duel: Array.isArray(f.classData.deck) ? { ankh: f.classData.ankh, hand: [...f.classData.hand], deck: f.classData.deck.length, discard: f.classData.discard.length, top: f.classData.deck[0] || null, scarabUsed: f.classData.scarabUsed } : null };
     }),
     projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),

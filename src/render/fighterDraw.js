@@ -34,6 +34,12 @@ export const CONTESTANT_LOOK = {
   hair: hex('#3a2a20'), staffLen: 0, faceId: 'contestant', kind: 'contestant',
 };
 
+/** The Rogue (spec 9.7): lean, dusk-violet tunic, short dark hair, a long trailing cloak, a gold coin in the front hand. */
+export const ROGUE_LOOK = {
+  skin: hex('#c89a78'), cloth: hex('#3a2a5a'), trim: hex('#e8c860'), band: hex('#6a4aa0'), staff: hex('#e8c860'), boots: hex('#2a2030'),
+  hair: hex('#1c1822'), staffLen: 0, faceId: 'rogue', kind: 'rogue', scale: 0.98,
+};
+
 /** The Duelist (spec 9.4): tall and lanky, a blue open blazer over a gold-zigzag hoodie, sandals, a tall pompadour, a huge gold scarab pendant. */
 export const DUELIST_LOOK = {
   skin: hex('#d8a878'), cloth: hex('#2a4aa0'), trim: hex('#f5c542'), band: hex('#f5c542'), staff: hex('#f5c542'), boots: hex('#8a6a3a'),
@@ -124,6 +130,17 @@ export function fighterTriangles(look0, pose, o) {
     }
     // gold belt and wristbands
     out.push(...prism(at(j.pelvis), [at(j.pelvis)[0], at(j.pelvis)[1] + 0.12, at(j.pelvis)[2]], 0.19, 0.19, 6, look.trim));
+    return scaleTris(out, look, o, origin);
+  }
+  if (look.kind === 'rogue') {
+    // the Duskcloak: a long dark panel hanging from the shoulders and trailing behind, with a violet lining and a hood ridge
+    const nk = at(j.neck), hp = at(j.pelvis), sway = Math.sin(t * 2) * 0.05;
+    out.push(...prism([nk[0] - f * 0.12, nk[1] + 0.02, nk[2]], [hp[0] - f * (0.4 + sway), hp[1] - 0.45, hp[2]], 0.2, 0.3, 4, hex('#241a3a')));
+    out.push(...prism([nk[0] - f * 0.2, nk[1] - 0.05, nk[2]], [hp[0] - f * (0.55 + sway), hp[1] - 0.5, hp[2]], 0.08, 0.14, 4, hex('#6a4aa0')));
+    const hc = at(j.head);
+    out.push(...cone([hc[0] - f * 0.05, hc[1] + 0.06, hc[2]], 0.22, 0.2, 4, hex('#241a3a')));   // the hood
+    const hf = at(j.handF);
+    out.push(...prism([hf[0] + f * 0.06, hf[1] + 0.12, hf[2]], [hf[0] + f * 0.06, hf[1] + 0.14, hf[2]], 0.07, 0.07, 6, hex('#e8c860')));   // a coin
     return scaleTris(out, look, o, origin);
   }
   if (look.kind === 'duelist') {

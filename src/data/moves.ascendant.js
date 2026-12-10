@@ -15,7 +15,7 @@ const hit = (range, height, damage, guardDamage, hitstun, blockstun, knockback, 
 
 export const KI_MAX = 10;
 /** Base HP and guard where a class differs from the default (spec 9.5: HP 34, guard 6). */
-export const CLASS_BASE = { ascendant: { maxHp: 34, maxGuard: 6 }, contestant: { maxHp: 30, maxGuard: 6 }, duelist: { maxHp: 22, maxGuard: 4 } };
+export const CLASS_BASE = { ascendant: { maxHp: 34, maxGuard: 6 }, contestant: { maxHp: 30, maxGuard: 6 }, duelist: { maxHp: 22, maxGuard: 4 }, rogue: { maxHp: 26, maxGuard: 5 } };
 
 /** @type {Record<string, MoveDef>} */
 export const ASCENDANT_MOVES = {

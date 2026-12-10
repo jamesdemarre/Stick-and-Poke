@@ -8,6 +8,7 @@ import { ASCENDANT_MOVES, ASCENDANT_START_LOADOUT, FORM_ONLY } from '../data/mov
 import { playerMove } from './moves.js';
 import { CARDS, STARTER_DECKS, DECK_MIN } from '../data/cards.js';
 import { DUELIST_LOADOUT } from '../data/moves.duelist.js';
+import { ROGUE_MOVES, ROGUE_NO_REWARD } from '../data/moves.rogue.js';
 import { CONTESTANT_MOVES, CONTESTANT_START_LOADOUT, CONTESTANT_NO_REWARD, CONTENTS, ACHIEVEMENTS } from '../data/moves.contestant.js';
 import { CHARMS, applyCharmStats } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
@@ -29,7 +30,7 @@ const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 1
 export const lockedMoves = /** @type {Set<string>} */ (new Set());
 export const REWARD_POOL = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'longStun' && !FIGHTER_START_LOADOUT.includes(id));
 /** Reward moves for a character. @param {string} [cls] */
-export const rewardPoolFor = (cls) => (cls === 'contestant' ? Object.keys(CONTESTANT_MOVES).filter((id) => !CONTESTANT_START_LOADOUT.includes(id) && !CONTESTANT_NO_REWARD.includes(id)) : cls === 'ascendant' ? Object.keys(ASCENDANT_MOVES).filter((id) => !ASCENDANT_START_LOADOUT.includes(id) && !FORM_ONLY.includes(id)) : REWARD_POOL);
+export const rewardPoolFor = (cls) => (cls === 'rogue' ? Object.keys(ROGUE_MOVES).filter((id) => !ROGUE_NO_REWARD.includes(id)) : cls === 'contestant' ? Object.keys(CONTESTANT_MOVES).filter((id) => !CONTESTANT_START_LOADOUT.includes(id) && !CONTESTANT_NO_REWARD.includes(id)) : cls === 'ascendant' ? Object.keys(ASCENDANT_MOVES).filter((id) => !ASCENDANT_START_LOADOUT.includes(id) && !FORM_ONLY.includes(id)) : REWARD_POOL);
 
 // ---- map ---------------------------------------------------------------------------------------------------------
 
@@ -200,7 +201,7 @@ export function rollMoves(run, n, w) {
 
 /** Up to `n` distinct charms the player does not own. @param {Run} run @param {number} n */
 export function rollCharms(run, n) {
-  const left = Object.keys(CHARMS).filter((id) => !run.charms.includes(id));
+  const left = Object.keys(CHARMS).filter((id) => !run.charms.includes(id) && (!CHARMS[id].cls || CHARMS[id].cls === run.classId));
   /** @type {string[]} */
   const out = [];
   while (out.length < n && left.length) out.push(left.splice(nextInt(run.rng, left.length), 1)[0]);

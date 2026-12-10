@@ -5,13 +5,15 @@ import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { ASCENDANT_MOVES, applyForm } from '../data/moves.ascendant.js';
 import { CONTESTANT_MOVES, WEAPONS } from '../data/moves.contestant.js';
 import { DUELIST_MOVES } from '../data/moves.duelist.js';
+import { ROGUE_MOVES } from '../data/moves.rogue.js';
+import * as Rogue from './rogue.js';
 import { CARDS, cardMove } from '../data/cards.js';
 import * as Duelist from './duelist.js';
 
 /** A player-class move by id (ids are unique across classes). Looked up live so tests may add moves. @param {string} id @returns {MoveDef|undefined} */
 /** A card seen as a plain move-like record (for reward screens and lists). @param {string} id */
 const cardLike = (id) => (CARDS[id] ? /** @type {any} */ ({ id, name: CARDS[id].name, text: CARDS[id].text, cost: CARDS[id].cost, rarity: CARDS[id].rarity, startup: 2, active: 1, recovery: 2, hit: null, upgrades: [], tags: [], classId: 'duelist', isCard: true }) : undefined);
-export const playerMove = (id) => FIGHTER_MOVES[id] || ASCENDANT_MOVES[id] || CONTESTANT_MOVES[id] || /** @type {any} */ (WEAPONS)[id] || /** @type {any} */ (DUELIST_MOVES)[id] || cardLike(id);
+export const playerMove = (id) => FIGHTER_MOVES[id] || ASCENDANT_MOVES[id] || ROGUE_MOVES[id] || CONTESTANT_MOVES[id] || /** @type {any} */ (WEAPONS)[id] || /** @type {any} */ (DUELIST_MOVES)[id] || cardLike(id);
 import { ENEMIES } from '../data/enemies.act1.js';
 
 /** @typedef {import('./types.js').MoveDef} MoveDef */
@@ -54,7 +56,7 @@ export function getMoveDef(f, moveId) {
   const m = playerMove(moveId);
   if (!m) return null;
   if (moveId === 'scarab' && Array.isArray(f.classData && f.classData.deck)) return /** @type {any} */ ({ ...m, params: [{ key: 'card', options: [...new Set(/** @type {string[]} */ (f.classData.deck))].sort() }] });
-  return applyForm(applyUpgrades(m, (f.upgrades && f.upgrades[moveId]) || 0), /** @type {any} */ (f.classData || {}).form);
+  return Rogue.applyDice(applyForm(applyUpgrades(m, (f.upgrades && f.upgrades[moveId]) || 0), /** @type {any} */ (f.classData || {}).form), f);
 }
 
 /** Can this fighter use this move at all (core, its loadout, or its enemy move list)? @param {FighterState} f @param {string} moveId */
@@ -112,5 +114,5 @@ export function moveBlocker(f, def, s, params) {
   if (d.form && /** @type {any} */ (f.classData || {}).form === d.form) return 'already in this form';
   if (def.tags.includes('noRepeat') && f.lastMoveId === def.id) return "can't be used twice in a row";
   if (f.usesStamina && def.cost > f.stamina) return `needs ${def.cost} stamina`;
-  return Duelist.blocker(f, d, s, params);
+  return Rogue.blocker(f, d) || Duelist.blocker(f, d, s, params);
 }

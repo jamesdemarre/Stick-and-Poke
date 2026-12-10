@@ -318,3 +318,8 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 /* ---- M14: replay viewer ---- */
 .rp-panel { position: absolute; left: 2cqw; right: 2cqw; bottom: 2cqw; padding: 1cqw; display: flex; flex-direction: column; gap: 0.6cqw; }
 .rp-panel .alt-row { display: flex; gap: 0.6cqw; flex-wrap: wrap; }
+
+/* ---- M13: the Rogue's dice tray ---- */
+.dice { display: inline-flex; gap: 0.5cqw; align-items: center; }
+.die { display: inline-block; min-width: 2.4cqw; text-align: center; padding: 0.2cqw 0.5cqw; background: #f1e6c8; color: #2a2030; border: 0.2cqw solid #8a6a3a; border-radius: 0.5cqw; font-weight: bold; }
+.cloak-tag { color: #b9a8ff; margin-left: 0.8cqw; }

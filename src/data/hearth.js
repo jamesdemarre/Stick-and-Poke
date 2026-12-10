@@ -51,5 +51,5 @@ export const CHARACTERS = [
   { id: 'ascendant', name: 'The Ascendant', hint: 'Cheerful, always hungry. Something glows in the palms.', cost: 120, built: true },
   { id: 'contestant', name: 'The Contestant', hint: 'Sarcastic, in a leather jacket, very much not here by choice.', cost: 160, built: true },
   { id: 'duelist', name: 'The Duelist', hint: 'Lanky, jeweled, and very sure the cards will answer.', cost: 200, built: true },
-  { id: 'rogue', name: 'The Rogue', hint: 'The dice are always warm.', cost: 120, built: false },
+  { id: 'rogue', name: 'The Rogue', hint: 'Cloaked in dusk, coins in the fingers, dice always warm.', cost: 120, built: true },
 ];
