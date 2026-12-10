@@ -17,6 +17,7 @@ import { ArenaView } from '../render/arenaView.js';
 import { poseFor } from '../render/poses.js';
 import { lerpPose, ease } from '../render/skeleton.js';
 import { ageFloaters, ageBursts, calloutFor } from '../render/fx.js';
+import { playSfx, sfxForEvent } from '../platform/audio.js';
 import { buildTimeline } from './timeline.js';
 
 const CORE = ['hold', 'step', 'guard'];
@@ -154,6 +155,7 @@ export function createBattleScreen(router, params) {
     box.innerHTML = out.join('');
   }
 
+  let touchTap = false;
   function renderMoveBar() {
     const bar = $('movebar');
     bar.replaceChildren();
@@ -167,7 +169,12 @@ export function createBattleScreen(router, params) {
       b.innerHTML = `<span class="key">${i + 1}</span><span class="mname">${def.name}${'+'.repeat((player().upgrades[id] || 0))}</span><span class="pips mini">${'<i></i>'.repeat(def.cost)}</span>`;
       b.addEventListener('mouseenter', () => { hovered = id; refreshPreview(); });
       b.addEventListener('mouseleave', () => { if (hovered === id) { hovered = null; refreshPreview(); } });
-      b.addEventListener('click', () => select(id));
+      b.addEventListener('click', () => {
+        // Touch: tap to preview, tap again to commit (spec M9). Mouse and keyboard keep select-then-commit.
+        if (touchTap && selected === id && legal(id).ok && !busy()) { touchTap = false; commit(); return; }
+        select(id);
+      });
+      b.addEventListener('pointerdown', (ev) => { touchTap = ev.pointerType === 'touch'; });
       bar.appendChild(b);
     });
     renderParams();
@@ -387,10 +394,19 @@ export function createBattleScreen(router, params) {
             const hp = view.headPoint(fr.fighters[(e.defender || 'enemy') === 'player' ? 0 : 1].pos);
             bursts.push({ x: hp.x, y: hp.y + 38, age: 0, life: e.type === 'hit' ? 0.4 : 0.25, power: e.type === 'hit' ? 2 + (e.damage || 1) : 1 });
           }
+          {
+            const snd = sfxForEvent(e);
+            if (snd) playSfx(snd);
+            const at = view.headPoint(fr.fighters[(e.defender || 'enemy') === 'player' ? 0 : 1].pos);
+            if (e.type === 'block') bursts.push({ x: at.x, y: at.y + 38, age: 0, life: 0.3, power: 1, kind: 'spark' });
+            else if (e.type === 'parry') bursts.push({ x: at.x, y: at.y + 38, age: 0, life: 0.5, power: 2, kind: 'ring' });
+            else if (e.type === 'knockdown' || e.type === 'wallSplat') bursts.push({ x: at.x, y: at.y + 120, age: 0, life: 0.6, power: 1, kind: 'dust' });
+            else if (e.type === 'hazard') bursts.push({ x: at.x, y: at.y + 130, age: 0, life: 0.5, power: 1, kind: 'flame' });
+          }
           if (e.type === 'hit' && !reduceMotion) {
-            flash = 0.07;
-            shake = { power: Math.min(9, 4 + (e.damage || 0)), age: 0, life: 0.3 };
-            anim.hold = 0.18; // hit-stop
+            if (app.save.settings.hitStop) { flash = 0.07; }
+            if (app.save.settings.screenShake) shake = { power: Math.min(9, 4 + (e.damage || 0)), age: 0, life: 0.3 };
+            if (app.save.settings.hitStop) anim.hold = 0.18; // hit-stop
             if (anim.reel) push = { k: 0.16, age: 0, life: 0.6 };
           }
         }

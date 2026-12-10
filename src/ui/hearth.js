@@ -1,6 +1,6 @@
 // @ts-check
 // The Hearth (spec 8): the home screen. A low-poly stronghold; click a building to open its panel.
-import { app } from './app.js';
+import { app, applySettings } from './app.js';
 import { startRun, resumeRun, hasRunInProgress } from './run.js';
 import { LowResScreen } from '../render/screen.js';
 import { LOW_RES } from '../render/canvas.js';
@@ -87,7 +87,12 @@ export function createHearth(router) {
       const st = app.save.settings;
       return `<div class="row"><div><b>Animation speed</b></div><span>${[0.5, 1, 2].map((v) => `<button class="btn small ${st.animSpeed === v ? 'on' : ''}" data-speed="${v}" type="button">${v}x</button>`).join('')}</span></div>
         <div class="row"><div><b>Reduce motion</b></div><span>${['system', 'on', 'off'].map((v) => `<button class="btn small ${st.reduceMotion === v ? 'on' : ''}" data-rm="${v}" type="button">${v}</button>`).join('')}</span></div>
-        <div class="row"><div><b>Volume</b> (no sound yet)</div><input type="range" min="0" max="1" step="0.1" value="${st.volume}" data-vol></div>
+        <div class="row"><div><b>Sound</b></div><span><button class="btn small ${st.sound ? 'on' : ''}" data-tog="sound" type="button">${st.sound ? 'On' : 'Off'}</button></span></div>
+        <div class="row"><div><b>Volume</b></div><input type="range" min="0" max="1" step="0.1" value="${st.volume}" data-vol aria-label="Volume"></div>
+        <div class="row"><div><b>Screen shake</b></div><span><button class="btn small ${st.screenShake ? 'on' : ''}" data-tog="screenShake" type="button">${st.screenShake ? 'On' : 'Off'}</button></span></div>
+        <div class="row"><div><b>Hit-stop and flash</b></div><span><button class="btn small ${st.hitStop ? 'on' : ''}" data-tog="hitStop" type="button">${st.hitStop ? 'On' : 'Off'}</button></span></div>
+        <div class="row"><div><b>Readable text</b><div class="c-text">A larger, plainer face for body text.</div></div><span><button class="btn small ${st.readableText ? 'on' : ''}" data-tog="readableText" type="button">${st.readableText ? 'On' : 'Off'}</button></span></div>
+        <div class="row"><div><b>Credits</b></div><span><button class="btn small" data-act="credits" type="button">Open</button></span></div>
         <div class="row"><div><b>Save file</b></div><span><button class="btn small" data-act="export" type="button">Export</button><button class="btn small" data-act="import" type="button">Import</button><button class="btn small" data-act="delete" type="button">${confirmDelete === 0 ? 'Delete' : confirmDelete === 1 ? 'Really delete?' : 'Delete'}</button></span></div>
         <input type="file" accept="application/json,.json" data-file hidden>`;
     }
@@ -140,6 +145,8 @@ export function createHearth(router) {
       if (!M.setStartLoadout(meta(), cur)) msg = 'A loadout needs at least one move, and no more than your slots allow.';
       app.persist();
     }
+    else if (ds.tog) { const st = /** @type {any} */ (app.save.settings); st[ds.tog] = !st[ds.tog]; app.persist(); applySettings(); }
+    else if (ds.act === 'credits') { router.show('credits'); return; }
     else if (ds.speed) { app.save.settings.animSpeed = Number(ds.speed); app.persist(); }
     else if (ds.rm) { app.save.settings.reduceMotion = /** @type {any} */ (ds.rm); app.persist(); }
     else if (ds.act === 'close') open = null;

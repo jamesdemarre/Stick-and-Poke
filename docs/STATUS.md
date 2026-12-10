@@ -96,3 +96,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Tuning: Bog Troll regen 2 to 1 and HP 24 to 20; Brigand Captain HP 28 to 21; Horned Warden 45 to 36; Act 2 and 3 commons got more HP (the bot beat them for free) and the Witch-Queen went from 58 to 50 HP.
 - Ember economy: Embers per fight/elite/boss are unchanged (2/5/15). The core Hearth upgrades total 605 Embers: about 29 runs at 21 per run (target 25 to 35). Homage characters now cost 120, 160, 200 and 120 (spec 60/80/100/60) so the first is about 6 runs away (target 5 to 8).
 - Known: the Hearth is strong (+15 HP at max Training Yard). Bosses are the main wall (Witch-Queen 25%, Wyrm 17% for the default bot); commons in Acts 2 and 3 are still easy for it.
+
+## M9 — Juice, accessibility and polish: done (with gaps listed)
+- Sound: `platform/audio.js` makes all effects with WebAudio (hit, block, parry, guard break, knockdown, hazard, phase, KO, UI click); nothing plays before the first click; sound on/off and volume are settings. No audio files.
+- Particles: block sparks, a parry ring, dust on knockdowns and wall splats, flames on hazard hits (on top of the existing impact star, shake, hit-stop and callouts). Shake and hit-stop/flash each have a setting; Reduce motion still switches all of them off.
+- Readable text setting (Alegreya, larger body text), credits screen listing the three fonts and their licenses, loading state, focus outlines on every button, touch layout (move bar wraps, bigger targets, tap to preview and tap again to commit).
+- Color-blind safety: every telegraph kind has its own pattern and mark (mid solid, low diagonal stripes, overhead dots, grab crosshatch and G, poison rings and P, fire vertical lines and F, rock grid and R); a test checks they are all different.
+- Tests: `tests/m9.test.js` (123 tests in total).
+- Not done: the "pass over every model's detail and textures" is not done (the models are unchanged). Full keyboard play works for battles, the map and menus through Tab and hotkeys, but I did not test every screen by keyboard alone. Touch behavior was not tried on a real touch device.

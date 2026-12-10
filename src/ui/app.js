@@ -2,9 +2,12 @@
 // The one place screens read and write the save. Persisting goes through platform/storage.js.
 import { createStorage } from '../platform/storage.js';
 import { newSave } from '../core/save.js';
+import { configureAudio } from '../platform/audio.js';
 
 const storage = createStorage();
 const loaded = storage.load();
+
+configureAudio(() => ({ volume: app.save.settings.volume, sound: app.save.settings.sound }));
 
 export const app = {
   save: loaded.save,
@@ -16,6 +19,11 @@ export const app = {
   /** @param {ReturnType<typeof newSave>} save */
   replace(save) { app.save = save; app.persist(); },
 };
+
+/** Apply the settings that change the whole page (the readable-text font). */
+export function applySettings() {
+  document.body.classList.toggle('readable', !!app.save.settings.readableText);
+}
 
 /** Whether motion effects are off, from the setting or the system. */
 export function reduceMotion() {

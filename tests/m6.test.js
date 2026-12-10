@@ -200,7 +200,7 @@ test('Hearth bonuses reach the run and the battle: HP, starting stamina, guard, 
 
 test('settings defaults and the delete flow leave a clean new save', () => {
   const s = defaultSettings();
-  assert.deepEqual(Object.keys(s).sort(), ['animSpeed', 'reduceMotion', 'volume']);
+  assert.deepEqual(Object.keys(s).sort(), ['animSpeed', 'hitStop', 'readableText', 'reduceMotion', 'screenShake', 'sound', 'volume']);
   const be = memory();
   const st = createStorage(be);
   st.write(newSave());

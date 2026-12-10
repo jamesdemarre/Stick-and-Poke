@@ -279,3 +279,17 @@ body { display: grid; place-items: center; }
 .hearth-panel .tier, .hearth-panel .maxed { color: #f0c040; font-size: 1.1cqw; white-space: nowrap; }
 .hearth-panel .c-text { color: #cdbf9d; font-size: 1.1cqw; }
 .hearth-panel .row > div { text-align: left; } .hearth-panel { text-align: left; }
+
+/* ---- M9: accessibility, readable text, loading, touch ---- */
+#loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 3cqw; color: var(--molten-gold); background: var(--night-violet); }
+:focus-visible { outline: 0.3cqw solid #f5c542; outline-offset: 0.15cqw; }
+button:focus-visible { outline: 0.3cqw solid #f5c542; outline-offset: 0.15cqw; }
+.move:focus-visible { outline-offset: -0.3cqw; }
+body.readable { --font-ui: "Alegreya", Georgia, serif; }
+body.readable .c-text, body.readable .c-line, body.readable .i-line, body.readable .hearth-panel, body.readable .panel-box p, body.readable .stats li { font-size: 1.5cqw; line-height: 1.35; }
+body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw; }
+@media (pointer: coarse), (max-width: 700px) {
+  .movebar, #movebar { flex-wrap: wrap; }
+  .move { min-height: 5.5cqw; flex: 1 1 14%; font-size: 1.6cqw; }
+  .btn, .pbtn { min-height: 4.5cqw; }
+}

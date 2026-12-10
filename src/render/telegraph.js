@@ -83,7 +83,21 @@ export function drawCellNumbers(ctx, cellQuad, width) {
   }
 }
 
-const HAZARD = { poison: { rgb: '90,200,70', name: 'POISON' }, fire: { rgb: '255,130,40', name: 'FIRE' }, rock: { rgb: '170,170,180', name: 'ROCK' } };
+const HAZARD = { poison: { rgb: '90,200,70', name: 'POISON', letter: 'P' }, fire: { rgb: '255,130,40', name: 'FIRE', letter: 'F' }, rock: { rgb: '170,170,180', name: 'ROCK', letter: 'R' } };
+
+/**
+ * Every telegraph says what it is with a pattern AND a mark, never by color alone (color-blind safe, spec M9).
+ * A test checks that all patterns are different and every kind has a mark.
+ */
+export const TELEGRAPH_KINDS = {
+  mid: { pattern: 'solid', mark: 'diamond' },
+  low: { pattern: 'diagonal-stripes', mark: 'triangle-down' },
+  overhead: { pattern: 'dots', mark: 'triangle-up' },
+  grab: { pattern: 'crosshatch', mark: 'G' },
+  poison: { pattern: 'rings', mark: 'P' },
+  fire: { pattern: 'vertical-lines', mark: 'F' },
+  rock: { pattern: 'grid', mark: 'R' },
+};
 
 /**
  * Hazard cells (spec 7.4): pulsing patterned cells with a tick countdown. Poison = dots, fire = stripes, rock = crosshatch.
@@ -109,8 +123,8 @@ export function drawHazards(ctx, cellQuad, list, t) {
     ctx.strokeStyle = `rgba(${st.rgb},0.95)`;
     ctx.fillStyle = `rgba(${st.rgb},0.95)`;
     ctx.lineWidth = 2;
-    if (h.kind === 'poison') { for (let y = y0 + 4; y < y1; y += 9) for (let x = x0 + ((y / 9) % 2 ? 4 : 0); x < x1; x += 9) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); } }
-    else if (h.kind === 'fire') { for (let x = x0 - (y1 - y0); x < x1; x += 8) { ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x + (y1 - y0), y0); ctx.stroke(); } }
+    if (h.kind === 'poison') { for (let y = y0 + 5; y < y1; y += 11) for (let x = x0 + ((y / 11) % 2 ? 5 : 0); x < x1; x += 11) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.stroke(); } }
+    else if (h.kind === 'fire') { for (let x = x0; x < x1; x += 7) { ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke(); } }
     else { for (let x = x0; x < x1; x += 9) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); } for (let y = y0; y < y1; y += 9) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); } }
     ctx.restore();
     ctx.beginPath();
@@ -125,7 +139,7 @@ export function drawHazards(ctx, cellQuad, list, t) {
     ctx.textAlign = 'center';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#000';
-    const label = live ? '!' : String(h.in);
+    const label = `${st.letter}${live ? '!' : h.in}`;
     ctx.strokeText(label, center.x, center.y + 6);
     ctx.fillStyle = '#fff';
     ctx.fillText(label, center.x, center.y + 6);

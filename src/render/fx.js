@@ -47,7 +47,7 @@ export function calloutFor(e) {
   }
 }
 
-/** @typedef {{ x: number, y: number, age: number, life: number, power: number }} Burst */
+/** @typedef {{ x: number, y: number, age: number, life: number, power: number, kind?: 'star'|'spark'|'ring'|'dust'|'flame' }} Burst */
 
 /** @param {Burst[]} list @param {number} dt */
 export function ageBursts(list, dt) {
@@ -63,6 +63,7 @@ export function drawBursts(ctx, list) {
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.globalAlpha = 1 - k;
+    if (b.kind && b.kind !== 'star') { drawParticles(ctx, b, k); ctx.restore(); continue; }
     ctx.fillStyle = '#fff6c8'; ctx.strokeStyle = '#ff9a2a'; ctx.lineWidth = 3;
     ctx.beginPath();
     for (let i = 0; i < 16; i++) {
@@ -73,4 +74,30 @@ export function drawBursts(ctx, list) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Small particle effects: block sparks, a parry ring, dust and flames. Deterministic from the burst's own numbers (no Math.random). @param {CanvasRenderingContext2D} ctx @param {Burst} b @param {number} k */
+function drawParticles(ctx, b, k) {
+  const n = b.kind === 'dust' ? 7 : b.kind === 'flame' ? 6 : 9;
+  if (b.kind === 'ring') {
+    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 4 - k * 3;
+    ctx.beginPath(); ctx.arc(0, 0, 14 + k * 46, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 8 + k * 30, 0, 7); ctx.stroke();
+    return;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3;
+    if (b.kind === 'spark') {
+      const r0 = 8 + k * 22, r1 = r0 + 10 - k * 6;
+      ctx.strokeStyle = i % 2 ? '#7ad0ff' : '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke();
+    } else if (b.kind === 'dust') {
+      const x = (i - n / 2) * 9 * (0.5 + k), y = -k * (12 + (i % 3) * 8);
+      ctx.fillStyle = 'rgba(190,170,140,0.8)'; ctx.beginPath(); ctx.arc(x, y, 5 + k * 5, 0, 7); ctx.fill();
+    } else {
+      const x = (i - n / 2) * 8, y = -k * (18 + (i % 3) * 12);
+      ctx.fillStyle = i % 2 ? '#ffb02a' : '#ff5a1a'; ctx.beginPath(); ctx.arc(x, y, 6 - k * 4, 0, 7); ctx.fill();
+    }
+  }
 }

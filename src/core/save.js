@@ -5,10 +5,10 @@ import { createMeta } from './meta.js';
 
 export const SAVE_VERSION = 1;
 
-/** @typedef {{animSpeed: number, reduceMotion: 'system'|'on'|'off', volume: number}} Settings */
+/** @typedef {{animSpeed: number, reduceMotion: 'system'|'on'|'off', volume: number, sound: boolean, screenShake: boolean, hitStop: boolean, readableText: boolean}} Settings */
 
 /** @returns {Settings} */
-export const defaultSettings = () => ({ animSpeed: 1, reduceMotion: 'system', volume: 0.5 });
+export const defaultSettings = () => ({ animSpeed: 1, reduceMotion: 'system', volume: 0.5, sound: true, screenShake: true, hitStop: true, readableText: false });
 
 /** @returns {{version: number, meta: import('./meta.js').Meta, run: any, settings: Settings}} */
 export function newSave() {
