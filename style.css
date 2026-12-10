@@ -255,3 +255,27 @@ body { display: grid; place-items: center; }
 .abandon { position: absolute !important; right: 1.5cqw; bottom: 1.2cqw; }
 .card .btn { margin: 0.3cqw 0 0; }
 .btn.big { font-size: 1.8cqw; display: block; margin: 0 auto 1cqw; }
+
+/* ---- Hearth (M6) ---- */
+.hearth-screen { position: absolute; inset: 0; color: #efe3c8; }
+.hearth-screen .bld { position: absolute; background: transparent; border: 0; cursor: pointer; padding: 0; }
+.hearth-screen .bld:hover, .hearth-screen .bld:focus-visible { outline: 0.25cqw solid #f0c040; outline-offset: 0.2cqw; background: rgba(240, 192, 64, 0.12); }
+.hearth-top { position: absolute; top: 1.2cqw; left: 1.5cqw; right: 1.5cqw; display: flex; justify-content: space-between; align-items: center; padding: 0.6cqw 1.2cqw; font-size: 1.4cqw; }
+.hearth-top .embers b { color: #ff9a3c; }
+.hearth-msg { position: absolute; top: 6.5cqw; left: 50%; transform: translateX(-50%); padding: 0.5cqw 1.5cqw; font-size: 1.2cqw; }
+.hearth-gate { position: absolute; bottom: 2.5cqw; left: 0; right: 0; text-align: center; }
+.hearth-screen .btn { display: inline-block; width: auto; text-align: center; padding: 0.4cqw 1.4cqw; margin: 0.3cqw; border: 0.15cqw solid #f0d890; background: #3a2a5a; font-size: 1.3cqw; }
+.hearth-screen .btn.small { font-size: 1.1cqw; padding: 0.2cqw 0.8cqw; }
+.hearth-screen .btn.big { font-size: 1.9cqw; padding: 0.6cqw 3cqw; display: inline-block; }
+.hearth-screen .btn.on { background: #6a4a1a; }
+.hearth-screen .btn:disabled { opacity: 0.4; cursor: default; }
+.hearth-screen .btn::before { content: none; }
+.hearth-panel { position: absolute; top: 6.5cqw; bottom: 7.5cqw; left: 12cqw; right: 12cqw; overflow: auto; padding: 1cqw 2cqw; background: rgba(26, 16, 48, 0.96); font-size: 1.2cqw; }
+.hearth-panel h2 { margin: 0; font-size: 1.8cqw; }
+.hearth-panel h3 { margin: 1cqw 0 0.3cqw; font-size: 1.3cqw; }
+.hearth-panel .row { display: flex; justify-content: space-between; align-items: center; gap: 1cqw; padding: 0.4cqw 0; border-bottom: 1px solid #4a3a6a; }
+.hearth-panel .row.head { border: 0; }
+.hearth-panel .scroll { max-height: 22cqw; overflow: auto; }
+.hearth-panel .tier, .hearth-panel .maxed { color: #f0c040; font-size: 1.1cqw; white-space: nowrap; }
+.hearth-panel .c-text { color: #cdbf9d; font-size: 1.1cqw; }
+.hearth-panel .row > div { text-align: left; } .hearth-panel { text-align: left; }

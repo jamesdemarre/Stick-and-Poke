@@ -1,6 +1,7 @@
 // @ts-check
 // The battle screen (spec 5.4-5.6): HUD, arena canvas, timeline strip, intent panel, move bar with params, summary line,
 // commit, and the resolve animation. M2 plays against the training dummy; M3 adds real enemies and end screens.
+import { app, reduceMotion as reduceMotionSetting } from './app.js';
 import { commitChoice, runUntilHalt, snapshotState } from '../core/sim.js';
 import { startBattle, AI_OPTS } from '../core/turn.js';
 import { scriptAi, startPuzzle, evaluate } from '../core/puzzle.js';
@@ -32,11 +33,12 @@ export function createBattleScreen(router, params) {
   const AI = puzzle ? { ai: scriptAi(puzzle) } : AI_OPTS;
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
   const view = new ArenaView(canvas);
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion = reduceMotionSetting();
 
   let state = fresh();
   function fresh() {
     if (puzzle) return startPuzzle(puzzle);
+    if (P.resume) return JSON.parse(JSON.stringify(P.resume));
     if (P.setup) return startBattle(P.setup, AI);
     return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter', charms: P.charms || [], ...(P.loadout && P.loadout.length ? { loadout: P.loadout } : {}), upgrades: P.upgrades || {} }, enemy: { defId: P.enemy || 'dummy' } }, AI);
   }
@@ -272,6 +274,7 @@ export function createBattleScreen(router, params) {
     $('summary').textContent = summ;
     if (puzzle && evaluate(state, puzzle, startHp) !== 'ongoing') puzzleDone = true;
     if (finished()) showResult();
+    else if (P.onDecision) P.onDecision(state);
     refreshControls();
   }
 
@@ -326,7 +329,7 @@ export function createBattleScreen(router, params) {
       box.classList.remove('hidden');
       box.innerHTML = `<div class="o-title">PAUSED</div><button class="btn" id="resume" type="button">Resume</button><button class="btn" id="quit" type="button">Back to title</button>`;
       $('resume').addEventListener('click', togglePause);
-      $('quit').addEventListener('click', () => router.show('menu'));
+      $('quit').addEventListener('click', () => router.show(P.onEnd ? 'hearth' : 'menu'));
     } else if (!finished()) box.classList.add('hidden');
     refreshControls();
   }
@@ -360,7 +363,7 @@ export function createBattleScreen(router, params) {
     let figures, snapForHud;
     if (anim) {
       const slow = anim.reel && !reduceMotion && Math.abs(anim.i - anim.fin) <= 3 ? 0.3 : 1;
-      const rate = (anim.reel ? (fast ? 24 : 12) : (fast ? 24 : TICKS_PER_SEC)) * slow;
+      const rate = (anim.reel ? (fast ? 24 : 12) : (fast ? 24 : TICKS_PER_SEC)) * slow * app.save.settings.animSpeed;
       if (anim.hold > 0) anim.hold -= dt;
       else anim.u += dt * rate;
       if (anim.i === 0 && !anim.started) anim.started = true;

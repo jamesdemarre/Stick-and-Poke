@@ -72,3 +72,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Tests: 14 (map), 15 (rewards), a 40-seed run flow to victory, defeat, shop, rest, events, one per charm hook (88 tests in total).
 - Not done: saving a run in progress (M6), embers are shown but not stored (M6), the Raven Feather and Hare's-Foot charms.
 - Dev hook: open the page with `#dev` to reach `window.sap.router`.
+
+## M6 — Hearth and saving: done
+- `core/meta.js` (Embers, upgrades, unlocked moves, bestiary, stats, history, starting loadout, `bankRun`), `core/save.js` (versioned save, migration from the v0 fixture, validation), `platform/storage.js` (the only `localStorage` user; corrupt saves are kept as `save-corrupt-<n>`), `data/hearth.js`.
+- Hearth scene (`render/hearth.js`): six buildings in low-poly, click areas computed from projected meshes. Panels: Training Yard, Weaponsmith (unlocks and starting-loadout editor), War Table, Shrine of Masks (all other characters "Coming soon"), Quartermaster, Chronicle Hall (bestiary, history, stats). Settings: animation speed, reduce motion, volume placeholder, export, import, delete (two clicks).
+- Hearth bonuses reach runs: HP, starting stamina, guard, loadout slots (up to 10), rest heal, extra reward option, starting gold, starting charm choice.
+- Saving: after every step of a run, and at every decision point in a battle, so a reload resumes exactly. Abandoning a run counts as a defeat and banks Embers.
+- Tests 16 and 17 plus Hearth, Weaponsmith, bonus and storage tests (99 in total).
+- Not done: the per-character upgrade tracks at the Shrine (no other characters yet), the "Readable text" setting, and the Chronicle shows only enemy stats from the data, not full move frame bars.

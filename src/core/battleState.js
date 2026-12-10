@@ -20,6 +20,7 @@ import { applyCharmStats } from '../data/charms.js';
  * @property {number} [curHp]              current HP when it differs from the max (a run carries HP between fights)
  * @property {number} [pos]
  * @property {number} [stamina]
+ * @property {number} [maxGuard]            overrides the base max guard (Hearth upgrades)
  * @property {string[]} [charms]            starting-stat charms (data/charms.js)
  */
 
@@ -28,7 +29,7 @@ function makeFighter(id, s, facing, defaultPos) {
   const enemy = isEnemyDef(s.defId);
   const def = enemy ? ENEMIES[s.defId] : null;
   const usesStamina0 = !enemy;
-  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : TUNING.player.maxHp), maxGuard: def ? def.guard : TUNING.player.maxGuard, maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
+  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : TUNING.player.maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : TUNING.player.maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
   const maxHp = c.maxHp;
   const curHp = Math.min(maxHp, s.curHp ?? maxHp);
   const maxGuard = c.maxGuard;

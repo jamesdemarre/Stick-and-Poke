@@ -7,6 +7,8 @@ import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { CHARMS } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
 import { ENEMIES } from '../data/enemies.act1.js';
+import { app } from './app.js';
+import { bankRun } from '../core/meta.js';
 
 /** @type {R.Run|null} */
 let run = null;
@@ -16,8 +18,27 @@ export const currentRun = () => run;
 
 /** Begin a new run. @param {import('./router.js').Router} router @param {string|number} seed */
 export function startRun(router, seed) {
-  run = R.createRun(seed);
-  router.show('map');
+  run = R.createRun(seed, app.save.meta);
+  sync();
+  router.show(run.current ? 'node' : 'map');
+}
+
+/** Put the run into the save (the run is saved after every step; the battle at every decision point). */
+function sync() {
+  if (!run) return;
+  if (run.over) { bankRun(app.save.meta, run); app.save.run = null; } else app.save.run = run;
+  app.persist();
+}
+
+/** Is there a saved run to resume? */
+export const hasRunInProgress = () => !!(app.save.run && !app.save.run.over);
+
+/** Resume the saved run exactly where it was: in the battle, at a node, or on the map. @param {import('./router.js').Router} router */
+export function resumeRun(router) {
+  run = app.save.run;
+  if (!run) { router.show('hearth'); return; }
+  if (run.current && run.current.stage === 'battle') fight(router);
+  else router.show(run.current ? 'node' : 'map');
 }
 
 const NODE_LABEL = { fight: 'Fight', elite: 'Elite', event: 'Event', shop: 'Shop', rest: 'Rest', treasure: 'Treasure', boss: 'Boss' };
@@ -74,7 +95,7 @@ export function createMap(router) {
     if (b && /** @type {HTMLButtonElement} */ (b).dataset.id && !(/** @type {HTMLButtonElement} */ (b).disabled)) {
       const cur = R.enterNode(r, /** @type {string} */ (/** @type {HTMLElement} */ (b).dataset.id));
       if (cur.stage === 'battle') fight(router); else router.show('node');
-    } else if (t.closest('.abandon')) router.show('menu');
+    } else if (t.closest('.abandon')) { R.abandon(r); sync(); router.show('runEnd'); }
   });
   return { el };
 }
@@ -84,9 +105,13 @@ function fight(router) {
   const r = /** @type {R.Run} */ (run);
   router.show('battle', {
     setup: R.battleSetup(r),
+    resume: r.battle || null,
+    onDecision: (/** @type {any} */ state) => { if (!state.result) { r.battle = state; app.save.run = r; app.persist(); } },
     onEnd: (/** @type {any} */ state) => {
       const res = battleResult(state);
+      r.battle = null;
       R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0 });
+      sync();
       if (r.over) router.show('runEnd'); else router.show('node');
     },
   });
@@ -96,6 +121,7 @@ function fight(router) {
 function leave(router) {
   const r = /** @type {R.Run} */ (run);
   R.leaveNode(r);
+  sync();
   router.show(r.over ? 'runEnd' : 'map');
 }
 
@@ -183,6 +209,7 @@ export function createNode(router) {
   }
 
   redraw();
+  sync();
   el.addEventListener('click', (e) => {
     const t = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!t) return;
@@ -211,8 +238,9 @@ export function createNode(router) {
       if (ds.svc === 'heal') R.buyService(r, 'heal'); else picking = ds.svc === 'upgrade' ? 'svc-upgrade' : 'svc-forget';
     } else if (ds.choice !== undefined) {
       const out = R.chooseEvent(r, Number(ds.choice));
-      if (out && out.fight) { fight(router); return; }
+      if (out && out.fight) { sync(); fight(router); return; }
     }
+    sync();
     redraw();
   });
   return { el };
@@ -227,13 +255,13 @@ export function createRunEnd(router) {
   el.innerHTML = `<div class="panel-box window"><h2 class="${won ? 'win' : 'lose'}">${won ? 'ACT 1 CLEARED' : 'YOU FELL'}</h2>
     <p>${won ? 'The Horned Warden lies still, and the way out of the maze stands open.' : 'The maze keeps what it takes.'}</p>
     <ul class="stats">${R.summary(r).map((l) => `<li>${l}</li>`).join('')}</ul>
-    <p>Embers earned: ${r.over ? r.over.embers : 0} (kept once the Hearth exists)</p>
-    <button class="btn" data-act="again" type="button">New run</button><button class="btn" data-act="menu" type="button">Back to menu</button></div>`;
+    <p>Embers banked: ${r.over ? r.over.embers : 0} (plus any first-kill bonuses). Total: ${app.save.meta.embers}.</p>
+    <button class="btn" data-act="again" type="button">New run</button><button class="btn" data-act="menu" type="button">Back to the Hearth</button></div>`;
   el.addEventListener('click', (e) => {
     const t = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!t) return;
     if (t.dataset.act === 'again') startRun(router, `${Date.now()}`);
-    else if (t.dataset.act === 'menu') router.show('menu');
+    else if (t.dataset.act === 'menu') router.show('hearth');
   });
   return { el };
 }

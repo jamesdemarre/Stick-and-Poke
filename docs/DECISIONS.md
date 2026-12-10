@@ -152,3 +152,12 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - Embers: fight 2, elite 5, boss 15; on defeat plus 1 per floor reached. Shown on the end screen; stored in M6.
 - Charms Raven Feather and Hare's-Foot Boots are left out of the first 12 (they need a rewind and a step-parameter change).
 - Map links: each node links to 1 or 2 on the next floor with no crossing; every node on the next floor has at least one parent.
+
+## 2026-12-09 — M6 choices
+
+- Starter unlocks: only Back-Step Poke, Battle Cry and Pommel Bash are open from the first run. Every other pool move is bought at the Weaponsmith (8/15/25 by rarity). The spec leaves the starting set open.
+- Title now leads to the Hearth. Practice fights and First Steps live behind the Hearth's "Practice" button.
+- Abandoning a run is a defeat that banks Embers (fight and elite Embers plus one per floor reached).
+- First-kill bonus (+3) is banked when the run ends, once per enemy type, using the run's killed list.
+- A run in progress is stored in the save as `run`; the live battle is stored as `run.battle` and replaced at every decision point.
+- Save version 1; a flat version-0 object (embers, unlocks, settings) migrates up. Newer or malformed saves are never loaded and never overwritten blindly.
