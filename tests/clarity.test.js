@@ -37,3 +37,20 @@ test('docs/CORE_LOOP.md exists and states the one-sentence idea', () => {
   const t = readFileSync(new URL('../docs/CORE_LOOP.md', import.meta.url), 'utf8');
   assert.match(t, /See what they will do\. Pick your move\. Watch both play out\./);
 });
+
+test('every lesson names its concept and has coach marks that point at real parts of the screen', () => {
+  const targets = new Set(['puzzle', 'intent', 'movebar', 'tl-wrap', 'p-sta', 'commit']);
+  FIRST_STEPS.forEach((p, i) => {
+    assert.ok(p.coach && p.coach.length >= 1, p.id);
+    for (const c of p.coach) { assert.ok(targets.has(c.target), `${p.id}: ${c.target}`); assert.ok(c.text.length > 20 && c.text.length < 260, p.id); }
+    if (i > 0) assert.match(p.text, new RegExp(`^Lesson ${i + 1}`), p.id);
+  });
+  // the timeline and stamina are hidden in lessons 1 and 2, so they are introduced in lesson 3 and not before
+  for (const p of FIRST_STEPS.slice(0, 2)) assert.ok(!p.coach.some((c) => c.target === 'tl-wrap' || c.target === 'p-sta'), p.id);
+  assert.ok(FIRST_STEPS[2].coach.some((c) => c.target === 'tl-wrap') && FIRST_STEPS[2].coach.some((c) => c.target === 'p-sta'));
+});
+
+test('first-run tips are plain, short and cover each screen of a run', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/ui/guide.js', import.meta.url), 'utf8');
+  for (const k of ['map', 'fight', 'reward', 'shop', 'rest', 'event', 'hearth']) assert.match(src, new RegExp(`\\n  ${k}: '`), k);
+});

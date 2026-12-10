@@ -7,6 +7,7 @@ import { LOW_RES } from '../render/canvas.js';
 import { buildHearth, renderHearth, hitBoxes, BUILDING_ORDER } from '../render/hearth.js';
 import { UPGRADES, BUILDINGS, CHARACTERS, SMITH_MOVES } from '../data/hearth.js';
 import * as M from '../core/meta.js';
+import { tipHtml, bindTips } from './guide.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { playerMove } from '../core/moves.js';
 import { FORMS } from '../data/moves.ascendant.js';
@@ -143,12 +144,13 @@ export function createHearth(router) {
     el.innerHTML = `${hotHtml()}
       <div class="hearth-top window"><span class="embers">Embers: <b>${e}</b></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
         <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
-      ${opened() ? '' : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
+      ${opened() ? tipHtml('hearth') : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}
       <div class="hearth-gate"><button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
       ${open ? `<div class="hearth-panel panel-box window"><div class="row head"><h2>${title}</h2><button class="btn small" data-act="close" type="button">Close</button></div><p class="c-text">${esc(blurb)}</p><div class="body">${panel()}</div></div>` : ''}`;
   }
   draw();
+  bindTips(el);
 
   el.addEventListener('mouseover', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target).closest('.bld');

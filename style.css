@@ -334,3 +334,7 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 /* the guided fight keeps its instructions above the move bar, clear of the fighters */
 .simple .puzzle-bar { top: auto; bottom: 27cqw; left: 18cqw; right: 18cqw; font-size: 1.35cqw; padding: 0.8cqw 1.2cqw; }
 .simple .puzzle-bar .coach { font-size: 1.35cqw; }
+
+/* first-run tips */
+.tip { position: absolute; left: 20cqw; right: 20cqw; top: auto; bottom: 4cqw; z-index: 30; padding: 0.8cqw 1.2cqw; display: flex; gap: 1.2cqw; align-items: center; color: #f6e7b0; font-size: 1.3cqw; }
+.battle .tip { top: auto; bottom: 27cqw; }

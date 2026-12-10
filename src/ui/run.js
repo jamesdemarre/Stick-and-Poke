@@ -71,6 +71,7 @@ function topBar(r) {
 }
 
 /** @type {import('./router.js').ScreenFactory} */
+import { tipHtml, bindTips } from './guide.js';
 export function createMap(router) {
   const r = /** @type {R.Run} */ (run);
   const el = document.createElement('div');
@@ -87,7 +88,7 @@ export function createMap(router) {
     const here = r.nodeId === n.id;
     return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${NODE_LABEL[n.type]}${n.type === 'fight' ? ': ' + R.ACT1.commons.map((c) => ENEMIES[c].name).join(', ') : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${NODE_GLYPH[n.type]}</button>`;
   }).join('');
-  el.innerHTML = `${topBar(r)}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
+  el.innerHTML = `${topBar(r)}${tipHtml('map')}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
     <div class="map-paper"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="map-lines">${lines}</svg>${nodes}</div>
     <div class="map-legend">${Object.entries(NODE_LABEL).map(([t, l]) => `<span><b class="lg t-${t}">${NODE_GLYPH[/** @type {'fight'} */ (t)]}</b> ${l}</span>`).join('')}</div>
     <button class="btn small abandon" type="button">Abandon run</button>`;
@@ -136,6 +137,8 @@ export function createNode(router) {
   /** @type {null|'upgrade'|'forget'|'retrain'|'svc-upgrade'|'svc-forget'} */
   let picking = null;
   const redraw = () => { el.innerHTML = body(); };
+  bindTips(el);
+  const tipFor = () => (cur.stage === 'reward' ? 'reward' : cur.type === 'shop' ? 'shop' : cur.type === 'rest' ? 'rest' : cur.type === 'event' ? 'event' : '');
 
   /** A list of owned moves to choose from for an upgrade or a forget. @param {string[]} ids @param {string} verb */
   const chooser = (ids, verb) => `<div class="cards">${ids.map((id) => moveCard(id, r.upgrades[id] || 0, `<button class="btn small" data-pick="${id}" type="button">${verb}</button>`)).join('')}</div>
@@ -152,7 +155,7 @@ export function createNode(router) {
 
   function body() {
     const ach = (r.newAchievements || []).map((id) => `<div class="banner">ACHIEVEMENT: ${/** @type {any} */ (ACHIEVEMENTS)[id].name} (+${/** @type {any} */ (ACHIEVEMENTS)[id].gold} gold)</div>`).join('');
-    const bar = topBar(r) + ach;
+    const bar = topBar(r) + ach + (picking ? '' : tipHtml(tipFor()));
     if (cur.stage === 'reward') return bar + rewardBody();
     if (cur.stage === 'done') return `${bar}<div class="panel-box window"><h2>Victory</h2><button class="btn" data-act="leave" type="button">Continue</button></div>`;
     if (cur.type === 'shop') return bar + shopBody();

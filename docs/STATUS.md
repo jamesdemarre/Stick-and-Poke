@@ -163,3 +163,8 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - A "?" How it works card on every screen.
 - **Temporary:** "Unlock everything" on the title screen and in Settings (every character, form, move, card and upgrade, tutorial skipped, Hearth open). Remove before release: `unlockEverything` in `core/meta.js` and the two buttons.
 - Not done yet: lesson text for later lessons is still the old puzzle text; the first-run guidance (a hint after each fight about what to do next) and a plain-language rewrite of the Hearth and shop panels; the guided fight's instruction box still overlaps the arena on very tall or narrow windows; a real new-player playtest.
+
+### Clarity pass, part 2: lesson text and first-run guidance
+- Lessons 2 to 6 are rewritten: each opens with "Lesson N, <concept>:" (distance, height, whiffs, grabs, parries) and has coach marks that point at the screen part involved. Lesson 3 is where the timeline and stamina first appear. Tests check the targets and wording.
+- `ui/guide.js`: one short plain tip the first time the player reaches the map, a run fight, a reward, a shop, a rest, an event and the opened Hearth. Each has a "Got it" button, is stored in the save (`meta.intro.tips`) and never returns; "Unlock everything" silences them.
+- Still to do: plain-language rewrite of the Hearth and shop panels, a real new-player playtest, and removing the temporary unlock button.

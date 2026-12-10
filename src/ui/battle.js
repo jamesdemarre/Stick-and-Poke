@@ -8,6 +8,7 @@ import { scriptAi, startPuzzle, evaluate } from '../core/puzzle.js';
 import { buildReel, finishIndex } from '../core/reel.js';
 import { markSolved } from './progress.js';
 import { CHAPTERS } from '../data/puzzles/index.js';
+import { tipHtml, bindTips } from './guide.js';
 import { recordPuzzle, puzzleSkeleton } from '../core/puzzleProgress.js';
 import { LOGICAL_W, LOGICAL_H } from '../render/canvas.js';
 import { preview } from '../core/preview.js';
@@ -107,6 +108,8 @@ export function createBattleScreen(router, params) {
     <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
   el.appendChild(flashEl);
+  if (P.onEnd && !puzzle) el.insertAdjacentHTML('beforeend', tipHtml('fight'));
+  bindTips(el);
   if (tutorial && P.simple) el.classList.add('simple');   // lessons 1 and 2: intent, moves and Commit only
   /** @param {string} id */
   const $ = (id) => /** @type {HTMLElement} */ (el.querySelector('#' + id));
