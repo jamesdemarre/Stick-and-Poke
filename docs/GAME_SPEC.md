@@ -1331,7 +1331,7 @@ Always follow the latest version of this spec, and stop for owner feedback after
   the timeline matches the frames.
 
 ### M3 — Real enemies, intent telegraphs, complete battles
-- `ai.js` and `turn.js`; the intent panel; KO and win/lose screens; the three Act 1 commons.
+- `ai.js` and `turn.js`; the intent panel; KO and win/lose screens; the three Act 1 commons; the **Fight Reel** replay (Section 19).
 - **Tutorial, built once:** a minimal puzzle runner (`core/puzzle.js` with the schema from 18.2: fixed setup, scripted
   enemy, goal check, undo) and the 6 *First Steps* puzzles from 18.2. A new save is offered the tutorial before its first
   fight, and it can be skipped. Each step highlights the relevant UI (read the intent → hover a move → read the ghost →
@@ -1652,3 +1652,27 @@ Recommended order (each can be pulled forward once its dependencies exist; Repla
 - **M19 — The Rival** (18.4).
 - **M20 — Move fusion** (18.7).
 - **M21 — Local Versus** (18.8).
+
+---
+
+## 19. Fight Reel: replay your whole fight (owner-approved 2026-12-09)
+
+Once a battle is over, the player can **re-watch the whole fight at full speed**, as a cool cut of what just happened.
+
+- **Where:** on the victory and defeat screens, a **"Watch replay"** button (key `R`). It works for every battle (runs,
+  practice fights, puzzles) and is available until the screen is left.
+- **What plays:** every exchange of the fight back to back, in order, **with no decision pauses**: no intent panel, no
+  previews, no timeline. Only the arena, the HP bars and the callouts stay. The reel is the recorded frames of the real
+  fight (the same frames the resolve animation played), so it always matches what happened.
+- **Full speed, but cinematic:** it plays faster than the normal resolve animation (12 ticks per second, and the player
+  can hold `F` for 24). It adds film touches: letterbox bars and a "REPLAY" tag, a quick **camera push-in** toward the
+  action on every clean hit, hit-stop and shake as in the resolve animation, a **slow-motion finish** on the KO blow,
+  and the callouts ("PARRY!", "WALL SPLAT!"). Nothing in it changes the game state.
+- **Controls:** `Space`/`Enter`/`Esc` skip back to the result screen, `R` restarts the reel, `F` speeds it up.
+- **Accessibility:** "reduce motion" turns off the push-in, shake, hit-stop and slow motion; the reel then plays plainly
+  at full speed.
+- **Engine:** the reel is built from the frames of each `runUntilHalt` call during the fight (plus the starting frame),
+  kept in memory for the current battle only. Later, the replay codes of 18.3 can rebuild the same reel from a choice log.
+- **Tests:** the reel's frames, concatenated, start at the first tick of the fight and end at the KO tick with no gaps
+  (each frame's tick is one more than the last).
+- **Milestone:** built in **M3**, together with the victory and defeat screens.

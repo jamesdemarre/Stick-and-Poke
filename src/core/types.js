@@ -121,6 +121,7 @@
  * @property {FighterState[]} fighters   [player, enemy]
  * @property {any[]} projectiles
  * @property {{turn:number,fighterId:string,moveId:string,params:Object}[]} choiceLog
+ * @property {{damageDealt:number, damageTaken:number}} stats
  * @property {number} exchangeStart
  * @property {null|{winner:'player'|'enemy'|'draw'}} result
  */

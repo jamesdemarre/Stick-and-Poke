@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams } from './moves.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
+import { ENEMIES } from '../data/enemies.act1.js';
 
 /** @typedef {import('./types.js').BattleState} BattleState */
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -277,6 +278,7 @@ function resolveHits(s, hits, events) {
       d.ticksOutOfHitstun = 0;
       if (p.kind === 'armor') {
         d.hp -= dmg;
+        s.stats[d.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
         if (d.action) d.action.armorLeft -= 1;
         events.push({ type: 'armor', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, damage: dmg });
         continue;
@@ -309,6 +311,7 @@ function resolveHits(s, hits, events) {
         }
       }
       d.hp -= dmg;
+      s.stats[d.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
       events.push({ type: 'hit', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, damage: dmg });
       if (knockdown) events.push({ type: 'knockdown', tick: T, defender: d.id });
     }
@@ -381,6 +384,13 @@ function perTickBookkeeping(s) {
       f.guardTicks += 1;
       if (f.guardTicks >= TUNING.guardRegenEvery) { f.guard += 1; f.guardTicks = 0; }
     } else f.guardTicks = 0;
+    const regen = ENEMIES[f.defId] && ENEMIES[f.defId].passives && /** @type {any} */ (ENEMIES[f.defId].passives).regenIfNotHit;
+    if (regen) {
+      const last = /** @type {number} */ (f.classData.lastHp ?? f.hp);
+      f.classData.calm = f.hp < last ? 0 : /** @type {number} */ (f.classData.calm || 0) + 1;
+      if (f.classData.calm >= 4) { f.hp = Math.min(f.maxHp, f.hp + regen); f.classData.calm = 0; }
+      f.classData.lastHp = f.hp;
+    }
     const free = isActionable(f);
     if (free && !f.wasFree) f.freeTick = s.tick + 1;
     f.wasFree = free;

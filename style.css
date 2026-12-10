@@ -178,3 +178,29 @@ body { display: grid; place-items: center; }
 .o-title { font-family: var(--font-logo); font-size: 3.4cqw; color: var(--molten-gold); margin-bottom: 0.6cqw; }
 .o-text { margin-bottom: 1cqw; }
 .overlay .btn { text-align: center; padding-left: 1.5cqw; }
+
+/* ---- M3: menu, puzzle bar, end screens, Fight Reel ------------------------------------------------------------ */
+.menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1030; }
+.menu-box { padding: 2cqw 3cqw; max-width: 60cqw; text-align: center; }
+.menu-box h2 { font-size: 2.2cqw; margin: 1cqw 0 0.6cqw; color: #f0d890; }
+.menu-list { display: flex; flex-wrap: wrap; gap: 0.6cqw; justify-content: center; }
+.btn.small { font-size: 1.1cqw; padding: 0.3cqw 0.8cqw; }
+.puzzle-bar { position: absolute; left: 26cqw; right: 26cqw; top: 6.2cqw; padding: 0.5cqw 1cqw; font-size: 1.2cqw; text-align: center; z-index: 3; }
+.puzzle-bar.hidden { display: none; }
+.puzzle-bar .coach { margin-top: 0.4cqw; color: #9fe8ff; }
+.puzzle-bar .hint { margin-top: 0.4cqw; color: #f0d890; }
+.puzzle-bar .p-actions { margin-top: 0.4cqw; display: flex; gap: 0.6cqw; justify-content: center; }
+.coach-hl { outline: 0.25cqw solid #9fe8ff; outline-offset: 0.2cqw; }
+.overlay .btn { margin: 0.4cqw; }
+.letterbox, .reel-tag { display: none; position: absolute; z-index: 5; }
+.letterbox { left: 0; right: 0; height: 9cqw; background: #000; }
+.letterbox.top { top: 0; } .letterbox.bottom { bottom: 0; }
+.reel-tag { top: 1.2cqw; left: 50%; transform: translateX(-50%); color: #ff6a6a; font-size: 1.6cqw; letter-spacing: 0.2cqw; }
+.battle.reeling .letterbox, .battle.reeling .reel-tag { display: block; }
+.battle.reeling .panel, .battle.reeling .tl-wrap, .battle.reeling .puzzle-bar { display: none; }
+.battle.reeling .hud { z-index: 6; opacity: 0.9; }
+.puzzle-bar { top: 0.5cqw; left: 25.5cqw; right: 25.5cqw; font-size: 1cqw; padding: 0.3cqw 0.8cqw; }
+.puzzle-bar .coach, .puzzle-bar .hint { margin-top: 0.2cqw; }
+.puzzle-bar .p-actions { position: absolute; right: 0.4cqw; top: 0.3cqw; margin: 0; flex-direction: row; }
+.puzzle-bar .btn.small { font-size: 0.9cqw; padding: 0.1cqw 0.5cqw; }
+.battle:has(.puzzle-bar:not(.hidden)) .hud-mid { display: none; }

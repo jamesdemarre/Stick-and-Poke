@@ -3,7 +3,7 @@
 ## Current milestone
 
 **Restarted 2026-12-09:** the code was wiped (docs and fonts kept) and rebuilt from M0 in Sonnet.
-**M0 — Scaffold: done.** **M0b — PS1 renderer and title scene: code and tests done (19–21 pass); not yet checked in a browser** (starting a local server was denied in this session, so frame rate, console errors and the look still need a manual check: run `python3 -m http.server` and open http://localhost:8000). **M1 — Headless combat engine: done** (tests 1–12 and 18 pass, 27 tests in all). **M2 — Battle screen with ghost previews: done** (see below). Next: M3 (real enemies, intent telegraphs, complete battles, tutorial).
+**M0 — Scaffold: done.** **M0b — PS1 renderer and title scene: code and tests done (19–21 pass); not yet checked in a browser** (starting a local server was denied in this session, so frame rate, console errors and the look still need a manual check: run `python3 -m http.server` and open http://localhost:8000). **M1 — Headless combat engine: done** (tests 1–12 and 18 pass, 27 tests in all). **M2 — Battle screen with ghost previews: done** (see below). **M3 — Real enemies and complete battles: done** (see below). Next: M4.
 
 ## Done
 - **M0:** scaffold, placeholder modules for the whole layout, title screen, tests, Pages workflow (manual deploy).
@@ -23,6 +23,18 @@
 - Not done in M2: the dashed outline on ghosts (ghosts are tinted and half transparent), the red "intent ghost" of the
   enemy (the danger cells and the panel show the intent), the settings menu (animation speed, reduce motion follows the
   system setting).
+
+## M3 — what is in
+- Act 1 commons: Goblin Outpurse, Skeleton Pikeman, Bog Troll (armored Club Swing, regenerates when unhit); `turn.js`
+  (start battle, take turn, result), battle stats (damage dealt/taken), victory and defeat screens.
+- Menu hub (temporary until the run map): practice fights and the First Steps puzzles.
+- Puzzle runner (`puzzle.js`): scripted enemy, goals (ko / survive / noDamage), brute-force solver, hint, restart,
+  coach marks on puzzle 1, solved marks saved in localStorage. Six First Steps puzzles, each verified by tests
+  (`node tests/tools/solve.js` lists solution counts).
+- Fight Reel (spec 19): Watch replay (R) on end screens, 12 ticks/s (F = 24), letterbox, REPLAY tag, push-in on hits,
+  slow-motion on the KO, skip with Space/Enter/Esc; reduce-motion makes it plain.
+- Tests: AI legality (2,000 states per enemy), determinism, fuzz 13 (500 battles per common), puzzles, reel gaplessness.
+- Not done: Act 1 elites/boss, run map and rewards (M4+), the reel's full-battle look has only been checked on short fights.
 
 ## Checked in the browser (built-in pane, localhost)
 - Title scene renders with no console errors and the Pixelify Sans window font loads. Fixed: oversized near-camera ground

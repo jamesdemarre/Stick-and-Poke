@@ -2,6 +2,14 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — M3 choices
+
+- "Take no damage" puzzle goals judge the damage an attack will do after it lands (the runner Holds forward on a copy),
+  so a puzzle cannot be passed by ending the turn mid-attack.
+- Puzzle 4 (Punish the Whiff) is solved by stepping in, then two Pokes; the Jab line from the first draft did not kill in time.
+- Puzzle HUD hides the turn counter to make room for the goal text.
+- Fight Reel records the frames of every run in memory; it is not saved.
+
 ## 2026-12-09 — M2 choices
 
 - **Intent display:** the dummy's next move is shown by danger cells and the intent panel; the spec's red "intent ghost" is

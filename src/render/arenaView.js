@@ -40,6 +40,7 @@ export class ArenaView {
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
+   *   zoom?: {k: number, x: number, y: number},
    *   time?: number,
    * }} v
    */
@@ -48,6 +49,7 @@ export class ArenaView {
     const t = v.time || 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    if (v.zoom) { ctx.translate(v.zoom.x, v.zoom.y); ctx.scale(v.zoom.k, v.zoom.k); ctx.translate(-v.zoom.x, -v.zoom.y); }
     if (v.shake) { const o = shakeOffset(v.shake.power, v.shake.age, v.shake.life); ctx.translate(o.x, o.y); }
     this.world.present(ctx, LOGICAL_W, LOGICAL_H);
     if (v.dangerCells && v.dangerCells.length) drawDangerCells(ctx, this.cellQuad, v.dangerCells);

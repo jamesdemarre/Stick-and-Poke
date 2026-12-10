@@ -1,10 +1,13 @@
 // @ts-check
 // The battle screen (spec 5.4-5.6): HUD, arena canvas, timeline strip, intent panel, move bar with params, summary line,
 // commit, and the resolve animation. M2 plays against the training dummy; M3 adds real enemies and end screens.
-import { createBattle as newBattle } from '../core/battleState.js';
-import { commitChoice, runUntilHalt, planIntents, snapshotState } from '../core/sim.js';
+import { commitChoice, runUntilHalt, snapshotState } from '../core/sim.js';
+import { startBattle, AI_OPTS } from '../core/turn.js';
+import { scriptAi, startPuzzle, evaluate } from '../core/puzzle.js';
+import { buildReel, finishIndex } from '../core/reel.js';
+import { markSolved } from './progress.js';
+import { LOGICAL_W, LOGICAL_H } from '../render/canvas.js';
 import { preview } from '../core/preview.js';
-import { chooseIntent } from '../core/ai.js';
 import { describeIntent } from '../core/intent.js';
 import { summarize } from '../core/summary.js';
 import { getMoveDef, defaultParams } from '../core/moves.js';
@@ -15,7 +18,6 @@ import { lerpPose, ease } from '../render/skeleton.js';
 import { ageFloaters, calloutFor } from '../render/fx.js';
 import { buildTimeline } from './timeline.js';
 
-const AI = { ai: chooseIntent };
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
 
@@ -23,16 +25,19 @@ const TICKS_PER_SEC = 8;
 const advText = (adv) => (adv === null ? '?' : adv > 0 ? `+${adv}` : adv < 0 ? `−${-adv}` : '±0');
 
 /** @type {import('./router.js').ScreenFactory} */
-export function createBattleScreen(router) {
+export function createBattleScreen(router, params) {
+  const P = params || {};
+  /** @type {import('../core/puzzle.js').Puzzle|null} */
+  const puzzle = P.puzzle || null;
+  const AI = puzzle ? { ai: scriptAi(puzzle) } : AI_OPTS;
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
   const view = new ArenaView(canvas);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let state = fresh();
   function fresh() {
-    const s = newBattle({ seed: 'training', player: { defId: 'fighter' }, enemy: { defId: 'dummy' } });
-    planIntents(s, 'live', AI);
-    return s;
+    if (puzzle) return startPuzzle(puzzle);
+    return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter' }, enemy: { defId: P.enemy || 'dummy' } }, AI);
   }
 
   /** @type {string|null} */ let selected = null;
@@ -44,6 +49,10 @@ export function createBattleScreen(router) {
   /** @type {import('../render/fx.js').Floater[]} */ let floaters = [];
   /** @type {{power:number, age:number, life:number}|null} */ let shake = null;
   let paused = false;
+  /** @type {any[]} */ let runs = [];
+  let puzzleDone = false;
+  const startHp = state.fighters[0].hp;
+  /** @type {{k:number, age:number, life:number}|null} */ let push = null;
   let fast = false;
   let tl = buildTimeline({ frames: [] }, ['You', ''], () => {});
 
@@ -66,6 +75,8 @@ export function createBattleScreen(router) {
       <div class="summary" id="summary"></div>
       <button class="btn commit" id="commit" type="button">COMMIT &#9166;</button>
     </div>
+    <div class="puzzle-bar window hidden" id="puzzle"></div>
+    <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
   /** @param {string} id */
   const $ = (id) => /** @type {HTMLElement} */ (el.querySelector('#' + id));
@@ -75,7 +86,8 @@ export function createBattleScreen(router) {
   const enemyName = () => ENEMIES[enemy().defId].name;
   const moveIds = () => [...CORE, ...player().loadout.slice(0, 6)];
   const activeMove = () => hovered || selected;
-  const busy = () => anim !== null || state.result !== null || paused;
+  const finished = () => state.result !== null || puzzleDone;
+  const busy = () => anim !== null || finished() || paused;
 
   /** @param {string} id */
   function paramsFor(id) {
@@ -234,6 +246,7 @@ export function createBattleScreen(router) {
     const r = commitChoice(state, 'player', id, paramsFor(id));
     if (!r.ok) return;
     const run = runUntilHalt(state, 'live', AI);
+    runs.push(run);
     pv = null; hovered = null;
     anim = { frames: [startSnap, ...run.frames], i: 0, u: 0, hold: 0, started: false, run };
     renderTimeline();
@@ -250,24 +263,52 @@ export function createBattleScreen(router) {
     renderIntent();
     const summ = summarize(state, run);
     $('summary').textContent = summ;
-    if (state.result) showResult();
+    if (puzzle && evaluate(state, puzzle, startHp) !== 'ongoing') puzzleDone = true;
+    if (finished()) showResult();
     refreshControls();
   }
 
   function showResult() {
     const box = $('overlay');
-    const won = state.result && state.result.winner === 'player';
     box.classList.remove('hidden');
-    box.innerHTML = `<div class="o-title">${won ? 'VICTORY' : 'DEFEAT'}</div><div class="o-text">${won ? `${enemyName()} is down.` : 'You were knocked out.'}</div>
-      <button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to title</button>`;
+    const replay = '<button class="btn" id="replay" type="button">Watch replay (R)</button>';
+    if (puzzle) {
+      const won = evaluate(state, puzzle, startHp) === 'won';
+      if (won) markSolved(puzzle.id);
+      const next = P.next;
+      box.innerHTML = `<div class="o-title">${won ? 'SOLVED' : 'NOT QUITE'}</div><div class="o-text">${won ? puzzle.title : 'Try another approach. Previews are free.'}</div>
+        ${replay}<button class="btn" id="again" type="button">${won ? 'Play again' : 'Try again'}</button>${won && next ? '<button class="btn" id="next" type="button">Next puzzle</button>' : ''}<button class="btn" id="quit" type="button">Back to menu</button>`;
+      if (won && next) $('next').addEventListener('click', () => router.show('battle', next));
+    } else {
+      const won = state.result && state.result.winner === 'player';
+      box.innerHTML = `<div class="o-title">${won ? 'VICTORY' : 'DEFEAT'}</div><div class="o-text">${won ? `${enemyName()} is down.` : 'You were knocked out.'}</div>
+        ${replay}<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>`;
+    }
+    $('replay').addEventListener('click', startReel);
     $('again').addEventListener('click', reset);
-    $('quit').addEventListener('click', () => router.show('title'));
+    $('quit').addEventListener('click', () => router.show('menu'));
+  }
+
+  /** The Fight Reel (spec 19): every frame of the fight back to back, with film touches. */
+  function startReel() {
+    const frames = buildReel(runs);
+    if (!frames.length) return;
+    $('overlay').classList.add('hidden');
+    el.classList.add('reeling');
+    floaters = []; shake = null; push = null;
+    anim = { frames, i: 0, u: 0, hold: 0, started: false, reel: true, fin: finishIndex(frames) };
+  }
+
+  function endReel() {
+    anim = null; floaters = []; shake = null; push = null;
+    el.classList.remove('reeling');
+    showResult();
   }
 
   function reset() {
-    state = fresh(); selected = null; hovered = null; pv = null; anim = null; floaters = [];
+    state = fresh(); runs = []; puzzleDone = false; selected = null; hovered = null; pv = null; anim = null; floaters = [];
     $('overlay').classList.add('hidden');
-    renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); renderChips(); refreshControls();
+    renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); renderChips(); refreshControls(); renderPuzzle();
   }
 
   function togglePause() {
@@ -277,8 +318,8 @@ export function createBattleScreen(router) {
       box.classList.remove('hidden');
       box.innerHTML = `<div class="o-title">PAUSED</div><button class="btn" id="resume" type="button">Resume</button><button class="btn" id="quit" type="button">Back to title</button>`;
       $('resume').addEventListener('click', togglePause);
-      $('quit').addEventListener('click', () => router.show('title'));
-    } else if (!state.result) box.classList.add('hidden');
+      $('quit').addEventListener('click', () => router.show('menu'));
+    } else if (!finished()) box.classList.add('hidden');
     refreshControls();
   }
 
@@ -304,10 +345,12 @@ export function createBattleScreen(router) {
     lastTime = now;
     const t = now / 1000;
     floaters = ageFloaters(floaters, dt);
+    if (push) { push.age += dt; if (push.age >= push.life) push = null; }
     if (shake) { shake.age += dt; if (shake.age >= shake.life) shake = null; }
     let figures, snapForHud;
     if (anim) {
-      const rate = fast ? 24 : TICKS_PER_SEC;
+      const slow = anim.reel && !reduceMotion && Math.abs(anim.i - anim.fin) <= 3 ? 0.3 : 1;
+      const rate = (anim.reel ? (fast ? 24 : 12) : (fast ? 24 : TICKS_PER_SEC)) * slow;
       if (anim.hold > 0) anim.hold -= dt;
       else anim.u += dt * rate;
       if (anim.i === 0 && !anim.started) anim.started = true;
@@ -329,10 +372,11 @@ export function createBattleScreen(router) {
           if (e.type === 'hit' && !reduceMotion) {
             shake = { power: Math.min(6, 2 + Math.floor((e.damage || 0) / 2)), age: 0, life: 0.25 };
             anim.hold = 0.12; // hit-stop
+            if (anim.reel) push = { k: 0.16, age: 0, life: 0.6 };
           }
         }
       }
-      if (anim.i >= anim.frames.length - 1) { finishAnim(); }
+      if (anim.i >= anim.frames.length - 1) { if (anim.reel) endReel(); else finishAnim(); }
     }
     if (anim) {
       const a = anim.frames[anim.i], b = anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)];
@@ -351,8 +395,9 @@ export function createBattleScreen(router) {
       const fr = pv.frames[Math.min(scrub, pv.frames.length - 1)];
       ghosts = [{ figure: figureOf(fr.fighters[0], t), who: 'player' }, { figure: figureOf(fr.fighters[1], t), who: 'enemy' }];
     }
-    const intent = anim || state.result ? [] : describeIntent(state).cells;
-    view.draw({ figures, ghosts, dangerCells: intent, floaters, shake: shake || undefined, time: t });
+    const intent = anim || finished() ? [] : describeIntent(state).cells;
+    const zoom = push ? { k: 1 + push.k * Math.sin(Math.PI * push.age / push.life), x: LOGICAL_W / 2, y: LOGICAL_H * 0.6 } : undefined;
+    view.draw({ figures, ghosts, dangerCells: intent, floaters, shake: shake || undefined, zoom, time: t });
     raf = requestAnimationFrame(frame);
   }
 
@@ -361,8 +406,16 @@ export function createBattleScreen(router) {
   function onKey(e) {
     if (e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const k = e.key;
-    if (k === 'Escape') { if (!anim && !state.result && !paused && selected) { selected = null; renderMoveBar(); refreshPreview(); refreshControls(); } else if (!state.result) togglePause(); return; }
-    if (paused || state.result) return;
+    if (anim && anim.reel) {
+      if (k === ' ' || k === 'Enter' || k === 'Escape') endReel();
+      else if (k === 'r' || k === 'R') startReel();
+      else if (k === 'f' || k === 'F') fast = !fast;
+      e.preventDefault();
+      return;
+    }
+    if (finished() && (k === 'r' || k === 'R') && !paused) { startReel(); return; }
+    if (k === 'Escape') { if (!anim && !state.result && !paused && selected) { selected = null; renderMoveBar(); refreshPreview(); refreshControls(); } else if (!finished()) togglePause(); return; }
+    if (paused || finished()) return;
     if (k === 'f' || k === 'F') { fast = !fast; return; }
     if (anim) return;
     if (/^[1-9]$/.test(k)) { const id = moveIds()[Number(k) - 1]; if (id) select(id); return; }
@@ -378,7 +431,26 @@ export function createBattleScreen(router) {
   window.addEventListener('keydown', onKey);
   $('commit').addEventListener('click', commit);
 
-  renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); refreshControls();
+  /** Puzzle bar: the goal text, a hint button and the tutorial coach marks. */
+  let coachI = 0, hintShown = false;
+  function renderPuzzle() {
+    const box = $('puzzle');
+    el.querySelectorAll('.coach-hl').forEach((n) => n.classList.remove('coach-hl'));
+    if (!puzzle) return;
+    box.classList.remove('hidden');
+    const c = puzzle.coach && coachI < puzzle.coach.length ? puzzle.coach[coachI] : null;
+    if (c) { const t = el.querySelector('#' + c.target) || el.querySelector('.' + c.target); if (t) t.classList.add('coach-hl'); }
+    box.innerHTML = `<b>${puzzle.title}</b> &mdash; ${puzzle.text}
+      ${c ? `<div class="coach">${c.text} <button class="btn small" id="coach-next" type="button">${coachI + 1 < (puzzle.coach || []).length ? 'Next' : 'Got it'}</button></div>` : ''}
+      <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="restart" type="button">Restart</button></div>
+      ${hintShown ? `<div class="hint">${puzzle.hint}</div>` : ''}`;
+    const cn = box.querySelector('#coach-next');
+    if (cn) cn.addEventListener('click', () => { coachI++; renderPuzzle(); });
+    box.querySelector('#hint').addEventListener('click', () => { hintShown = true; renderPuzzle(); });
+    box.querySelector('#restart').addEventListener('click', reset);
+  }
+
+  renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); refreshControls(); renderPuzzle();
   raf = requestAnimationFrame(frame);
   return {
     el,
