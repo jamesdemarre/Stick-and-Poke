@@ -13,27 +13,27 @@ import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from './moves.fighter.js';
 
 /** @type {Upgrade[]} */
 export const UPGRADES = [
-  { id: 'sponsorQuality', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Quality', text: 'The Contestant: crate contents are better (longer-lasting weapons, stronger items).', costs: [30, 60] },
-  { id: 'sponsorFourth', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Fourth Crate', text: 'The Contestant: a fourth sponsor crate at 20 Hype.', costs: [50] },
-  { id: 'tailTraining', building: 'shrine', cls: 'ascendant', name: 'Tail Training', text: 'The Ascendant: enemy grabs no longer deal extra stun.', costs: [30] },
-  { id: 'yardHp', building: 'yard', name: 'Iron Constitution', text: '+3 max HP per tier.', costs: [10, 20, 35, 55, 80] },
-  { id: 'yardStamina', building: 'yard', name: 'Second Wind', text: '+1 starting stamina per tier.', costs: [25, 60] },
-  { id: 'yardGuard', building: 'yard', name: 'Stout Stance', text: '+1 max guard per tier.', costs: [15, 35, 60] },
-  { id: 'slots', building: 'table', name: 'Deeper Satchel', text: '+1 loadout slot per tier (up to 10).', costs: [40, 90] },
-  { id: 'restHeal', building: 'table', name: 'Better Bedrolls', text: 'Rest nodes heal +10% more.', costs: [30] },
-  { id: 'extraOption', building: 'table', name: "Strategist's Eye", text: 'See one extra move option in rewards.', costs: [50] },
-  { id: 'qmCharm', building: 'quartermaster', name: 'Starting Charm', text: 'Start each run with a charm, chosen from two commons.', costs: [45] },
-  { id: 'qmGold', building: 'quartermaster', name: 'Travel Purse', text: 'Start each run with 25 gold.', costs: [20] },
+  { id: 'sponsorQuality', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Quality', text: 'The Contestant: sponsor crates hold better things (weapons last longer, items are stronger).', costs: [30, 60] },
+  { id: 'sponsorFourth', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Fourth Crate', text: 'The Contestant: one more sponsor crate drops when his Hype bar reaches 20.', costs: [50] },
+  { id: 'tailTraining', building: 'shrine', cls: 'ascendant', name: 'Tail Training', text: 'The Ascendant: enemy grabs no longer stun him for extra time.', costs: [30] },
+  { id: 'yardHp', building: 'yard', name: 'Iron Constitution', text: '+3 max HP (your health) at the start of every run, per level.', costs: [10, 20, 35, 55, 80] },
+  { id: 'yardStamina', building: 'yard', name: 'Second Wind', text: 'Start each fight with +1 stamina (stamina pays for most moves), per level.', costs: [25, 60] },
+  { id: 'yardGuard', building: 'yard', name: 'Stout Stance', text: '+1 max guard per level (guard is how much blocking you can do before it breaks).', costs: [15, 35, 60] },
+  { id: 'slots', building: 'table', name: 'Deeper Satchel', text: 'Carry +1 more move into each fight, per level (up to 10).', costs: [40, 90] },
+  { id: 'restHeal', building: 'table', name: 'Better Bedrolls', text: 'Resting at a campfire on the map heals 10% more.', costs: [30] },
+  { id: 'extraOption', building: 'table', name: "Strategist's Eye", text: 'Reward screens offer one more move to pick from.', costs: [50] },
+  { id: 'qmCharm', building: 'quartermaster', name: 'Starting Charm', text: 'Start each run with a charm (a passive bonus). You pick 1 of 2.', costs: [45] },
+  { id: 'qmGold', building: 'quartermaster', name: 'Travel Purse', text: 'Start each run with 25 gold to spend at shops.', costs: [20] },
 ];
 
 /** @type {Record<string, {name: string, blurb: string}>} */
 export const BUILDINGS = {
-  yard: { name: 'Training Yard', blurb: 'Harder bodies. Permanent bonuses for every run.' },
-  smith: { name: 'Weaponsmith', blurb: 'Unlock moves so they can turn up in runs.' },
-  table: { name: 'War Table', blurb: 'More slots, better rests, wider choices.' },
-  shrine: { name: 'Shrine of Masks', blurb: 'Fighters who may yet answer the call.' },
-  quartermaster: { name: 'Quartermaster', blurb: 'Start each run a little ahead.' },
-  chronicle: { name: 'Chronicle Hall', blurb: 'Enemies met, runs made, lifetime tallies.' },
+  yard: { name: 'Training Yard', blurb: 'Spend Embers to start every run tougher: more health, stamina and guard. These last forever.' },
+  smith: { name: 'Weaponsmith', blurb: 'Spend Embers to unlock new moves. Unlocked moves can then be offered to you as rewards during runs. Also choose which moves you start with.' },
+  table: { name: 'War Table', blurb: 'Carry more moves, heal more when you rest, and see more choices after a fight.' },
+  shrine: { name: 'Shrine of Masks', blurb: 'Unlock new characters. Each fights in a different way and has its own moves. Pick who you play as here.' },
+  quartermaster: { name: 'Quartermaster', blurb: 'Start every run with a free charm or some gold.' },
+  chronicle: { name: 'Chronicle Hall', blurb: 'A record of the enemies you have met and every run you have made.' },
 };
 
 /** Embers to unlock a pool move at the Weaponsmith, by rarity (spec 8.3). */

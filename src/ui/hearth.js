@@ -70,7 +70,7 @@ export function createHearth(router) {
     const slots = M.bonuses(meta()).slots;
     const pool = M.startPool(meta());
     const cards = pool.map((id) => `<button class="btn charm ${cur.includes(id) ? 'on' : ''}" data-slot="${id}" title="${esc(/** @type {any} */ (playerMove(id)).text)}" type="button">${/** @type {any} */ (playerMove(id)).name}</button>`).join('');
-    return `<h3>Starting loadout (${cur.length}/${slots})</h3><div class="menu-list">${cards}</div><button class="btn small" data-act="resetkit" type="button">Default kit</button>`;
+    return `<h3>Moves you start each run with (${cur.length} of ${slots})</h3><p class="c-text">Click a move to add or remove it. More moves means more options, but a run also gives you new ones.</p><div class="menu-list">${cards}</div><button class="btn small" data-act="resetkit" type="button">Default kit</button>`;
   }
 
   function panel() {
@@ -82,7 +82,7 @@ export function createHearth(router) {
         const btn = owned ? '<span class="maxed">Unlocked</span>' : `<button class="btn small" data-unlock="${id}" type="button" ${meta().embers < c ? 'disabled' : ''}>Unlock ${c}</button>`;
         return `<div class="row"><div><b>${m.name}</b> <span class="tier">${m.rarity}</span><div class="c-text">${esc(m.text)}</div></div>${btn}</div>`;
       }).join('');
-      return `${loadoutEditor()}<h3>Moves for sale</h3><div class="scroll">${rows}</div>`;
+      return `${loadoutEditor()}<h3>Moves you can unlock (costs Embers)</h3><div class="scroll">${rows}</div>`;
     }
     if (open === 'shrine') {
       const owned = meta().characters || ['fighter'];
@@ -142,7 +142,7 @@ export function createHearth(router) {
     const blurb = open && open !== 'settings' ? BUILDINGS[open].blurb : '';
     const resume = hasRunInProgress();
     el.innerHTML = `${hotHtml()}
-      <div class="hearth-top window"><span class="embers">Embers: <b>${e}</b></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
+      <div class="hearth-top window"><span class="embers" title="Embers are earned in runs and spent here on permanent upgrades.">Embers: <b>${e}</b> <small>(spend them on upgrades)</small></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
         <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
       ${opened() ? tipHtml('hearth') : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}

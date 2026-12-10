@@ -168,3 +168,8 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Lessons 2 to 6 are rewritten: each opens with "Lesson N, <concept>:" (distance, height, whiffs, grabs, parries) and has coach marks that point at the screen part involved. Lesson 3 is where the timeline and stamina first appear. Tests check the targets and wording.
 - `ui/guide.js`: one short plain tip the first time the player reaches the map, a run fight, a reward, a shop, a rest, an event and the opened Hearth. Each has a "Got it" button, is stored in the save (`meta.intro.tips`) and never returns; "Unlock everything" silences them.
 - Still to do: plain-language rewrite of the Hearth and shop panels, a real new-player playtest, and removing the temporary unlock button.
+
+### Clarity pass, part 3: plain-language Hearth and shop copy
+- Building blurbs and every upgrade description now say what they do and explain the jargon where it first appears (HP, stamina, guard, charm). "Loadout" and "tier" are gone from player-facing text (a test checks upgrades).
+- Hearth panels: "Moves you start each run with", "Moves you can unlock (costs Embers)", an Embers hint. Run screens: "Pick one new move to add to your kit" with an Add button, charms described as passive bonuses, the shop opens with "everything costs gold, nothing is required", rests say you can only do one thing.
+- Not changed: the Chronicle's bestiary move lines still show raw frame numbers; character-specific panels (forms, decks) keep their own wording. A real new-player playtest is still the real test.

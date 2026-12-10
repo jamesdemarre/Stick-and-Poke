@@ -147,7 +147,7 @@ export function createNode(router) {
   function loadoutEditor() {
     const slots = R.setLoadout; void slots;
     if (r.classId === 'duelist') return `<h3>Deck (${r.deck ? r.deck.length : 0} cards, at least 15)</h3><div class="c-text">${esc(Object.entries((r.deck || []).reduce((/** @type {any} */ a, /** @type {string} */ c) => { a[c] = (a[c] || 0) + 1; return a; }, {})).map(([c, n]) => `${/** @type {any} */ (playerMove(c)).name}${/** @type {number} */ (n) > 1 ? ` x${n}` : ''}`).join(', '))}</div>`;
-    return `<h3>Loadout (${r.loadout.length}/8): click to swap in or out</h3><div class="cards small">${r.collection.map((id) => {
+    return `<h3>Moves you carry into fights (${r.loadout.length} of 8)</h3><p class="c-text">Click a move to add it or take it out. Only carried moves appear in the move bar.</p><div class="cards small">${r.collection.map((id) => {
       const on = r.loadout.includes(id);
       return `<button class="card mini ${on ? 'on' : ''} ${RARITY_CLASS[FIGHTER_MOVES[id].rarity]}" data-load="${id}" type="button"><span class="c-name">${FIGHTER_MOVES[id].name}${'+'.repeat(r.upgrades[id] || 0)}</span><span class="c-line">${on ? 'in loadout' : 'in collection'}</span></button>`;
     }).join('')}</div>`;
@@ -173,10 +173,10 @@ export function createNode(router) {
     if (d.gold) parts.push(`<p>+${d.gold} gold. ${cur.type === 'boss' ? '' : ''}</p>`);
     if (cur.type === 'boss') parts.push(`<p>You are healed by half your max HP.</p>`);
     if (d.charms && d.charms.length) {
-      parts.push(`<h3>${d.charmPicked ? 'Charm taken' : 'Choose a charm'}</h3><div class="cards">${d.charms.map((/** @type {string} */ id) => charmCard(id, d.charmPicked ? '' : `<button class="btn small" data-claim="charm:${id}" type="button">Take</button>`)).join('')}</div>`);
+      parts.push(`<h3>${d.charmPicked ? 'Charm taken' : 'Pick a charm (a passive bonus for the rest of the run)'}</h3><div class="cards">${d.charms.map((/** @type {string} */ id) => charmCard(id, d.charmPicked ? '' : `<button class="btn small" data-claim="charm:${id}" type="button">Take</button>`)).join('')}</div>`);
     }
     if (d.moves && d.moves.length) {
-      parts.push(`<h3>${d.movePicked ? 'Move chosen' : 'Choose a move'}</h3><div class="cards">${d.moves.map((/** @type {string} */ id) => moveCard(id, 0, d.movePicked ? '' : `<button class="btn small" data-claim="move:${id}" type="button">Learn</button>`)).join('')}</div>`);
+      parts.push(`<h3>${d.movePicked ? 'Move added to your kit' : 'Pick one new move to add to your kit'}</h3><div class="cards">${d.moves.map((/** @type {string} */ id) => moveCard(id, 0, d.movePicked ? '' : `<button class="btn small" data-claim="move:${id}" type="button">Add</button>`)).join('')}</div>`);
       if (cur.type === 'fight' && !d.movePicked) {
         parts.push(`<div class="alt-row"><button class="btn small" data-act="upgrade" type="button" ${R.upgradable(r).length ? '' : 'disabled'}>Upgrade a move instead</button><button class="btn small" data-claim="gold:" type="button">+10 gold instead</button></div>`);
       }
@@ -196,10 +196,10 @@ export function createNode(router) {
     };
     const svc = (/** @type {string} */ label, /** @type {number} */ price, /** @type {boolean} */ sold, /** @type {string} */ act) => `<button class="btn small" data-svc="${act}" type="button" ${sold || r.gold < price ? 'disabled' : ''}>${label} (${price})${sold ? ' sold' : ''}</button>`;
     if (d.pack) return `<div class="panel-box window"><h2>Booster Pack: keep ${2 - d.pack.kept} more</h2><div class="cards">${d.pack.cards.map((/** @type {string} */ id) => moveCard(id, 0, `<button class="btn small" data-pack="${id}" type="button">Keep</button>`)).join('')}</div></div>`;
-    return `<div class="panel-box window"><h2>The Shop</h2><h3>${r.classId === 'duelist' ? 'Cards' : 'Moves'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
-      <h3>Charms</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
+    return `<div class="panel-box window"><h2>The Shop</h2><p class="c-text">Everything here costs gold. Buy what helps and leave when you are done; nothing is required.</p><h3>${r.classId === 'duelist' ? 'Cards for sale' : 'Moves for sale (added to your kit)'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
+      <h3>Charms (passive bonuses)</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
       ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
-      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', 60, !!d.packSold, 'pack') : svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Forget a move', 50, d.forgetSold, 'forget')}</div>
+      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', 60, !!d.packSold, 'pack') : svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', 50, d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }
 
@@ -207,8 +207,8 @@ export function createNode(router) {
     const d = cur.data;
     if (picking === 'upgrade') return `<div class="panel-box window"><h2>Upgrade which move?</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
     if (picking === 'retrain') return `<div class="panel-box window"><h2>Drop which move for good?</h2>${chooser(r.collection, 'Drop')}</div>`;
-    return `<div class="panel-box window"><h2>A Quiet Fire</h2>
-      ${d.used ? '<p>You have rested.</p>' : `<p>Choose one:</p><div class="alt-row"><button class="btn small" data-act="heal" type="button">Heal ${Math.ceil(R.maxHp(r) * 0.3)} HP</button><button class="btn small" data-act="upgrade" type="button" ${R.upgradable(r).length ? '' : 'disabled'}>Upgrade a move</button><button class="btn small" data-act="retrain" type="button" ${r.collection.length > 4 ? '' : 'disabled'}>Retrain (drop a move)</button></div>`}
+    return `<div class="panel-box window"><h2>A Quiet Fire: rest here</h2>
+      ${d.used ? '<p>You have rested.</p>' : `<p>Choose one (you can only do one):</p><div class="alt-row"><button class="btn small" data-act="heal" type="button">Heal ${Math.ceil(R.maxHp(r) * 0.3)} HP</button><button class="btn small" data-act="upgrade" type="button" ${R.upgradable(r).length ? '' : 'disabled'}>Upgrade a move</button><button class="btn small" data-act="retrain" type="button" ${r.collection.length > 4 ? '' : 'disabled'}>Retrain (drop a move)</button></div>`}
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave</button></div>`;
   }
 

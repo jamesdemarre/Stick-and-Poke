@@ -54,3 +54,11 @@ test('first-run tips are plain, short and cover each screen of a run', async () 
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui/guide.js', import.meta.url), 'utf8');
   for (const k of ['map', 'fight', 'reward', 'shop', 'rest', 'event', 'hearth']) assert.match(src, new RegExp(`\\n  ${k}: '`), k);
 });
+
+test('Hearth copy is plain: each building and upgrade says what it does, and jargon is explained', async () => {
+  const { BUILDINGS, UPGRADES } = await import('../src/data/hearth.js');
+  for (const b of Object.values(BUILDINGS)) assert.ok(b.blurb.length > 40, b.name);
+  const yard = UPGRADES.filter((u) => u.building === 'yard').map((u) => u.text).join(' ');
+  assert.match(yard, /health/); assert.match(yard, /stamina pays for most moves/); assert.match(yard, /guard is how much blocking/);
+  for (const u of UPGRADES) assert.ok(!/\bloadout\b|\btier\b/i.test(u.text), `${u.id} still uses jargon`);
+});
