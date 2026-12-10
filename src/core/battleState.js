@@ -1,4 +1,64 @@
 // @ts-check
-// Battle state (M1)
+// Create and clone battle state (spec 3.2, 18.0). State is plain JSON.
+import { createRng } from './rng.js';
+import { TUNING } from '../data/tuning.js';
+import { ENEMIES } from '../data/enemies.act1.js';
+import { FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
+import { isEnemyDef } from './moves.js';
 
-export {};
+/** @typedef {import('./types.js').FighterState} FighterState */
+/** @typedef {import('./types.js').BattleState} BattleState */
+
+/**
+ * @typedef {Object} SideSetup
+ * @property {string} defId                 'fighter' (a class) or an enemy id
+ * @property {'human'|'ai'} [controller]
+ * @property {string[]} [loadout]
+ * @property {Object<string,number>} [upgrades]
+ * @property {number} [hp]
+ * @property {number} [pos]
+ * @property {number} [stamina]
+ */
+
+/** @param {'player'|'enemy'} id @param {SideSetup} s @param {1|-1} facing @param {number} defaultPos @returns {FighterState} */
+function makeFighter(id, s, facing, defaultPos) {
+  const enemy = isEnemyDef(s.defId);
+  const def = enemy ? ENEMIES[s.defId] : null;
+  const maxHp = s.hp ?? (def ? def.hp : TUNING.player.maxHp);
+  const maxGuard = def ? def.guard : TUNING.player.maxGuard;
+  const controller = s.controller || (id === 'player' ? 'human' : 'ai');
+  const usesStamina = !enemy;
+  return {
+    id, defId: s.defId, controller, usesStamina,
+    pos: s.pos ?? defaultPos, facing,
+    hp: maxHp, maxHp,
+    stamina: usesStamina ? (s.stamina ?? TUNING.player.startStamina) : 0,
+    maxStamina: usesStamina ? TUNING.player.maxStamina : 0,
+    guard: maxGuard, maxGuard,
+    posture: 'stand', action: null, stun: null, airTicks: 0, queued: null,
+    comboHitsTaken: 0, ticksOutOfHitstun: 0, wallSplatUsed: false, staminaTicks: 0, guardTicks: 0,
+    statuses: {}, classData: {},
+    loadout: enemy ? [] : [...(s.loadout || FIGHTER_START_LOADOUT)],
+    upgrades: { ...(s.upgrades || {}) },
+    lastMoveId: null, lastDir: facing, freeTick: 1, wasFree: true,
+  };
+}
+
+/**
+ * Create a battle from a complete, self-contained setup (spec 18.0).
+ * @param {{ seed: string|number, mode?: 'single'|'versus', stage?: BattleState['stage'], player: SideSetup, enemy: SideSetup }} setup
+ * @returns {BattleState}
+ */
+export function createBattle(setup) {
+  const stage = structuredClone(setup.stage || TUNING.defaultStage);
+  return {
+    tick: 0, turn: 0, mode: setup.mode || 'single', rng: createRng(setup.seed), stage,
+    fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
+    projectiles: [], choiceLog: [], exchangeStart: 1, result: null,
+  };
+}
+
+/** Deep copy of a state. States are plain JSON, so this is exact. @template T @param {T} state @returns {T} */
+export function cloneState(state) {
+  return structuredClone(state);
+}

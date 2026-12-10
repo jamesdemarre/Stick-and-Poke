@@ -2,6 +2,27 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — Restart in Sonnet: M0 to M1 rebuilt, with these engine choices
+
+The owner asked for a fresh build of the spec in Sonnet. The code was wiped (docs, fonts and Git history kept) and M0, M0b
+and M1 were rebuilt. Where the spec was ambiguous in M1:
+
+- **Armor applies to strikes only.** Grabs go through armor (the Troll's lesson mentions a grab beating armor).
+- **Knockdown duration** is the move's `hitstun` when the move has the `knockdown` tag and a hitstun value (Shin Rake: 6),
+  otherwise 4 ticks. Knockdown does not decay with the combo.
+- **Collar Grab:** `dir: 'fwd'` throws the foe 2 cells away; `dir: 'back'` swaps sides. Both knock down.
+- **Tech (grab vs grab):** both actions end and the fighters separate to distance 2. The left fighter moves left first;
+  if it is against a wall, the right one moves right.
+- **Frame advantage** = (tick the foe can act) minus (tick the human can act). If the foe became free during this exchange
+  its recorded free tick is used; otherwise the ticks it still needs are counted.
+- **Guard** is an action with `active = duration`; a block cancels the action and leaves a `block` stun in the same stance,
+  so the guard carries on through blockstun.
+- **Scurry** (Goblin) is 2 startup ticks of movement plus 1 recovery tick (the spec gave no recovery).
+- **The AI is an injected callback** in M1 (`runUntilHalt(state, mode, {ai})`); the behavior-script interpreter (`ai.js`)
+  arrives in M3. The Goblin's behavior rules are already in data.
+- **Tests register extra enemies and moves** (an armored Test Bruiser, a long-hitstun move) in `tests/engine-helpers.js`.
+- **Pixelify Sans is not downloaded yet.** The UI falls back to VT323, then monospace, as spec 1.1 allows.
+
 ## 2026-12-09 — Art style: pseudo-PlayStation 1, everything drawn in code
 
 The owner moved the game away from the AI-generated painted images and toward a **pseudo-PS1 look**. Choices made:

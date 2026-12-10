@@ -1,4 +1,19 @@
 // @ts-check
-// Ghost preview (M1)
+// The ghost preview (spec 5.3): the same sim, run on a cloned state. There is no separate estimate path.
+import { cloneState } from './battleState.js';
+import { commitChoice, runUntilHalt } from './sim.js';
 
-export {};
+/**
+ * @param {import('./types.js').BattleState} state
+ * @param {{ fighterId?: 'player'|'enemy', moveId: string, params?: Object }} choice
+ */
+export function preview(state, choice) {
+  const clone = cloneState(state);
+  const id = choice.fighterId || 'player';
+  const before = clone.fighters.map((f) => ({ hp: f.hp, stamina: f.stamina, guard: f.guard }));
+  const r = commitChoice(clone, id, choice.moveId, choice.params || {});
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const run = runUntilHalt(clone, 'preview');
+  const after = clone.fighters.map((f) => ({ hp: f.hp, stamina: f.stamina, guard: f.guard }));
+  return { ok: true, ...run, before, after };
+}
