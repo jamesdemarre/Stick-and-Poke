@@ -213,3 +213,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 ## M18 decisions
 - A heavy (boss) fighter above 25% HP splats against a cliff like a wall rather than going over.
 - Stage choice is stored on the map node when the map is generated, so it is deterministic from the run seed.
+
+## M19–M21 decisions
+- The Rival is an elite-slot node flagged `rival`; his definition is built per fight and registered as the enemy `rival` (it travels in the setup, so saved fights resume).
+- Fusion ids encode their parts (`fz:base:donor`), so a fused move can be rebuilt anywhere with no registry.
+- Versus: online play (needs a server) and AI opponents are future decisions, not built. Versus uses starting kits to keep setup short.

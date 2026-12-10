@@ -35,7 +35,7 @@ export function createMenu(router) {
     <div class="menu-list"><button class="btn small" id="level" type="button"></button><button class="btn small" id="kitreset" type="button">Starter kit</button></div>
     <h2>Practice fight</h2>
     <div class="menu-list">${enemies.map((id) => `<button class="btn" data-enemy="${id}" type="button">${ENEMIES[id].name}</button>`).join('')}</div>
-    <button class="btn small" id="back" type="button">Back</button></div>`;
+    <button class="btn small" id="versus" type="button">Local Versus (two players)</button> <button class="btn small" id="back" type="button">Back</button></div>`;
   const drawKit = () => {
     const sel = new Set(chosen());
     /** @type {HTMLElement} */ (el.querySelector('#kit')).innerHTML = pool.map((id) => `<button class="btn charm ${sel.has(id) ? 'on' : ''}" data-move="${id}" title="${FIGHTER_MOVES[id].text}" type="button">${FIGHTER_MOVES[id].name}</button>`).join('');
@@ -59,6 +59,7 @@ export function createMenu(router) {
     } else if (b.id === 'level') { kit.level = (kit.level + 1) % 3; savePracticeKit(kit); drawKit(); }
     else if (b.id === 'kitreset') { kit.loadout = []; kit.level = 0; savePracticeKit(kit); drawKit(); }
     else if (b.dataset.charm) { toggleCharm(b.dataset.charm); b.classList.toggle('on'); }
+    else if (b.id === 'versus') router.show('versus');
     else if (b.id === 'back') router.show('hearth');
   });
   return { el };

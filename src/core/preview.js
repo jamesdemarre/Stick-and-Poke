@@ -14,6 +14,8 @@ export function preview(state, choice) {
   const before = clone.fighters.map(snap);
   const r = commitChoice(clone, id, choice.moveId, choice.params || {});
   if (!r.ok) return { ok: false, reason: r.reason };
+  // Versus "what if": the opponent's chosen reply is queued on the clone only, so the real hidden pick is never read (spec 18.8)
+  for (const a of /** @type {any[]} */ (choice.also || [])) { if (!clone.fighters.find((f) => f.id === a.fighterId)?.queued) commitChoice(clone, a.fighterId, a.moveId, a.params || {}); }
   const run = runUntilHalt(clone, 'preview');
   const after = clone.fighters.map(snap);
   return { ok: true, ...run, before, after };

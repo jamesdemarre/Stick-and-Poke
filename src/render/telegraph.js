@@ -197,6 +197,10 @@ export function drawEntities(ctx, cellQuad, list, t) {
       ctx.fillStyle = '#3a2a5a'; ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2;
       ctx.fillRect(center.x - 10, center.y - 24, 20, 28); ctx.strokeRect(center.x - 10, center.y - 24, 20, 28);
       ctx.fillStyle = '#f5c542'; ctx.font = 'bold 13px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText('?', center.x, center.y - 5);
+    } else if (e.kind === 'facedown') {
+      ctx.fillStyle = '#3a2a5a'; ctx.fillRect(center.x - 14, center.y - 26, 28, 24);
+      ctx.strokeStyle = '#c0a0ff'; ctx.lineWidth = 2; ctx.strokeRect(center.x - 14, center.y - 26, 28, 24);
+      ctx.fillStyle = '#c0a0ff'; ctx.font = 'bold 16px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText('?', center.x, center.y - 8);
     } else if (e.kind === 'tripwire') {
       ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(center.x - 30, center.y - 4); ctx.lineTo(center.x + 30, center.y - 4); ctx.stroke(); ctx.setLineDash([]);

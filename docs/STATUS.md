@@ -192,3 +192,7 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 ## M20 — Move fusion: done
 - `data/fusionTraits.js` (8 traits), `core/fusion.js` (fused ids `fz:<base>:<donor>` rebuilt from the id alone, so they work in battles, saves and replays), Forge Altar map node (weight 4, one free fusion), shop Fusion service (80 gold), full result card before confirming, Hearth Fusion Codex (20 Embers) listing discoveries in the Chronicle. Tests: `tests/m20.test.js`.
 - Not done: no ghost demo on the fusion screen (the result card shows full stats); Duelist cards, Ascendant energy moves and Contestant weapons do not fuse (the altar says so); "discovered fusions appear as rewards" is not wired.
+
+## M21 — Local Versus: done
+- Two players on one computer, best of 3 (`core/versus.js`, `ui/versus.js`, versus mode in `ui/battle.js`): any built character with its starting kit, any normal stage, hidden simultaneous picks with a "Pass to Player N" card, only the actionable player picks otherwise, "what if" opponent preview (queued on a clone only), traps shown face down. Reached from the Hearth's Versus button and the practice menu. Tests: `tests/m21.test.js` (all 25 character pairs play a round).
+- Not done: players cannot choose custom loadouts (starting kits only); the HUD swaps sides with the chooser while the fighters stay put; no replays of versus rounds.

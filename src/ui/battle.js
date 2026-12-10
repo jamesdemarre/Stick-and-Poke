@@ -2,7 +2,7 @@
 // The battle screen (spec 5.4-5.6): HUD, arena canvas, timeline strip, intent panel, move bar with params, summary line,
 // commit, and the resolve animation. M2 plays against the training dummy; M3 adds real enemies and end screens.
 import { app, reduceMotion as reduceMotionSetting } from './app.js';
-import { commitChoice, runUntilHalt, snapshotState } from '../core/sim.js';
+import { commitChoice, runUntilHalt, snapshotState, isActionable } from '../core/sim.js';
 import { startBattle, AI_OPTS } from '../core/turn.js';
 import { scriptAi, startPuzzle, evaluate } from '../core/puzzle.js';
 import { buildReel, finishIndex } from '../core/reel.js';
@@ -33,6 +33,8 @@ import { replayToText } from '../core/replay.js';
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
 
+const esc = (/** @type {string} */ t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] || c));
+
 /** @param {number|null} adv */
 const advText = (adv) => (adv === null ? '?' : adv > 0 ? `+${adv}` : adv < 0 ? `−${-adv}` : '±0');
 
@@ -46,10 +48,18 @@ export function createBattleScreen(router, params) {
   const stageId = (P.setup && P.setup.stage && P.setup.stage.id) || (P.resume && P.resume.stage && P.resume.stage.id) || `act${(ENEMIES[P.enemy] && ENEMIES[P.enemy].act) || 1}`;
   const view = new ArenaView(canvas, (P.setup && P.setup.stage && P.setup.stage.width) || (P.resume && P.resume.stage && P.resume.stage.width) || 12, stageId);
   const tutorial = !!(P.tutorial && puzzle);
+  /** Local Versus (spec 18.8): { names: [string, string], setup } */
+  const V = P.versus || null;
+  let actor = 0;
+  /** @type {Record<number, {id: string, params: any}>} */
+  let picks = {};
+  let whatIf = 'hold';
+  const fid = (/** @type {number} */ i) => (i === 0 ? 'player' : 'enemy');
   const reduceMotion = reduceMotionSetting();
 
   let state = fresh();
   function fresh() {
+    if (V) return startBattle(V.setup, {});
     if (puzzle) return startPuzzle(puzzle);
     if (P.resume) return JSON.parse(JSON.stringify(P.resume));
     if (P.setup) return startBattle(P.setup, AI);
@@ -108,15 +118,15 @@ export function createBattleScreen(router, params) {
     <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
   el.appendChild(flashEl);
-  if (P.onEnd && !puzzle) el.insertAdjacentHTML('beforeend', tipHtml('fight'));
+  if (P.onEnd && !puzzle && !V) el.insertAdjacentHTML('beforeend', tipHtml('fight'));
   bindTips(el);
   if (tutorial && P.simple) el.classList.add('simple');   // lessons 1 and 2: intent, moves and Commit only
   /** @param {string} id */
   const $ = (id) => /** @type {HTMLElement} */ (el.querySelector('#' + id));
 
-  const player = () => state.fighters[0];
-  const enemy = () => state.fighters[1];
-  const enemyName = () => ENEMIES[enemy().defId].name;
+  const player = () => state.fighters[actor];
+  const enemy = () => state.fighters[1 - actor];
+  const enemyName = () => (V ? V.names[1 - actor] : ENEMIES[enemy().defId].name);
   const handIds = () => [...new Set(/** @type {string[]} */ (player().classData.hand || []))].map((c) => `card:${c}`);
   const handCount = (/** @type {string} */ id) => /** @type {string[]} */ (player().classData.hand || []).filter((c) => `card:${c}` === id).length;
   const moveIds = () => [...CORE, ...player().loadout.slice(0, 8), ...(player().classData.weapon ? [/** @type {any} */ (player().classData.weapon).id] : []), ...handIds()];
@@ -142,7 +152,9 @@ export function createBattleScreen(router, params) {
     const id = activeMove();
     pv = null;
     if (id && !anim && !state.result) {
-      const r = preview(state, { moveId: id, params: paramsFor(id) });
+      const other = state.fighters[1 - actor];
+      const also = V && other && !other.queued && isActionable(other) ? [{ fighterId: other.id, moveId: whatIf, params: whatIf === 'hold' ? { duration: 1 } : defaultParams(/** @type {any} */ (getMoveDef(other, whatIf))) }] : [];
+      const r = preview(state, { moveId: id, params: paramsFor(id), fighterId: fid(actor), also });
       if (r.ok) { pv = r; scrub = r.frames.length - 1; }
     }
     renderTimeline();
@@ -250,6 +262,15 @@ export function createBattleScreen(router, params) {
   }
 
   function renderIntent() {
+    if (V) {
+      const other = state.fighters[1 - actor];
+      const free = other && !other.queued && isActionable(other);
+      const opts = free ? ['hold', ...other.loadout.slice(0, 8)] : [];
+      $('intent').innerHTML = state.result ? '' : `<div class="i-label">${esc(V.names[1 - actor])}</div><div class="i-title">${free ? 'Picks in secret' : 'Is mid-move'}</div>${free ? `<div class="i-line">Preview a guess: if they chose </div><select id="whatif">${opts.map((o) => `<option value="${o}" ${o === whatIf ? 'selected' : ''}>${o === 'hold' ? 'Hold' : esc(/** @type {any} */ (getMoveDef(other, o)).name)}</option>`).join('')}</select>` : '<div class="i-line">You are the only one choosing now.</div>'}`;
+      const sel = /** @type {HTMLSelectElement|null} */ ($('intent').querySelector('#whatif'));
+      if (sel) sel.addEventListener('change', () => { whatIf = sel.value; refreshPreview(); });
+      return;
+    }
     const it = describeIntent(state);
     const box = $('intent');
     if (state.result) { box.innerHTML = ''; return; }
@@ -269,7 +290,8 @@ export function createBattleScreen(router, params) {
 
   /** @param {any} snap the snapshot-like object being shown */
   function renderHud(snap) {
-    const p = snap.fighters[0], e = snap.fighters[1];
+    const p = snap.fighters[actor], e = snap.fighters[1 - actor];
+    if (V) { const hn = /** @type {HTMLElement} */ (el.querySelector('.hud-left .hud-name')); hn.textContent = V.names[actor]; }
     $('p-hp').style.width = `${Math.max(0, (p.hp / player().maxHp) * 100)}%`;
     $('p-hp-n').textContent = `${Math.max(0, p.hp)}/${player().maxHp}`;
     $('e-hp').style.width = `${Math.max(0, (e.hp / enemy().maxHp) * 100)}%`;
@@ -277,7 +299,7 @@ export function createBattleScreen(router, params) {
     $('e-name').textContent = enemyName();
     $('p-sta').innerHTML = Array.from({ length: player().maxStamina }, (_, i) => `<i class="${i < p.stamina ? 'on' : ''}"></i>`).join('');
     $('p-grd').innerHTML = Array.from({ length: player().maxGuard }, (_, i) => `<i class="${i < p.guard ? 'on' : ''}"></i>`).join('');
-    $('turn').textContent = `Turn ${state.turn + 1}`;
+    $('turn').textContent = V ? `Turn ${state.turn + 1} \u00B7 ${V.names[actor]} choosing` : `Turn ${state.turn + 1}`;
     const hasDuel = !!p.duel;
     $('p-ankh-row').classList.toggle('hidden', !hasDuel);
     $('p-deck-note').classList.toggle('hidden', !hasDuel);
@@ -322,8 +344,17 @@ export function createBattleScreen(router, params) {
     if (busy() || !id || !legal(id).ok) return;
     const startSnap = snapshotState(state);
     if (puzzle) undoStack.push(JSON.stringify(state));
-    const r = commitChoice(state, 'player', id, paramsFor(id));
-    if (!r.ok) return;
+    if (V) {
+      picks[actor] = { id, params: paramsFor(id) };
+      const need = state.fighters.map((f, i) => (!f.queued && isActionable(f) ? i : -1)).filter((i) => i >= 0);
+      const rest = need.filter((i) => !picks[i]);
+      if (rest.length) { passCard(rest[0]); return; }
+      for (const i of need) { const q = picks[i]; const rr = commitChoice(state, fid(i), q.id, q.params); if (!rr.ok) commitChoice(state, fid(i), 'hold', { duration: 1 }); }
+      picks = {};
+    } else {
+      const r = commitChoice(state, 'player', id, paramsFor(id));
+      if (!r.ok) return;
+    }
     usedMoves[id] = (usedMoves[id] || 0) + 1;
     const run = runUntilHalt(state, 'live', AI);
     runs.push(run);
@@ -336,15 +367,32 @@ export function createBattleScreen(router, params) {
     refreshControls();
   }
 
+  /** Full-screen hand-off between two players at one computer. @param {number} next */
+  function passCard(next) {
+    const box = $('overlay');
+    box.classList.remove('hidden');
+    box.classList.add('pass');
+    box.innerHTML = `<div class="o-title">Pass to ${esc(V.names[next])}</div><div class="o-text">${esc(V.names[1 - next])}: look away. Your pick is saved and hidden.</div><button class="btn big" id="ready" type="button">I am ${esc(V.names[next])}: show my moves</button>`;
+    $('ready').addEventListener('click', () => { box.classList.add('hidden'); box.classList.remove('pass'); actor = next; selected = null; hovered = null; pv = null; whatIf = 'hold'; renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); renderChips(); refreshControls(); renderHud(snapshotState(state)); });
+  }
+
+  function nextActor() {
+    if (!V) return;
+    const free = state.fighters.map((f, i) => (!f.queued && isActionable(f) ? i : -1)).filter((i) => i >= 0);
+    actor = free.length ? free[0] : 0;
+    whatIf = 'hold';
+  }
+
   function finishAnim() {
     const run = anim.run;
+    nextActor();
     anim = null;
     floaters = [];
     renderMoveBar();
     renderIntent();
     const summ = summarize(state, run);
     $('summary').textContent = summ;
-    if (!puzzle) app.lastReplay = makeReplay(state);
+    if (!puzzle && !V) app.lastReplay = makeReplay(state);
     if (puzzle && evaluate(state, puzzle, startHp) !== 'ongoing') puzzleDone = true;
     if (puzzle) renderPuzzle();
     if (finished()) showResult();
@@ -377,6 +425,10 @@ export function createBattleScreen(router, params) {
         box.insertAdjacentHTML('beforeend', '<button class="btn big" id="finish" type="button">Finish: go to the Hearth</button>');
         $('finish').addEventListener('click', () => { app.save.meta.intro = { done: true, all: !!(app.save.meta.intro && app.save.meta.intro.all) }; app.persist(); router.show('hearth'); });
       }
+    } else if (V) {
+      const w = state.result ? (state.result.winner === 'player' ? 0 : state.result.winner === 'enemy' ? 1 : -1) : -1;
+      box.innerHTML = `<div class="o-title">${w < 0 ? 'DRAW' : esc(V.names[w]) + ' WINS THE ROUND'}</div>${replay}<button class="btn" id="cont" type="button">Continue</button>`;
+      $('cont').addEventListener('click', () => P.onEnd(state, usedMoves));
     } else {
       const won = state.result && state.result.winner === 'player';
       const buttons = P.onEnd ? '<button class="btn" id="cont" type="button">Continue</button>' : '<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>';
@@ -395,7 +447,7 @@ export function createBattleScreen(router, params) {
       }
     }
     $('replay').addEventListener('click', startReel);
-    if (!P.onEnd || puzzle) { $('again').addEventListener('click', reset); $('quit').addEventListener('click', () => router.show('menu')); }
+    if (!V && (!P.onEnd || puzzle)) { $('again').addEventListener('click', reset); $('quit').addEventListener('click', () => router.show('menu')); }
   }
 
   /** The Fight Reel (spec 19): every frame of the fight back to back, with film touches. */
@@ -529,7 +581,7 @@ export function createBattleScreen(router, params) {
       const fr = pv.frames[Math.min(scrub, pv.frames.length - 1)];
       ghosts = [{ figure: figureOf(fr.fighters[0], t), who: 'player' }, { figure: figureOf(fr.fighters[1], t), who: 'enemy' }];
     }
-    const intent = anim || finished() ? [] : describeIntent(state).cells;
+    const intent = V || anim || finished() ? [] : describeIntent(state).cells;
     const zoom = push ? { k: 1 + push.k * Math.sin(Math.PI * push.age / push.life), x: LOGICAL_W / 2, y: LOGICAL_H * 0.6 } : undefined;
     if (!anim && !finished() && !paused) {
       const ig = intentGhost(t);
@@ -543,13 +595,14 @@ export function createBattleScreen(router, params) {
     else if (pv && pv.frames.length) { const fr = pv.frames[Math.min(scrub, pv.frames.length - 1)]; addHz(fr.hazards || [], fr.tick); }
     else if (!finished()) {
       addHz(state.hazards || [], state.tick);
-      for (const h of describeIntent(state).hazards) for (const c of h.cells) hz.push({ cell: c, kind: h.kind, in: h.activeIn, planned: true });
+      if (!V) for (const h of describeIntent(state).hazards) for (const c of h.cells) hz.push({ cell: c, kind: h.kind, in: h.activeIn, planned: true });
     }
     /** @type {any[]} */
     let ents = [];
     if (anim) ents = anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)].entities || [];
     else if (pv && pv.frames.length) ents = pv.frames[Math.min(scrub, pv.frames.length - 1)].entities || [];
     else ents = snapshotState(state).entities || [];
+    if (V) ents = ents.map((e) => ((e.kind === 'snare' || e.kind === 'tripwire') && e.ownerId !== fid(actor) ? { ...e, kind: 'facedown' } : e));
     ents = ents.map((e) => ({ ...e, label: e.kind === 'crate' && e.contents ? contentById(e.contents).name : undefined }));
     view.draw({ stage: state.stage, figures, ghosts, dangerCells: intent, hazards: hz, entities: ents, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
     flashEl.style.opacity = flash > 0 ? '0.55' : '0';
