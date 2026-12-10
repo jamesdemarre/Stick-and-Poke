@@ -314,3 +314,7 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 .pips.ankh i { width: 0.9cqw; background: #2a2a44; }
 .pips.ankh i.on { background: #f5c542; box-shadow: 0 0 0.4cqw #f5c542; }
 .pips.mini i.ankh { background: #f5c542; border-radius: 50%; }
+
+/* ---- M14: replay viewer ---- */
+.rp-panel { position: absolute; left: 2cqw; right: 2cqw; bottom: 2cqw; padding: 1cqw; display: flex; flex-direction: column; gap: 0.6cqw; }
+.rp-panel .alt-row { display: flex; gap: 0.6cqw; flex-wrap: wrap; }

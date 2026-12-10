@@ -10,9 +10,9 @@ export const SAVE_VERSION = 1;
 /** @returns {Settings} */
 export const defaultSettings = () => ({ animSpeed: 1, reduceMotion: 'system', volume: 0.5, sound: true, screenShake: true, hitStop: true, readableText: false });
 
-/** @returns {{version: number, meta: import('./meta.js').Meta, run: any, settings: Settings}} */
+/** @returns {{version: number, meta: import('./meta.js').Meta, run: any, settings: Settings, replays?: {replay: any, kept: boolean, label: string}[]}} */
 export function newSave() {
-  return { version: SAVE_VERSION, meta: createMeta(), run: null, settings: defaultSettings() };
+  return { version: SAVE_VERSION, meta: createMeta(), run: null, settings: defaultSettings(), replays: [] };
 }
 
 /** @param {ReturnType<typeof newSave>} save */
@@ -57,6 +57,7 @@ export function deserialize(text) {
   let migrated;
   try { migrated = migrate(data); } catch { return { ok: false, error: 'could not migrate' }; }
   // fill settings fields added later
+  if (migrated && !Array.isArray(migrated.replays)) migrated.replays = [];
   if (migrated && migrated.settings) migrated.settings = { ...defaultSettings(), ...migrated.settings };
   return isValid(migrated) ? { ok: true, save: migrated } : { ok: false, error: 'invalid shape' };
 }

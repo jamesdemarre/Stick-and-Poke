@@ -12,6 +12,8 @@ import { playerMove } from '../core/moves.js';
 import { FORMS } from '../data/moves.ascendant.js';
 import { ACHIEVEMENTS } from '../data/moves.contestant.js';
 import { CARDS, STARTER_DECKS } from '../data/cards.js';
+import { encodeText } from '../platform/codec.js';
+import { replayToText } from '../core/replay.js';
 import { CHARMS } from '../data/charms.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { serialize, deserialize } from '../core/save.js';
@@ -20,6 +22,14 @@ import { serialize, deserialize } from '../core/save.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] || c));
 
 /** @type {import('./router.js').ScreenFactory} */
+/** Settings: copy the last battle's replay (as a code) to the clipboard. */
+async function copyDebug() {
+  const rp = app.lastReplay || ((app.save.replays || [])[0] || {}).replay;
+  if (!rp) return;
+  const code = await encodeText(replayToText(rp));
+  try { await navigator.clipboard.writeText(code); } catch { /* no clipboard: nothing to do */ }
+}
+
 export function createHearth(router) {
   const meta = () => app.save.meta;
   const el = document.createElement('div');
@@ -115,6 +125,7 @@ export function createHearth(router) {
         <div class="row"><div><b>Screen shake</b></div><span><button class="btn small ${st.screenShake ? 'on' : ''}" data-tog="screenShake" type="button">${st.screenShake ? 'On' : 'Off'}</button></span></div>
         <div class="row"><div><b>Hit-stop and flash</b></div><span><button class="btn small ${st.hitStop ? 'on' : ''}" data-tog="hitStop" type="button">${st.hitStop ? 'On' : 'Off'}</button></span></div>
         <div class="row"><div><b>Readable text</b><div class="c-text">A larger, plainer face for body text.</div></div><span><button class="btn small ${st.readableText ? 'on' : ''}" data-tog="readableText" type="button">${st.readableText ? 'On' : 'Off'}</button></span></div>
+        <div class="row"><div><b>Copy debug replay</b><div class="c-text">Copies the current or last fight, for bug reports.</div></div><span><button class="btn small" data-act="copydebug" type="button">Copy</button></span></div>
         <div class="row"><div><b>Credits</b></div><span><button class="btn small" data-act="credits" type="button">Open</button></span></div>
         <div class="row"><div><b>Save file</b></div><span><button class="btn small" data-act="export" type="button">Export</button><button class="btn small" data-act="import" type="button">Import</button><button class="btn small" data-act="delete" type="button">${confirmDelete === 0 ? 'Delete' : confirmDelete === 1 ? 'Really delete?' : 'Delete'}</button></span></div>
         <input type="file" accept="application/json,.json" data-file hidden>`;
@@ -129,7 +140,7 @@ export function createHearth(router) {
     const resume = hasRunInProgress();
     el.innerHTML = `${hot}
       <div class="hearth-top window"><span class="embers">Embers: <b>${e}</b></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
-        <span><button class="btn small" data-act="settings" type="button">Settings</button><button class="btn small" data-act="practice" type="button">Practice</button></span></div>
+        <span><button class="btn small" data-act="settings" type="button">Settings</button><button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button></span></div>
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}
       <div class="hearth-gate"><button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
       ${open ? `<div class="hearth-panel panel-box window"><div class="row head"><h2>${title}</h2><button class="btn small" data-act="close" type="button">Close</button></div><p class="c-text">${esc(blurb)}</p><div class="body">${panel()}</div></div>` : ''}`;
@@ -179,6 +190,8 @@ export function createHearth(router) {
     else if (ds.rm) { app.save.settings.reduceMotion = /** @type {any} */ (ds.rm); app.persist(); }
     else if (ds.act === 'close') open = null;
     else if (ds.act === 'settings') { open = open === 'settings' ? null : 'settings'; confirmDelete = 0; }
+    else if (ds.act === 'replays') { router.show('replays'); return; }
+    else if (ds.act === 'copydebug') { copyDebug(); return; }
     else if (ds.act === 'practice') { router.show('menu'); return; }
     else if (ds.act === 'resetkit') { M.resetKit(meta()); app.persist(); }
     else if (ds.act === 'begin') { startRun(router, `${Date.now()}`); return; }

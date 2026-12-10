@@ -14,6 +14,8 @@ export const app = {
   /** A message to show once (for example "your save could not be read"). @type {string|null} */
   notice: loaded.notice,
   persist() { storage.write(app.save); },
+  /** The battle replay being played or last played (for Copy debug replay). @type {any} */
+  lastReplay: null,
   /** Delete everything and start fresh. */
   wipe() { storage.clear(); app.save = newSave(); app.persist(); },
   /** @param {ReturnType<typeof newSave>} save */

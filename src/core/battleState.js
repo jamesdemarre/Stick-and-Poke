@@ -71,6 +71,7 @@ function makeFighter(id, s, facing, defaultPos) {
 export function createBattle(setup) {
   const stage = structuredClone(setup.stage || TUNING.defaultStage);
   const st = {
+    setup: JSON.parse(JSON.stringify(setup)),   // kept so any battle can be turned into a replay (spec 18.3)
     tick: 0, turn: 0, mode: setup.mode || 'single', rng: createRng(setup.seed), stage,
     fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
     projectiles: [], hazards: [], entities: [], achieved: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,

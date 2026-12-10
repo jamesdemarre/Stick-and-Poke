@@ -22,6 +22,9 @@ import { buildTimeline } from './timeline.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import { HYPE_MAX, contentById } from '../data/moves.contestant.js';
 import { CARDS, ANKH_MAX } from '../data/cards.js';
+import { makeReplay, pushReplay } from '../core/replay.js';
+import { encodeText } from '../platform/codec.js';
+import { replayToText } from '../core/replay.js';
 
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
@@ -320,6 +323,7 @@ export function createBattleScreen(router, params) {
     renderIntent();
     const summ = summarize(state, run);
     $('summary').textContent = summ;
+    if (!puzzle) app.lastReplay = makeReplay(state);
     if (puzzle && evaluate(state, puzzle, startHp) !== 'ongoing') puzzleDone = true;
     if (finished()) showResult();
     else if (P.onDecision) P.onDecision(state);
@@ -343,6 +347,16 @@ export function createBattleScreen(router, params) {
       box.innerHTML = `<div class="o-title">${won ? 'VICTORY' : 'DEFEAT'}</div><div class="o-text">${won ? `${enemyName()} is down.` : 'You were knocked out.'}</div>
         ${replay}${buttons}`;
       if (P.onEnd) $('cont').addEventListener('click', () => P.onEnd(state));
+      // Save the replay automatically (the newest 20); the player can star it or copy a share link.
+      const rp = makeReplay(state);
+      if (rp) {
+        const entry = { replay: rp, kept: false, label: `${won ? 'Won' : 'Lost'} vs ${enemyName()} (${state.turn} turns)` };
+        app.save.replays = pushReplay(app.save.replays || [], entry);
+        app.persist();
+        box.insertAdjacentHTML('beforeend', '<button class="btn" id="keep" type="button">Keep replay</button><button class="btn" id="share" type="button">Copy share link</button>');
+        $('keep').addEventListener('click', () => { entry.kept = true; app.persist(); $('keep').textContent = 'Kept'; });
+        $('share').addEventListener('click', async () => { const code = await encodeText(replayToText(rp)); try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#replay=${code}`); $('share').textContent = 'Link copied'; } catch { $('share').textContent = code.slice(0, 20) + '...'; } });
+      }
     }
     $('replay').addEventListener('click', startReel);
     if (!P.onEnd || puzzle) { $('again').addEventListener('click', reset); $('quit').addEventListener('click', () => router.show('menu')); }

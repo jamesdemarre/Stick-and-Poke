@@ -189,3 +189,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - Offerings sacrifice the weakest guardian automatically (a deterministic rule, shown in the card text) to keep the move bar simple.
 - The Scarab's search offers every distinct card in the deck as its parameter, so the choice appears in the same param row as everything else.
 - Display names are "The Duelist" only; the spec's personal names are not shown in the game.
+
+## M14 decisions
+- `engineVersion` starts at 1 here. Earlier milestones changed results freely, so nothing older can be replayed.
+- A battle state keeps a copy of its own setup (`state.setup`) so the replay can be made from any state, including one restored from a save.
+- The Replays list lives in the save as `replays: [{replay, kept, label}]`, filled in by `deserialize` for older saves.

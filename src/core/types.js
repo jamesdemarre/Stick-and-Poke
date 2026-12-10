@@ -132,6 +132,7 @@
  * @property {{id:string,width:number,edges:{left:string,right:string},features:any[]}} stage
  * @property {FighterState[]} fighters   [player, enemy]
  * @property {any[]} projectiles
+ * @property {any} [setup]        the setup this battle was created from (for replays)
  * @property {Hazard[]} hazards
  * @property {any[]} [entities]     board entities: bombs, crates, tripwires (spec 9.8)
  * @property {string[]} [achieved] achievement ids earned this battle
