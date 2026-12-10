@@ -50,6 +50,16 @@ export function calloutFor(e) {
     case 'trip': return { text: 'TRIPPED', color: '#ffffff' };
     case 'weaponBreak': return { text: 'BROKE!', color: '#ff8a5a' };
     case 'achievement': return { text: `ACHIEVEMENT: ${e.text}`, color: '#ffe070' };
+    case 'summon': return { text: 'SUMMON', color: '#f5c542' };
+    case 'snareSet': return { text: 'SNARE SET', color: '#c9a2ff' };
+    case 'snare': return { text: `SNARED: ${e.text}`, color: '#c9a2ff', big: true };
+    case 'snareCancel': return { text: 'WRAPPED!', color: '#c9a2ff' };
+    case 'scarab': return { text: 'THE SCARAB STIRS!', color: '#ffe070', big: true };
+    case 'guardianDown': return { text: 'GUARDIAN DOWN', color: '#ff8a5a' };
+    case 'guardianHit': return { text: `BLOCKED -${e.damage}`, color: '#7ad0ff' };
+    case 'offering': return { text: 'OFFERING', color: '#ffb02a' };
+    case 'fizzle': return { text: 'FIZZLE', color: '#9a9ab0' };
+    case 'pulse': return { text: 'PULSE', color: '#7ad0ff' };
     case 'revert': return { text: 'EXHAUSTED', color: '#ff8a5a' };
     case 'momentum': return { text: '+1 STA', color: '#f5c542' };
     case 'ko': return { text: 'KO!', color: '#ff6a5a', big: true };

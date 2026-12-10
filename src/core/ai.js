@@ -20,6 +20,7 @@ function holds(c, s, f) {
   const foe = foeOf(s, f);
   const d = Math.abs(foe.pos - f.pos);
   if (c.dist !== undefined && d !== c.dist) return false;
+  if (c.entityInRange !== undefined && !(s.entities || []).some((e) => e.ownerId !== f.id && e.kind === 'guardian' && Math.abs(e.pos - f.pos) <= c.entityInRange)) return false;
   if (c.distGte !== undefined && d < c.distGte) return false;
   if (c.distLte !== undefined && d > c.distLte) return false;
   if (c.selfHpPctLte !== undefined && f.hp * 100 > c.selfHpPctLte * f.maxHp) return false;

@@ -182,6 +182,21 @@ export function drawEntities(ctx, cellQuad, list, t) {
         ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText(`C${e.in}`, center.x, center.y + 6);
       }
       if (e.label) { ctx.fillStyle = '#f5c542'; ctx.font = '12px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText(e.label, center.x, y - 20); }
+    } else if (e.kind === 'guardian') {
+      const ph = { striker: 'S', bulwark: 'B', totem: 'T' }[/** @type {'striker'} */ (e.role)] || 'G';
+      ctx.fillStyle = '#c9a23a'; ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (e.role === 'striker') { ctx.moveTo(center.x, center.y - 52); ctx.lineTo(center.x + 18, center.y - 12); ctx.lineTo(center.x - 18, center.y - 12); ctx.closePath(); }
+      else if (e.role === 'totem') { ctx.moveTo(center.x, center.y - 54); ctx.lineTo(center.x + 14, center.y - 32); ctx.lineTo(center.x, center.y - 10); ctx.lineTo(center.x - 14, center.y - 32); ctx.closePath(); }
+      else ctx.rect(center.x - 16, center.y - 48, 32, 36);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1b0f2e'; ctx.font = 'bold 15px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText(ph, center.x, center.y - 24);
+      ctx.fillStyle = '#fff'; ctx.font = '12px "Pixelify Sans", monospace';
+      ctx.fillText(`${e.hp}hp${e.role !== 'bulwark' ? ` T${e.in}` : ''}`, center.x, center.y - 58);
+    } else if (e.kind === 'snare') {
+      ctx.fillStyle = '#3a2a5a'; ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2;
+      ctx.fillRect(center.x - 10, center.y - 24, 20, 28); ctx.strokeRect(center.x - 10, center.y - 24, 20, 28);
+      ctx.fillStyle = '#f5c542'; ctx.font = 'bold 13px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText('?', center.x, center.y - 5);
     } else if (e.kind === 'tripwire') {
       ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(center.x - 30, center.y - 4); ctx.lineTo(center.x + 30, center.y - 4); ctx.stroke(); ctx.setLineDash([]);

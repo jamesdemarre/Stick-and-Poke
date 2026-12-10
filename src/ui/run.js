@@ -143,6 +143,7 @@ export function createNode(router) {
 
   function loadoutEditor() {
     const slots = R.setLoadout; void slots;
+    if (r.classId === 'duelist') return `<h3>Deck (${r.deck ? r.deck.length : 0} cards, at least 15)</h3><div class="c-text">${esc(Object.entries((r.deck || []).reduce((/** @type {any} */ a, /** @type {string} */ c) => { a[c] = (a[c] || 0) + 1; return a; }, {})).map(([c, n]) => `${/** @type {any} */ (playerMove(c)).name}${/** @type {number} */ (n) > 1 ? ` x${n}` : ''}`).join(', '))}</div>`;
     return `<h3>Loadout (${r.loadout.length}/8): click to swap in or out</h3><div class="cards small">${r.collection.map((id) => {
       const on = r.loadout.includes(id);
       return `<button class="card mini ${on ? 'on' : ''} ${RARITY_CLASS[FIGHTER_MOVES[id].rarity]}" data-load="${id}" type="button"><span class="c-name">${FIGHTER_MOVES[id].name}${'+'.repeat(r.upgrades[id] || 0)}</span><span class="c-line">${on ? 'in loadout' : 'in collection'}</span></button>`;
@@ -191,10 +192,11 @@ export function createNode(router) {
       return kind === 'move' ? moveCard(it.id, 0, btn) : charmCard(it.id, btn);
     };
     const svc = (/** @type {string} */ label, /** @type {number} */ price, /** @type {boolean} */ sold, /** @type {string} */ act) => `<button class="btn small" data-svc="${act}" type="button" ${sold || r.gold < price ? 'disabled' : ''}>${label} (${price})${sold ? ' sold' : ''}</button>`;
-    return `<div class="panel-box window"><h2>The Shop</h2><h3>Moves</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
+    if (d.pack) return `<div class="panel-box window"><h2>Booster Pack: keep ${2 - d.pack.kept} more</h2><div class="cards">${d.pack.cards.map((/** @type {string} */ id) => moveCard(id, 0, `<button class="btn small" data-pack="${id}" type="button">Keep</button>`)).join('')}</div></div>`;
+    return `<div class="panel-box window"><h2>The Shop</h2><h3>${r.classId === 'duelist' ? 'Cards' : 'Moves'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
       <h3>Charms</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
       ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
-      <h3>Services</h3><div class="alt-row">${svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc('Forget a move', 50, d.forgetSold, 'forget')}</div>
+      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', 60, !!d.packSold, 'pack') : svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Forget a move', 50, d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }
 
@@ -239,8 +241,10 @@ export function createNode(router) {
     } else if (ds.buy) {
       const [kind, id] = ds.buy.split(':');
       R.buy(r, /** @type {any} */ (kind), id);
+    } else if (ds.pack) {
+      R.packPick(r, ds.pack);
     } else if (ds.svc) {
-      if (ds.svc === 'heal') R.buyService(r, 'heal'); else picking = ds.svc === 'upgrade' ? 'svc-upgrade' : 'svc-forget';
+      if (ds.svc === 'heal') R.buyService(r, 'heal'); else if (ds.svc === 'pack') R.buyPack(r); else picking = ds.svc === 'upgrade' ? 'svc-upgrade' : 'svc-forget';
     } else if (ds.choice !== undefined) {
       const out = R.chooseEvent(r, Number(ds.choice));
       if (out && out.fight) { sync(); fight(router); return; }

@@ -6,6 +6,8 @@ import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { ASCENDANT_START_LOADOUT, CLASS_BASE, FORMS } from '../data/moves.ascendant.js';
 import { CHARACTERS } from '../data/hearth.js';
 import { CONTESTANT_START_LOADOUT } from '../data/moves.contestant.js';
+import { DUELIST_LOADOUT } from '../data/moves.duelist.js';
+import { CARDS, STARTER_DECKS, CARD_UNLOCK_COST, isStarterCard } from '../data/cards.js';
 import { TUNING } from '../data/tuning.js';
 
 /**
@@ -20,6 +22,8 @@ import { TUNING } from '../data/tuning.js';
  * @property {string[]} [characters]                 unlocked characters (the Fighter always)
  * @property {string} [character]                    who the next run plays
  * @property {Record<string, number>} [achievements]    silly achievements earned, with counts
+ * @property {string[]} [unlockedCards]             Duelist cards unlocked at the Shrine
+ * @property {string} [deckChoice]                   the Duelist's starting deck ('aggressive' or 'defensive')
  * @property {string[]} [forms]                      unlocked Ascendant forms
  * @property {Record<string, string[]>} [kits]       chosen starting loadouts for other characters
  */
@@ -69,10 +73,11 @@ export function unlockMove(m, id) {
 export const classOf = (m) => (m.characters || ['fighter']).includes(m.character || 'fighter') ? (m.character || 'fighter') : 'fighter';
 
 /** A character's starting kit. @param {string} cls */
-export const classKit = (cls) => (cls === 'ascendant' ? ASCENDANT_START_LOADOUT : cls === 'contestant' ? CONTESTANT_START_LOADOUT : FIGHTER_START_LOADOUT);
+export const classKit = (cls) => (cls === 'duelist' ? DUELIST_LOADOUT : cls === 'ascendant' ? ASCENDANT_START_LOADOUT : cls === 'contestant' ? CONTESTANT_START_LOADOUT : FIGHTER_START_LOADOUT);
 
 /** Moves the player may put in a starting loadout: the character's kit plus what is unlocked for them. @param {Meta} m @param {string} [cls] */
 export function startPool(m, cls = classOf(m)) {
+  if (cls === 'duelist') return [...DUELIST_LOADOUT];
   if (cls === 'ascendant') {
     const forms = (m.forms || []).map((f) => FORMS[f].moveId);
     return [...ASCENDANT_START_LOADOUT, ...forms, ...((m.forms || []).includes('tempest') ? ['thunderPalm'] : [])];
@@ -105,6 +110,28 @@ export function setStartLoadout(m, ids) {
 
 /** Forget the chosen loadout of the current character. @param {Meta} m */
 export function resetKit(m) { if (classOf(m) === 'fighter') m.startLoadout = null; else (m.kits ||= {})[classOf(m)] = /** @type {any} */ (null); }
+
+/** Cards the Duelist's runs may offer: the starter set plus what the Shrine unlocked. @param {Meta} m */
+export const cardPool = (m) => Object.keys(CARDS).filter((id) => isStarterCard(id) || (m.unlockedCards || []).includes(id));
+
+/** Cost of unlocking a locked card, or null if it is already in the pool. @param {Meta} m @param {string} id */
+export const cardCost = (m, id) => (CARDS[id] && !cardPool(m).includes(id) ? CARD_UNLOCK_COST[CARDS[id].rarity] : null);
+
+/** Unlock a card with Embers. @param {Meta} m @param {string} id */
+export function buyCard(m, id) {
+  const c = cardCost(m, id);
+  if (c === null || m.embers < c) return false;
+  m.embers -= c;
+  m.unlockedCards = [...(m.unlockedCards || []), id];
+  return true;
+}
+
+/** Choose the Duelist's starting deck. @param {Meta} m @param {string} id */
+export function chooseDeck(m, id) {
+  if (!(/** @type {any} */ (STARTER_DECKS))[id]) return false;
+  m.deckChoice = id;
+  return true;
+}
 
 /** Unlock a character with Embers at the Shrine. Returns false if it is unknown, owned or too dear. @param {Meta} m @param {string} id */
 export function buyCharacter(m, id) {

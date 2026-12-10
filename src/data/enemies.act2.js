@@ -43,7 +43,7 @@ export const ACT2_ENEMIES = {
     embers: 4, gold: 6,
   },
   wisp: {
-    id: 'wisp', name: 'Lantern Wisp', title: 'Wisp', hp: 30, guard: 6, act: 2, tier: 'elite',
+    id: 'wisp', name: 'Lantern Wisp', title: 'Wisp', passives: { wary: true }, hp: 30, guard: 6, act: 2, tier: 'elite',
     flavor: 'It leads travelers astray, then waits behind them.',
     lesson: 'Its destination is shown before it blinks. Face it, block, and punish the landing.',
     moves: [
@@ -63,7 +63,7 @@ export const ACT2_ENEMIES = {
     embers: 6, gold: 20,
   },
   witchQueen: {
-    id: 'witchQueen', name: 'The Witch-Queen of the Fens', title: 'Witch-Queen', hp: 50, guard: 10, act: 2, tier: 'boss', startPos: 9,
+    id: 'witchQueen', name: 'The Witch-Queen of the Fens', title: 'Witch-Queen', passives: { wary: true }, hp: 50, guard: 10, act: 2, tier: 'boss', startPos: 9,
     flavor: 'The fen is her crown. Everything that sinks, she keeps.',
     lesson: 'Poison pools are shown before they erupt. Step out of the cells, or jump over them.',
     moves: [

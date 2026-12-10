@@ -5,7 +5,7 @@ import { LowResScreen } from './screen.js';
 import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
 import { buildBattleStage, renderBattleWorld } from './background.js';
-import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK, CONTESTANT_LOOK } from './fighterDraw.js';
+import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK, CONTESTANT_LOOK, DUELIST_LOOK } from './fighterDraw.js';
 import { drawDangerCells, drawCellNumbers, drawHazards, drawEntities } from './telegraph.js';
 import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -19,6 +19,7 @@ const lookFor = (/** @type {string} */ defId) => {
   if (defId === 'fighter') return FIGHTER_LOOK;
   if (defId === 'ascendant') return ASCENDANT_LOOK;
   if (defId === 'contestant') return CONTESTANT_LOOK;
+  if (defId === 'duelist') return DUELIST_LOOK;
   if (defId === 'dummy' || !ENEMIES[defId]) return DUMMY_LOOK;
   const l = ENEMIES[defId].look;
   return (looks[defId] ||= { ...DUMMY_LOOK, skin: hex(l.skin), cloth: hex(l.cloth), trim: hex(l.cloth), hair: hex(l.cloth), scale: l.scale, faceId: defId });
@@ -49,7 +50,7 @@ export class ArenaView {
    *   ghosts?: {figure: FigureView, who: 'player'|'enemy'}[],
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
    *   hazards?: {cell:number, kind:string, in:number, planned?: boolean}[],
-   *   entities?: {kind:string, pos:number, in:number, landed?: boolean, contents?: string|null, label?: string}[],
+   *   entities?: {kind:string, pos:number, in:number, hp?: number, role?: string, landed?: boolean, contents?: string|null, label?: string}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
    *   projectiles?: {pos: number, dir: number}[],

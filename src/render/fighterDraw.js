@@ -34,6 +34,12 @@ export const CONTESTANT_LOOK = {
   hair: hex('#3a2a20'), staffLen: 0, faceId: 'contestant', kind: 'contestant',
 };
 
+/** The Duelist (spec 9.4): tall and lanky, a blue open blazer over a gold-zigzag hoodie, sandals, a tall pompadour, a huge gold scarab pendant. */
+export const DUELIST_LOOK = {
+  skin: hex('#d8a878'), cloth: hex('#2a4aa0'), trim: hex('#f5c542'), band: hex('#f5c542'), staff: hex('#f5c542'), boots: hex('#8a6a3a'),
+  hair: hex('#d8b878'), staffLen: 0, faceId: 'duelist', kind: 'duelist', scale: 1.14,
+};
+
 export const FIGHTER_LOOK = {
   skin: hex('#e0b58a'), cloth: hex('#2f8f8a'), trim: hex('#c2306e'), band: hex('#b3202a'), staff: hex('#8a5a2a'), boots: hex('#3a3a46'),
   hair: hex('#4a3020'), staffLen: 2.0, faceId: 'fighter',
@@ -118,6 +124,18 @@ export function fighterTriangles(look0, pose, o) {
     }
     // gold belt and wristbands
     out.push(...prism(at(j.pelvis), [at(j.pelvis)[0], at(j.pelvis)[1] + 0.12, at(j.pelvis)[2]], 0.19, 0.19, 6, look.trim));
+    return scaleTris(out, look, o, origin);
+  }
+  if (look.kind === 'duelist') {
+    const hc = at(j.head), ch = at(j.neck);
+    out.push(...cone([hc[0] + f * 0.05, hc[1] + 0.12, hc[2]], 0.5, 0.17, 4, look.hair));   // the towering pompadour
+    // the giant scarab: a flat gold ball with two wing plates, hanging on the chest
+    const sc = /** @type {Vec3} */ ([ch[0] + f * 0.1, ch[1] - 0.28, ch[2] + 0.2]);
+    out.push(...ball(sc, 0.15, look.trim, 5), ...box([sc[0], sc[1] + 0.02, sc[2] + 0.1], [0.34, 0.06, 0.05], hex('#d8a020')));
+    out.push(...prism(ch, sc, 0.015, 0.015, 3, look.trim));
+    // a fan of cards in the front hand
+    const hf = at(j.handF);
+    for (let k = -1; k <= 1; k++) out.push(...box([hf[0] + f * 0.1, hf[1] + 0.1 + k * 0.03, hf[2] + k * 0.08], [0.02, 0.2, 0.13], hex('#efe3c8')));
     return scaleTris(out, look, o, origin);
   }
   if (look.kind === 'contestant') {

@@ -309,3 +309,8 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 .banner { margin: 0.4cqw 0; padding: 0.4cqw 1cqw; background: #f5c542; color: #1b0f2e; font-size: 1.3cqw; text-align: center; border: 2px solid #7a5a14; }
 .pips.hype i { width: 0.7cqw; margin-right: 0.12cqw; }
 .pips.ki i { width: 1.1cqw; }
+
+/* ---- M12: Ankh gems ---- */
+.pips.ankh i { width: 0.9cqw; background: #2a2a44; }
+.pips.ankh i.on { background: #f5c542; box-shadow: 0 0 0.4cqw #f5c542; }
+.pips.mini i.ankh { background: #f5c542; border-radius: 50%; }

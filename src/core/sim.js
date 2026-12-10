@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, moveBlocker } from './moves.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import * as Contestant from './contestant.js';
+import * as Duelist from './duelist.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -92,9 +93,10 @@ export function commitChoice(s, fighterId, moveId, params = {}) {
   if (f.queued) return { ok: false, reason: 'already queued' };
   const def = getMoveDef(f, moveId);
   if (!def || !ownsMove(f, moveId)) return { ok: false, reason: `no such move: ${moveId}` };
-  const blocked = moveBlocker(f, def);
-  if (blocked) return { ok: false, reason: `${def.name}: ${blocked}` };
   const full = { ...defaultParams(def), ...params };
+  const blocked = moveBlocker(f, def, s, full);
+  if (blocked) return { ok: false, reason: `${def.name}: ${blocked}` };
+  Duelist.pay(s, f, def, []);
   if (f.usesStamina) f.stamina -= def.cost;
   if (def.kiCost) f.classData.ki = /** @type {number} */ (f.classData.ki || 0) - def.kiCost;
   f.queued = { moveId, params: full };
@@ -143,7 +145,9 @@ function startAction(s, f, events) {
   const dest = teleportDest(s, f, ex);
   if (dest !== null) f.pos = dest;
   if (ex.hazard) (s.hazards ||= []).push(makeHazard(s, f, ex.hazard));
+  if (Duelist.onEnemyMoveStart(f, ex, s, events)) { refreshPosture(f); return; }
   Contestant.onMoveStart(s, f, ex, events);
+  Duelist.onMoveStart(s, f, ex, events);
   refreshPosture(f);
 }
 
@@ -168,6 +172,7 @@ function movement(s) {
       if (rem[i] <= 0) continue;
       const target = fs[i].pos + sign[i];
       if (target < 0 || target > width - 1) { rem[i] = 0; continue; }
+      if (Duelist.blocksMove(s, fs[i], target)) { rem[i] = 0; continue; }
       prop[i] = target;
     }
     const air = [fs[0].airTicks > 0, fs[1].airTicks > 0];
@@ -201,7 +206,7 @@ function movement(s) {
  */
 
 /** Step 3: collect every hit that connects this tick, before applying any. @param {BattleState} s @returns {Connect[]} */
-export function collectHits(s) {
+export function collectHits(s, events = /** @type {BattleEvent[]} */ ([])) {
   /** @type {Connect[]} */
   const out = [];
   for (const a of s.fighters) {
@@ -222,6 +227,7 @@ export function collectHits(s) {
     if (!heightConnects(ex.hit.height, d.posture, ex.tags.includes('otg'))) continue;
     if (ex.hit.height === 'grab' && (d.stun || downed)) continue;
     if (downed && d.stun && d.stun.kind !== 'knockdown') continue;
+    if (Duelist.intercept(s, a, d, ex.hit.damage, events)) { a.action.hasHit = true; continue; }
     out.push({ a, d, ex, hit: ex.hit });
   }
   return out;
@@ -391,7 +397,7 @@ function spawnProjectiles(s) {
  * that meet cancel each other. Returns the hits that connected (the projectile is removed when it hits or expires).
  * @param {BattleState} s @returns {Connect[]}
  */
-function moveProjectiles(s) {
+function moveProjectiles(s, events = /** @type {BattleEvent[]} */ ([])) {
   /** @type {Connect[]} */
   const out = [];
   const gone = new Set();
@@ -406,6 +412,7 @@ function moveProjectiles(s) {
       if (other) { gone.add(p); gone.add(other); continue; }
       const owner = /** @type {FighterState} */ (s.fighters.find((f) => f.id === p.ownerId));
       const d = foeOf(s, owner);
+      if (Duelist.intercept(s, owner, d, p.hit.damage, events, p.pos)) { gone.add(p); continue; }
       if (d.pos === p.pos && heightConnects(p.hit.height, d.posture, false)) {
         const base = getMoveDef(owner, p.moveId);
         if (!base) { gone.add(p); continue; }
@@ -544,6 +551,7 @@ function perTickBookkeeping(s, events) {
       f.classData.lastHp = f.hp;
     }
     kiTick(s, f, events);
+    Duelist.tick(s, f, events);
     const free = isActionable(f);
     if (free && !f.wasFree) f.freeTick = s.tick + 1;
     f.wasFree = free;
@@ -577,10 +585,11 @@ function snapshot(s, events, during) {
       else if (ex && f.action) { phase = phaseOf(ex, f.action.tick); phaseTick = f.action.tick; }
       else if (f.airTicks > 0) phase = 'air';
       return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
-        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null, hype: f.classData.hype ?? null, weapon: f.classData.weapon ?? null };
+        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null, hype: f.classData.hype ?? null, weapon: f.classData.weapon ?? null,
+        duel: Array.isArray(f.classData.deck) ? { ankh: f.classData.ankh, hand: [...f.classData.hand], deck: f.classData.deck.length, discard: f.classData.discard.length, top: f.classData.deck[0] || null, scarabUsed: f.classData.scarabUsed } : null };
     }),
     projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),
-    entities: (s.entities || []).map((e) => ({ id: e.id, kind: e.kind, pos: e.pos, ownerId: e.ownerId, in: e.kind === 'bomb' ? Math.max(0, e.explodeOn - s.tick) : e.kind === 'crate' && !e.landed ? Math.max(0, e.landsOn - s.tick) : 0, landed: !!e.landed, contents: e.contents || null })),
+    entities: (s.entities || []).map((e) => ({ id: e.id, kind: e.kind, pos: e.pos, ownerId: e.ownerId, hp: e.hp, maxHp: e.maxHp, role: e.role, cardId: e.cardId, in: e.kind === 'guardian' ? Math.max(0, (e.nextAct || 0) - s.tick) : e.kind === 'bomb' ? Math.max(0, e.explodeOn - s.tick) : e.kind === 'crate' && !e.landed ? Math.max(0, e.landsOn - s.tick) : 0, landed: !!e.landed, contents: e.contents || null })),
     hazards: (s.hazards || []).map((h) => ({ cells: h.cells, kind: h.kind, activeOnTick: h.activeOnTick, lasts: h.lasts })),
     events,
   };
@@ -595,12 +604,13 @@ export function stepTick(s) {
   /** @type {BattleEvent[]} */
   const events = [];
   for (const f of s.fighters) if (f.queued && isActionable(f)) startAction(s, f, events);
-  for (const f of s.fighters) { const ex = exOf(f); if (ex) Contestant.onActiveTick(s, f, ex, events); }
+  for (const f of s.fighters) { const ex = exOf(f); if (ex) { Contestant.onActiveTick(s, f, ex, events); Duelist.onActiveTick(s, f, ex, events); } }
   movement(s);
   spawnProjectiles(s);
-  resolveHits(s, [...collectHits(s), ...moveProjectiles(s)], events);
+  resolveHits(s, [...collectHits(s, events), ...moveProjectiles(s, events)], events);
   tickHazards(s, events);
   Contestant.tickEntities(s, events);
+  Duelist.tickEntities(s, events);
   const during = duringTick(s);
   for (const f of s.fighters) { const ex = exOf(f); if (ex && ex.kiPerTick && f.classData.ki !== undefined) f.classData.ki = Math.min(KI_MAX, /** @type {number} */ (f.classData.ki) + ex.kiPerTick); }
   advanceTimers(s, events);

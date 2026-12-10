@@ -7,6 +7,11 @@ import { FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { isEnemyDef } from './moves.js';
 import { CLASS_BASE } from '../data/moves.ascendant.js';
 import { initHype, applyContents } from './contestant.js';
+import { setupDeck } from './duelist.js';
+import { STARTER_DECKS } from '../data/cards.js';
+import { DUELIST_LOADOUT, DUELIST_BASE } from '../data/moves.duelist.js';
+/** @param {string} id */
+const def_wary = (id) => !!(ENEMIES[id] && /** @type {any} */ (ENEMIES[id]).passives && /** @type {any} */ (ENEMIES[id]).passives.wary);
 import { applyCharmStats } from '../data/charms.js';
 
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -24,6 +29,7 @@ import { applyCharmStats } from '../data/charms.js';
  * @property {number} [stamina]
  * @property {number} [maxGuard]            overrides the base max guard (Hearth upgrades)
  * @property {string[]} [charms]            starting-stat charms (data/charms.js)
+ * @property {string[]} [deck]              the Duelist's deck (card ids)
  * @property {string[]} [startItems]       Sponsor Offers: crate contents applied at the start of the fight
  * @property {{quality?: number, fourth?: boolean}} [sponsor]  Sponsor Deals from the Hearth
  * @property {boolean} [tailTraining]       the Ascendant's grab weakness is removed
@@ -34,7 +40,7 @@ function makeFighter(id, s, facing, defaultPos) {
   const enemy = isEnemyDef(s.defId);
   const def = enemy ? ENEMIES[s.defId] : null;
   const usesStamina0 = !enemy;
-  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : (CLASS_BASE[s.defId] || TUNING.player).maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : (CLASS_BASE[s.defId] || TUNING.player).maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
+  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
   const maxHp = c.maxHp;
   const curHp = Math.min(maxHp, s.curHp ?? maxHp);
   const maxGuard = c.maxGuard;
@@ -49,9 +55,9 @@ function makeFighter(id, s, facing, defaultPos) {
     guard: maxGuard, maxGuard,
     posture: 'stand', action: null, stun: null, airTicks: 0, queued: null,
     comboHitsTaken: 0, ticksOutOfHitstun: 0, wallSplatUsed: false, staminaTicks: 0, guardTicks: 0,
-    statuses: {}, classData: s.defId === 'contestant' ? initHype(s.sponsor) : s.defId === 'ascendant' ? { ki: 0, form: 'base', kiTicks: 0, drain: 0, tailWeak: !s.tailTraining } : {},
+    statuses: {}, classData: s.defId === 'duelist' ? {} : s.defId === 'contestant' ? initHype(s.sponsor) : s.defId === 'ascendant' ? { ki: 0, form: 'base', kiTicks: 0, drain: 0, tailWeak: !s.tailTraining } : {},
     charms: usesStamina ? [...(s.charms || [])] : [],
-    loadout: enemy ? [] : [...(s.loadout || FIGHTER_START_LOADOUT)],
+    loadout: enemy ? [] : [...(s.loadout || (s.defId === 'duelist' ? DUELIST_LOADOUT : FIGHTER_START_LOADOUT))],
     upgrades: { ...(s.upgrades || {}) },
     lastMoveId: null, lastDir: facing, freeTick: 1, wasFree: true,
   };
@@ -69,6 +75,8 @@ export function createBattle(setup) {
     fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
     projectiles: [], hazards: [], entities: [], achieved: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
   };
+  if (setup.player.defId === 'duelist') setupDeck(st, st.fighters[0], setup.player.deck || STARTER_DECKS.aggressive.cards);
+  if (def_wary(setup.enemy.defId)) st.fighters[1].classData.wary = true;
   for (const id of setup.player.startItems || []) applyContents(st, st.fighters[0], id, []);   // Sponsor Offers bought in the last shop
   return st;
 }

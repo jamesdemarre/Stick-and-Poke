@@ -21,6 +21,7 @@ import { playSfx, sfxForEvent } from '../platform/audio.js';
 import { buildTimeline } from './timeline.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import { HYPE_MAX, contentById } from '../data/moves.contestant.js';
+import { CARDS, ANKH_MAX } from '../data/cards.js';
 
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
@@ -74,6 +75,8 @@ export function createBattleScreen(router, params) {
       <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><div class="bar-fill hp" id="p-hp"></div></div><span class="bar-num" id="p-hp-n"></span></div>
       <div class="bar"><span class="bar-label">STA</span><div class="pips" id="p-sta"></div></div>
       <div class="bar"><span class="bar-label">GRD</span><div class="pips guard" id="p-grd"></div></div>
+      <div class="bar hidden" id="p-ankh-row"><span class="bar-label">ANKH</span><div class="pips ankh" id="p-ankh"></div></div>
+      <div class="c-text hidden" id="p-deck-note"></div>
       <div class="bar hidden" id="p-hype-row"><span class="bar-label">HYPE</span><div class="pips hype" id="p-hype"></div></div>
       <div class="c-text hidden" id="p-hype-note"></div>
       <div class="bar hidden" id="p-ki-row"><span class="bar-label">KI</span><div class="pips ki" id="p-ki"></div><span class="form-badge" id="p-form"></span></div></div>
@@ -99,7 +102,9 @@ export function createBattleScreen(router, params) {
   const player = () => state.fighters[0];
   const enemy = () => state.fighters[1];
   const enemyName = () => ENEMIES[enemy().defId].name;
-  const moveIds = () => [...CORE, ...player().loadout.slice(0, 8), ...(player().classData.weapon ? [/** @type {any} */ (player().classData.weapon).id] : [])];
+  const handIds = () => [...new Set(/** @type {string[]} */ (player().classData.hand || []))].map((c) => `card:${c}`);
+  const handCount = (/** @type {string} */ id) => /** @type {string[]} */ (player().classData.hand || []).filter((c) => `card:${c}` === id).length;
+  const moveIds = () => [...CORE, ...player().loadout.slice(0, 8), ...(player().classData.weapon ? [/** @type {any} */ (player().classData.weapon).id] : []), ...handIds()];
   const activeMove = () => hovered || selected;
   const finished = () => state.result !== null || puzzleDone;
   const busy = () => anim !== null || finished() || paused;
@@ -114,7 +119,7 @@ export function createBattleScreen(router, params) {
   function legal(id) {
     const def = /** @type {any} */ (getMoveDef(player(), id));
     if (!def) return { ok: false, reason: 'unknown' };
-    const why = moveBlocker(player(), def);
+    const why = moveBlocker(player(), def, state, paramsFor(id));
     return why ? { ok: false, reason: why } : { ok: true, reason: '' };
   }
 
@@ -155,6 +160,7 @@ export function createBattleScreen(router, params) {
       if (i === 0) add(names[i], 'Stamina', pv.before[i].stamina, pv.after[i].stamina);
       if (i === 0 && pv.before[i].ki !== null) add(names[i], 'Ki', pv.before[i].ki, pv.after[i].ki);
       if (i === 0 && pv.before[i].hype !== null) add(names[i], 'Hype', pv.before[i].hype, pv.after[i].hype);
+      if (i === 0 && pv.before[i].ankh !== null) add(names[i], 'Ankh', pv.before[i].ankh, pv.after[i].ankh);
       add(names[i], 'Guard', pv.before[i].guard, pv.after[i].guard);
     }
     if (pv.advantage !== null && pv.advantage !== undefined) out.push(`<span class="chip adv">Adv ${advText(pv.advantage)}</span>`);
@@ -172,7 +178,7 @@ export function createBattleScreen(router, params) {
       b.type = 'button';
       b.className = `move${selected === id ? ' sel' : ''}${lg.ok ? '' : ' off'}${i < 3 ? ' core' : ''}`;
       b.title = lg.ok ? def.text : `${def.name}: ${lg.reason}`;
-      b.innerHTML = `<span class="key">${i + 1}</span><span class="mname">${def.name}${'+'.repeat((player().upgrades[id] || 0))}</span><span class="pips mini">${'<i></i>'.repeat(def.cost)}</span>`;
+      b.innerHTML = `<span class="key">${i + 1}</span><span class="mname">${def.name}${'+'.repeat((player().upgrades[id] || 0))}${handCount(id) > 1 ? ` x${handCount(id)}` : ''}</span><span class="pips mini">${'<i></i>'.repeat(def.cost || 0)}${'<i class="ankh"></i>'.repeat(/** @type {any} */ (def).ankhCost || 0)}</span>`;
       b.addEventListener('mouseenter', () => { hovered = id; refreshPreview(); });
       b.addEventListener('mouseleave', () => { if (hovered === id) { hovered = null; refreshPreview(); } });
       b.addEventListener('click', () => {
@@ -196,8 +202,9 @@ export function createBattleScreen(router, params) {
     (def.params || []).forEach((/** @type {any} */ prm, /** @type {number} */ pi) => {
       const wrap = document.createElement('span');
       wrap.className = 'param';
-      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells', charge: 'Charge' }[/** @type {'dir'} */ (prm.key)] || prm.key;
-      wrap.innerHTML = `<button type="button" class="pbtn">&#9664;</button><span class="pval">${label}: ${vals[prm.key]}</span><button type="button" class="pbtn">&#9654;</button>`;
+      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells', charge: 'Charge', offset: 'Cells ahead', guardian: 'Guardian #', card: 'Search for' }[/** @type {'dir'} */ (prm.key)] || prm.key;
+      const shown = prm.key === 'card' ? (CARDS[vals[prm.key]] ? CARDS[vals[prm.key]].name : vals[prm.key]) : prm.key === 'guardian' ? vals[prm.key] + 1 : vals[prm.key];
+      wrap.innerHTML = `<button type="button" class="pbtn">&#9664;</button><span class="pval">${label}: ${shown}</span><button type="button" class="pbtn">&#9654;</button>`;
       const [l, , r] = /** @type {HTMLElement[]} */ ([...wrap.children]);
       l.addEventListener('click', () => cycle(id, pi, -1));
       r.addEventListener('click', () => cycle(id, pi, 1));
@@ -239,6 +246,7 @@ export function createBattleScreen(router, params) {
     else if (it.status === 'acting') lines.push(`Recovering: actionable in ${it.recoverTicks} tick${it.recoverTicks === 1 ? '' : 's'}`);
     else lines.push('Does not attack');
     for (const n of it.notes) lines.push(n);
+    if (enemy().classData.wary) lines.push('Wary: it will not step onto a snare.');
     const warn = h && it.activeFromTick ? `<div class="i-warn">&#9888; Hits on tick ${it.activeFromTick}: stay out of the red cells or block ${h.height === 'low' ? 'low' : h.height === 'overhead' ? 'high' : 'standing'}</div>` : '';
     box.innerHTML = `${warn}<div class="i-label">${enemyName()} ${it.status === 'acting' ? 'is doing' : 'intends'}</div><div class="i-title">${it.name}</div>${lines.map((l) => `<div class="i-line">${l}</div>`).join('')}`;
   }
@@ -254,6 +262,14 @@ export function createBattleScreen(router, params) {
     $('p-sta').innerHTML = Array.from({ length: player().maxStamina }, (_, i) => `<i class="${i < p.stamina ? 'on' : ''}"></i>`).join('');
     $('p-grd').innerHTML = Array.from({ length: player().maxGuard }, (_, i) => `<i class="${i < p.guard ? 'on' : ''}"></i>`).join('');
     $('turn').textContent = `Turn ${state.turn + 1}`;
+    const hasDuel = !!p.duel;
+    $('p-ankh-row').classList.toggle('hidden', !hasDuel);
+    $('p-deck-note').classList.toggle('hidden', !hasDuel);
+    if (hasDuel) {
+      $('p-ankh').innerHTML = Array.from({ length: ANKH_MAX }, (_, i) => `<i class="${i < p.duel.ankh ? 'on' : ''}"></i>`).join('');
+      const gs = (snap.entities || []).filter((/** @type {any} */ e) => e.kind === 'guardian');
+      $('p-deck-note').textContent = `Hand ${p.duel.hand.length}/7 | Deck ${p.duel.deck}${p.duel.top ? ` (next: ${CARDS[p.duel.top].name})` : ''} | Discard ${p.duel.discard}${gs.length ? ` | Guardians ${gs.length}/3` : ''}`;
+    }
     const hasHype = p.hype !== null && p.hype !== undefined;
     $('p-hype-row').classList.toggle('hidden', !hasHype);
     $('p-hype-note').classList.toggle('hidden', !hasHype);

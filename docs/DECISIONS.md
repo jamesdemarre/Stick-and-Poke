@@ -182,3 +182,10 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - A bomb's 3-tick fuse starts when the placing move ends, otherwise "place it, then Punt it" cannot work (Lit Bomb takes 3 ticks and Punt has startup 2).
 - A crate smashed by the enemy stepping on it gives nothing; opening needs Hank on the cell.
 - Entity ids come from `state.nextEntityId`, so they are stable across saves and previews.
+
+## M12 decisions
+- Cards are chosen as moves with the id `card:<cardId>`; the Ankh cost and the card leaving the hand happen when the card is chosen (like stamina), the effect happens on the first active tick.
+- `playerMove(id)` also returns a plain record for a bare card id so shared reward, shop and list screens work without special cases.
+- Offerings sacrifice the weakest guardian automatically (a deterministic rule, shown in the card text) to keep the move bar simple.
+- The Scarab's search offers every distinct card in the deck as its parameter, so the choice appears in the same param row as everything else.
+- Display names are "The Duelist" only; the spec's personal names are not shown in the game.

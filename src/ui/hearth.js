@@ -11,6 +11,7 @@ import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { playerMove } from '../core/moves.js';
 import { FORMS } from '../data/moves.ascendant.js';
 import { ACHIEVEMENTS } from '../data/moves.contestant.js';
+import { CARDS, STARTER_DECKS } from '../data/cards.js';
 import { CHARMS } from '../data/charms.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { serialize, deserialize } from '../core/save.js';
@@ -84,8 +85,14 @@ export function createHearth(router) {
         const have = meta().forms || [];
         more = '<h3>Forms (The Ascendant)</h3>' + Object.entries(FORMS).map(([id, f]) => `<div class="row"><div><b>${f.name}</b><div class="c-text">${esc(/** @type {any} */ (playerMove(f.moveId)).text)}</div></div>${have.includes(id) ? '<span class="maxed">Unlocked</span>' : `<button class="btn small" data-form="${id}" type="button" ${meta().embers < f.cost ? 'disabled' : ''}>Unlock ${f.cost}</button>`}</div>`).join('') + upgradeRows('shrine', 'ascendant');
       }
+      if (owned.includes('duelist')) {
+        const dc = meta().deckChoice || 'aggressive';
+        const locked = Object.keys(CARDS).filter((id) => M.cardCost(meta(), id) !== null);
+        more += '<h3>Starting deck (The Duelist)</h3>' + Object.entries(STARTER_DECKS).map(([id, d]) => `<div class="row"><div><b>${d.name}</b><div class="c-text">${esc(d.text)}</div></div>${dc === id ? '<span class="maxed">Chosen</span>' : `<button class="btn small" data-deck="${id}" type="button">Choose</button>`}</div>`).join('')
+          + '<h3>Cards to unlock</h3><div class="scroll">' + (locked.length ? locked.map((id) => `<div class="row"><div><b>${CARDS[id].name}</b> <span class="tier">${CARDS[id].rarity}</span><div class="c-text">${esc(CARDS[id].text)}</div></div><button class="btn small" data-card="${id}" type="button" ${meta().embers < /** @type {number} */ (M.cardCost(meta(), id)) ? 'disabled' : ''}>Unlock ${M.cardCost(meta(), id)}</button></div>`).join('') : '<p>Every card is unlocked.</p>') + '</div>';
+      }
       if (owned.includes('contestant')) more += '<h3>Sponsor Deals (The Contestant)</h3>' + upgradeRows('shrine', 'contestant');
-      return `${chars}${more}${loadoutEditor()}`;
+      return `${chars}${more}${M.classOf(meta()) === 'duelist' ? '' : loadoutEditor()}`;
     }
     if (open === 'chronicle') {
       const s = meta().stats;
@@ -155,6 +162,8 @@ export function createHearth(router) {
     else if (ds.buy) { M.buyUpgrade(meta(), ds.buy); app.persist(); }
     else if (ds.char) { M.buyCharacter(meta(), ds.char); app.persist(); }
     else if (ds.play) { M.selectCharacter(meta(), ds.play); app.persist(); }
+    else if (ds.deck) { M.chooseDeck(meta(), ds.deck); app.persist(); }
+    else if (ds.card) { M.buyCard(meta(), ds.card); app.persist(); }
     else if (ds.form) { M.buyForm(meta(), ds.form); app.persist(); }
     else if (ds.unlock) { M.unlockMove(meta(), ds.unlock); app.persist(); }
     else if (ds.slot) {
