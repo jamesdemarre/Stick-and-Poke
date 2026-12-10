@@ -1,6 +1,7 @@
 // @ts-check
 // Home-base progression (spec 8): Embers, Hearth purchases, unlocked moves, the bestiary, lifetime stats and run history.
 // Pure: every function takes the meta object and changes it in place; saving is the caller's job.
+import { rivalOf, studyMoves } from './rival.js';
 import { UPGRADES, MOVE_UNLOCK_COST, STARTER_UNLOCKS, SMITH_MOVES } from '../data/hearth.js';
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { ASCENDANT_START_LOADOUT, CLASS_BASE, FORMS } from '../data/moves.ascendant.js';
@@ -219,6 +220,8 @@ export function bankRun(m, run) {
   m.embers += gain;
   if (run.over.won) { const c = /** @type {any} */ (run).classId || 'fighter'; m.bestHeat = m.bestHeat || {}; m.bestHeat[c] = Math.max(m.bestHeat[c] ?? -1, hm); }
   for (const a of /** @type {any} */ (run).achievements || []) { m.achievements = m.achievements || {}; m.achievements[a] = (m.achievements[a] || 0) + 1; }
+  { const rr = /** @type {any} */ (run).rival; if (rr) { const mr = rivalOf(m); mr.level = Math.max(mr.level, rr.level); mr.wins = Math.max(mr.wins, rr.wins); mr.last = rr.last || mr.last; if (/** @type {any} */ (run).settledRival) mr.settled = true;
+    const st = studyMoves(/** @type {any} */ (run).moveUse || {}, /** @type {any} */ (run).classId || 'fighter'); mr.studied = st.moves; mr.confused = st.confused; mr.killedBy = run.over.won ? mr.killedBy : (/** @type {any} */ (run).lastFoe || null); mr.lastClass = /** @type {any} */ (run).classId || null; mr.lastHeat = /** @type {any} */ (run).heat || 0; } }
   m.stats.runs += 1;
   m.stats.embersEarned += gain;
   m.stats.fights += run.stats.fights;

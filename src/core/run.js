@@ -16,10 +16,11 @@ import { TUNING } from '../data/tuning.js';
 import { bonuses, startingLoadout, createMeta, classOf, cardPool } from './meta.js';
 import { heatMods, heatModsFor, runMods, runPrice, biggestMove } from './heat.js';
 import { makeStage } from './stages.js';
+import { rivalOf, buildRival, registerRival, RIVAL_EMBERS, RIVAL_MAX_LEVEL, pickLine } from './rival.js';
 import { STAGES, stagesOfAct, bossStageOfAct } from '../data/stages.js';
 
 /** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
-/** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[], stage?: string}} MapNode */
+/** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[], stage?: string, rival?: boolean}} MapNode */
 
 export const ACT1 = { name: 'The Stone Maze', commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
 export const ACT2 = { name: 'The Drowned Fens', commons: ['harpy', 'hexAcolyte', 'bogMummy'], elites: ['wisp'], boss: 'witchQueen', floors: 7 };
@@ -95,6 +96,9 @@ export function generateMap(seed, act = 1, heat = 0) {
     const cand = all.filter((n) => n.floor >= 3 && n.floor < ACT1.floors && (n.type === 'fight' || n.type === 'event'));
     pick(rng, cand).type = 'shop';
   }
+  // one Rival node per act replaces an Elite (or, failing that, a fight), on an optional branch (spec 18.4)
+  const rv = all.find((n) => n.type === 'elite' && n.floor >= 3) || all.find((n) => n.type === 'fight' && n.floor >= 3 && n.floor < ACT1.floors - 1);
+  if (rv) { rv.type = 'elite'; rv.rival = true; }
   return { floors };
 }
 
@@ -140,9 +144,10 @@ export function createRun(seed, meta = createMeta(), opts = /** @type {{heat?: n
   const heat = Math.max(0, Math.min(10, opts.heat || 0));
   const hm = opts.heatLevels ? heatModsFor(opts.heatLevels) : heatMods(heat);
   const start = startingLoadout(meta);
+  { const rm = rivalOf(meta); if (rm.settled && classOf(meta) !== 'duelist' && !start.includes('valesGambit')) start.push('valesGambit'); if (!rm.studied.length) rm.studied = ['jab', 'poke', 'shinRake']; }
   /** @type {Run} */
   const run = {
-    seed: String(seed), rng: createRng(`run:${seed}`), map: generateMap(seed, 1, hm.eliteWeight > 12 ? 3 : 0), nodeId: null, current: null, heat, heatLevels: opts.heatLevels, daily: opts.daily || null, log: [],
+    seed: String(seed), rng: createRng(`run:${seed}`), map: generateMap(seed, 1, hm.eliteWeight > 12 ? 3 : 0), nodeId: null, rival: { ...rivalOf(meta) }, current: null, heat, heatLevels: opts.heatLevels, daily: opts.daily || null, log: [],
     hp: Math.max(1, Math.round(b.hp * hm.startHpPct)), gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
     bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
     base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: Math.max(0.1, b.restPct - hm.restPenalty), extraOption: b.extraOption },
@@ -268,7 +273,10 @@ export function enterNode(run, id) {
   let stage = 'node';
   switch (node.type) {
     case 'fight': data = { enemy: (run.act === 3 && runMods(run).act3Elites) ? pick(run.rng, actOf(run).elites) : nextCommon(run) }; stage = 'battle'; if (data.enemy && actOf(run).elites.includes(data.enemy)) data.asElite = true; break;
-    case 'elite': data = { enemy: pick(run.rng, actOf(run).elites) }; stage = 'battle'; break;
+    case 'elite':
+      if (node.rival) { const rv = /** @type {any} */ (run).rival; data = { enemy: 'rival', rival: true, rivalDef: buildRival(rv.level, rv.studied), line: pickLine({ when: 'before', cls: run.classId, level: rv.level, wins: rv.wins, last: rv.last, killedBy: rv.killedBy, heat: run.heat || 0, usedFeared: false, act: run.act || 1 }, run.rng) }; registerRival(data.rivalDef); }
+      else data = { enemy: pick(run.rng, actOf(run).elites) };
+      stage = 'battle'; break;
     case 'boss': data = { enemy: actOf(run).boss }; stage = 'battle'; break;
     case 'treasure': data = { charms: rollCharms(run, 2) }; stage = 'reward'; break;
     case 'event': data = { event: pick(run.rng, EVENTS).id, result: null }; break;
@@ -305,9 +313,11 @@ function nodeStage(run) {
 /** The enemy side of a battle, with Heat applied (more HP, +1 strike damage, armor on an elite's biggest move). @param {Run} run @param {NonNullable<Run['current']>} cur */
 function enemySetup(run, cur) {
   const hm = runMods(run);
+  if (cur.data.rivalDef) registerRival(cur.data.rivalDef);
   const def = ENEMIES[cur.data.enemy];
   /** @type {any} */
   const e = { defId: cur.data.enemy };
+  if (cur.data.rivalDef) e.rivalDef = cur.data.rivalDef;
   if (!hm.level || !def) return e;
   e.hp = Math.round(def.hp * hm.enemyHpMult);
   const elite = cur.type === 'elite' || cur.data.asElite;
@@ -329,7 +339,7 @@ export function battleSetup(run) {
 
 /**
  * Record a finished battle: carry HP over, then either end the run or produce the reward.
- * @param {Run} run @param {{won: boolean, hpLeft: number, achieved?: string[], damageTaken?: number, turns?: number}} result
+ * @param {Run} run @param {{won: boolean, hpLeft: number, achieved?: string[], damageTaken?: number, turns?: number, usedFeared?: boolean}} result
  */
 export function finishBattle(run, result) {
   run.stats.damageTaken = (run.stats.damageTaken || 0) + (result.damageTaken || 0);
@@ -349,6 +359,8 @@ export function finishBattle(run, result) {
   }
   run.newAchievements = fresh;
   if (!result.won) {
+    if (cur.data && cur.data.rival) { const rv = /** @type {any} */ (run).rival; rv.last = 'lost'; cur.data.after = pickLine({ when: 'after', outcome: 'lost', cls: run.classId, level: rv.level, wins: rv.wins, last: rv.last, killedBy: rv.killedBy, heat: run.heat || 0, usedFeared: !!result.usedFeared, act: run.act || 1 }, run.rng); }
+    run.lastFoe = cur.data ? cur.data.enemy : null;
     run.over = { won: false, embers: run.stats.embers + run.stats.floors };
     run.stats.embers = run.over.embers;
     cur.stage = 'over';
@@ -360,6 +372,15 @@ export function finishBattle(run, result) {
   const embers = type === 'boss' ? 15 : type === 'elite' ? 5 : 2;
   const goldK = 1 + 0.35 * ((run.act || 1) - 1);
   run.stats.embers += embers;
+  if (cur.data.rival) {
+    const rv = /** @type {any} */ (run).rival;
+    run.stats.embers += RIVAL_EMBERS;
+    run.rivalWins = (run.rivalWins || 0) + 1;
+    cur.data.after = pickLine({ when: 'after', outcome: 'won', cls: run.classId, level: rv.level, wins: rv.wins, last: rv.last, killedBy: rv.killedBy, heat: run.heat || 0, usedFeared: !!result.usedFeared, act: run.act || 1 }, run.rng);
+    if (rv.level >= RIVAL_MAX_LEVEL && (run.act || 1) === 3) { run.settledRival = true; cur.data.settled = true; }
+    rv.wins += 1; rv.last = 'won';
+    rv.level = Math.min(RIVAL_MAX_LEVEL, rv.level + 1);
+  }
   if (cur.data.fromEvent) { if (cur.data.winGold) rollGold(run, cur.data.winGold, cur.data.winGold); cur.stage = 'done'; return; }
   const n = runMods(run).rewardChoices + run.base.extraOption;
   if (type === 'fight') cur.data = { ...cur.data, gold: rollGold(run, Math.round(8 * goldK), Math.round(14 * goldK)), moves: rollMoves(run, n, { common: 60, uncommon: 32, rare: 8 }) };

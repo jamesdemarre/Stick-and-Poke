@@ -51,7 +51,7 @@ export function resumeRun(router) {
   else router.show(run.current ? 'node' : 'map');
 }
 
-const NODE_LABEL = { fight: 'Fight', elite: 'Elite', event: 'Event', shop: 'Shop', rest: 'Rest', treasure: 'Treasure', boss: 'Boss' };
+const NODE_LABEL = { fight: 'Fight', elite: 'Elite / Rival', event: 'Event', shop: 'Shop', rest: 'Rest', treasure: 'Treasure', boss: 'Boss' };
 const NODE_GLYPH = { fight: '⚔', elite: '☠', event: '?', shop: '$', rest: '♨', treasure: '✦', boss: '♛' };
 const RARITY_CLASS = { common: 'r-common', uncommon: 'r-uncommon', rare: 'r-rare' };
 
@@ -80,6 +80,8 @@ function topBar(r) {
 
 /** @type {import('./router.js').ScreenFactory} */
 import { tipHtml, bindTips } from './guide.js';
+import { EPILOGUE } from '../data/rival.js';
+import { RIVAL_EMBERS, CONFUSED_TEXT } from '../core/rival.js';
 import { finishDaily, dailyConfig, dailyMeta, resultOf, shareText } from '../core/daily.js';
 import { runPrice } from '../core/heat.js';
 import { STAGES } from '../data/stages.js';
@@ -100,7 +102,7 @@ export function createMap(router) {
   const nodes = rows.flat().map((n) => {
     const p = pos(n);
     const here = r.nodeId === n.id;
-    return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${NODE_LABEL[n.type]}${n.stage && STAGES[n.stage] ? ' on ' + STAGES[n.stage].name + stageNote(n.stage) : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${NODE_GLYPH[n.type]}${n.stage && STAGES[n.stage] ? `<i class="sg" aria-hidden="true">${STAGES[n.stage].glyph}</i>` : ''}</button>`;
+    return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${n.rival ? 'Rival: Ser Vale' : NODE_LABEL[n.type]}${n.stage && STAGES[n.stage] ? ' on ' + STAGES[n.stage].name + stageNote(n.stage) : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${n.rival ? '♜' : NODE_GLYPH[n.type]}${n.stage && STAGES[n.stage] ? `<i class="sg" aria-hidden="true">${STAGES[n.stage].glyph}</i>` : ''}</button>`;
   }).join('');
   el.innerHTML = `${topBar(r)}${tipHtml('map')}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
     <div class="map-paper"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="map-lines">${lines}</svg>${nodes}</div>
@@ -120,18 +122,40 @@ export function createMap(router) {
 /** Start the battle for the current node. @param {import('./router.js').Router} router */
 function fight(router) {
   const r = /** @type {R.Run} */ (run);
+  const c = /** @type {any} */ (r.current);
+  if (c && c.data && c.data.rival && !c.data.introDone && !r.battle) { router.show('rivalIntro'); return; }
   router.show('battle', {
     setup: R.battleSetup(r),
     resume: r.battle || null,
     onDecision: (/** @type {any} */ state) => { if (!state.result) { r.battle = state; app.save.run = r; app.persist(); } },
-    onEnd: (/** @type {any} */ state) => {
+    onEnd: (/** @type {any} */ state, /** @type {Record<string, number>} */ used = {}) => {
       const res = battleResult(state);
+      const mu = (r.moveUse ||= {});
+      for (const [k, v] of Object.entries(used)) mu[k] = (mu[k] || 0) + v;
+      const feared = !!(r.rival && r.rival.studied && r.rival.studied.some((id) => used[id]));
       r.battle = null;
-      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0, achieved: state.achieved || [], damageTaken: state.stats ? state.stats.damageTaken : 0, turns: state.turn || 0 });
+      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0, achieved: state.achieved || [], usedFeared: feared, damageTaken: state.stats ? state.stats.damageTaken : 0, turns: state.turn || 0 });
       sync();
       if (r.over) router.show('runEnd'); else router.show('node');
     },
   });
+}
+
+/** The card before the rival fight: who he is and what he studied. @type {import('./router.js').ScreenFactory} */
+export function createRivalIntro(router) {
+  const r = /** @type {R.Run} */ (run);
+  const cur = /** @type {any} */ (r.current);
+  const el = document.createElement('div');
+  el.className = 'run-screen node-screen';
+  const names = (cur.data.rivalDef.moves || []).filter((/** @type {any} */ m) => FIGHTER_MOVES[m.id]).map((/** @type {any} */ m) => m.name);
+  el.innerHTML = `<div class="panel-box window"><h2>${esc(cur.data.rivalDef.name)}</h2><p class="c-text">Rival, level ${cur.data.rivalDef.hp ? (r.rival ? r.rival.level : 1) : 1}</p>
+    <p><i>"${esc(cur.data.line)}"</i></p>
+    <p>He's been studying you: <b>${esc(names.join(', ') || 'nothing yet')}</b>.</p>
+    ${r.rival && r.rival.confused ? `<p class="c-text">${esc(CONFUSED_TEXT)}</p>` : ''}
+    <p class="c-text">Beating him gives elite rewards and ${RIVAL_EMBERS} Embers. His moves are telegraphed like any enemy's.</p>
+    <button class="btn big" type="button" data-act="go">Fight him</button></div>`;
+  el.addEventListener('click', (e) => { if (/** @type {HTMLElement} */ (e.target).closest('[data-act=go]')) { cur.data.introDone = true; sync(); fight(router); } });
+  return { el };
 }
 
 /** Leave the node and go back to the map, or to the end screen. @param {import('./router.js').Router} router */
@@ -183,7 +207,9 @@ export function createNode(router) {
     if (picking === 'upgrade') return `<div class="panel-box window"><h2>Upgrade which move?</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
     const parts = [];
     const title = { fight: 'Victory', elite: 'Elite defeated', boss: 'The Warden falls', treasure: 'A hidden treasure' }[/** @type {'fight'} */ (cur.type)] || 'Reward';
-    parts.push(`<h2>${title}</h2>`);
+    parts.push(`<h2>${d.rival ? 'Ser Vale yields' : title}</h2>`);
+    if (d.after) parts.push(`<p><i>"${esc(d.after)}"</i></p>`);
+    if (d.settled) parts.push(`<div class="panel-box"><h3>Rivalry Settled</h3>${EPILOGUE.map((l) => `<p>${esc(l)}</p>`).join('')}<p><b>Vale's Gambit is now yours in every run.</b></p></div>`);
     if (d.gold) parts.push(`<p>+${d.gold} gold. ${cur.type === 'boss' ? '' : ''}</p>`);
     if (cur.type === 'boss') parts.push(`<p>You are healed by half your max HP.</p>`);
     if (d.charms && d.charms.length) {

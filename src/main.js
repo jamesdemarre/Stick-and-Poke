@@ -7,6 +7,7 @@ import { createHearth } from './ui/hearth.js';
 import { createCredits } from './ui/credits.js';
 import { createReplayViewer, createReplayList } from './ui/replay.js';
 import { createDaily } from './ui/daily.js';
+import { createRivalIntro } from './ui/run.js';
 import { decodeText } from './platform/codec.js';
 import { parseReplay } from './core/replay.js';
 import { applySettings } from './ui/app.js';
@@ -24,6 +25,7 @@ router.register('credits', createCredits);
 router.register('replay', createReplayViewer);
 router.register('replays', createReplayList);
 router.register('daily', createDaily);
+router.register('rivalIntro', createRivalIntro);
 applySettings();
 // A small click on every button, and the loading note goes away once everything has loaded.
 document.addEventListener('click', (e) => { if (/** @type {HTMLElement} */ (e.target).closest('button')) playSfx('click'); }, true);

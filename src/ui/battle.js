@@ -315,6 +315,8 @@ export function createBattleScreen(router, params) {
     ($('commit')).toggleAttribute('disabled', busy() || !id || !legal(id).ok);
   }
 
+  /** @type {Record<string, number>} */
+  const usedMoves = {};
   function commit() {
     const id = selected;
     if (busy() || !id || !legal(id).ok) return;
@@ -322,6 +324,7 @@ export function createBattleScreen(router, params) {
     if (puzzle) undoStack.push(JSON.stringify(state));
     const r = commitChoice(state, 'player', id, paramsFor(id));
     if (!r.ok) return;
+    usedMoves[id] = (usedMoves[id] || 0) + 1;
     const run = runUntilHalt(state, 'live', AI);
     runs.push(run);
     pv = null; hovered = null;
@@ -379,7 +382,7 @@ export function createBattleScreen(router, params) {
       const buttons = P.onEnd ? '<button class="btn" id="cont" type="button">Continue</button>' : '<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>';
       box.innerHTML = `<div class="o-title">${won ? 'VICTORY' : 'DEFEAT'}</div><div class="o-text">${won ? `${enemyName()} is down.` : 'You were knocked out.'}</div>
         ${replay}${buttons}`;
-      if (P.onEnd) $('cont').addEventListener('click', () => P.onEnd(state));
+      if (P.onEnd) $('cont').addEventListener('click', () => P.onEnd(state, usedMoves));
       // Save the replay automatically (the newest 20); the player can star it or copy a share link.
       const rp = makeReplay(state);
       if (rp) {

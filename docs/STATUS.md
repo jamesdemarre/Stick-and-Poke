@@ -184,3 +184,7 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 ## M18 — Interactive stages and ring-outs: done
 - `data/stages.js` (10 stages: Forest Clearing, Ravine Ledge, Old Mill, Rotten Bridge (width 8), Sunken Graveyard, Volcano Rim, Castle Gate, three boss stages), `core/stages.js` (cliff ring-out = instant KO, bosses heavy below 25% HP, breakable walls with 3 HP that become cliffs, pits for 3 damage and knockdown), Grappling Hook charm, AI keeps off cliff edges (`foeNearCliff`/`selfNearCliff` conditions; `reckless` enemies ignore), map nodes show a stage glyph and tooltip, crisp overlay for cliffs, pits, wall cracks and the red edge glow. Tests: `tests/m18.test.js`.
 - Not done: the preview does not yet print a separate RING-OUT banner (the result shows as a normal KO in the preview).
+
+## M19 — The Rival: done
+- Ser Dorian Vale (`data/rival.js`, `core/rival.js`): one Rival node per act (an elite spot, crest glyph on the map), studies your three most-used shared moves from the previous run (class moves are replaced and the card says so), 5 levels stored in the save, 40+ conditional lines, 8 Embers, Rivalry Settled epilogue and Vale's Gambit for every non-card character. Intro card `rivalIntro`. Tests: `tests/m19.test.js`.
+- Simplifications: Cape Flourish is a plain parry (no push); the epilogue is a text panel rather than a rendered close-up; Duelist does not receive Vale's Gambit (no loadout).

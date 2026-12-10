@@ -1,5 +1,6 @@
 // @ts-check
 // Create and clone battle state (spec 3.2, 18.0). State is plain JSON.
+import { registerRival } from './rival.js';
 import { createRng } from './rng.js';
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -70,6 +71,7 @@ function makeFighter(id, s, facing, defaultPos) {
  * @returns {BattleState}
  */
 export function createBattle(setup) {
+  if (setup.enemy.rivalDef) registerRival(setup.enemy.rivalDef);
   const stage = structuredClone(setup.stage || TUNING.defaultStage);
   if (stage.stageId && !stage.wallHp) stage.wallHp = { left: 3, right: 3 };
   const st = {
