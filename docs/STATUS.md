@@ -88,3 +88,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - 5 more charms (17 total): Ember Heart, Ashen Cloak, Bloodstone, Iron-Shod Boots, Tallow Candle.
 - Tests: hazards, teleports, Stone Form, armor, fuzz of every enemy, 3-act run flow, Act 2/3 map constraints (116 in total).
 - Not done: the Wisp is single, not a pair. Numbers are first drafts for M8 to tune. "Winnable by a skilled player" is not yet shown by a bot.
+
+## M8 — Balance pass: done
+- `tests/tools/simulate.js` (not in `npm test`; one smoke test runs it): plays whole 3-act runs with a bot and reports win rate per act, HP lost per enemy, most and least picked moves and Embers per run. Options: `--bot=skilled|lookahead|preview`, `--mistakes=0.1`, `--hearth=none|core|max`, `--enemy=<id>` for single-enemy fights.
+- Bots: `preview` uses only the ghost preview (a naive player: it loses to Pikemen), `lookahead` plays each turn on a clone and sees the enemy's next answer (beats nearly everything with no damage), `skilled` is the lookahead bot that plays a random legal move on 10% of turns (default). The spec's pure-preview bot turned out too weak to calibrate anything, so the default is a fallible expert. This is a deviation from the spec text.
+- Results with the default bot (100 runs, no Hearth): Act 1 cleared 58%, Act 2 16% of all runs, whole run won 2%. With the core Hearth upgrades: Act 1 92%, run victory 84%. A typical player (20% mistakes) clears Act 1 15% of the time and earns 21 Embers a run.
+- Tuning: Bog Troll regen 2 to 1 and HP 24 to 20; Brigand Captain HP 28 to 21; Horned Warden 45 to 36; Act 2 and 3 commons got more HP (the bot beat them for free) and the Witch-Queen went from 58 to 50 HP.
+- Ember economy: Embers per fight/elite/boss are unchanged (2/5/15). The core Hearth upgrades total 605 Embers: about 29 runs at 21 per run (target 25 to 35). Homage characters now cost 120, 160, 200 and 120 (spec 60/80/100/60) so the first is about 6 runs away (target 5 to 8).
+- Known: the Hearth is strong (+15 HP at max Training Yard). Bosses are the main wall (Witch-Queen 25%, Wyrm 17% for the default bot); commons in Acts 2 and 3 are still easy for it.

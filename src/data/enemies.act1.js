@@ -45,7 +45,7 @@ export const ENEMIES = {
     embers: 3, gold: 4,
   },
   troll: {
-    id: 'troll', name: 'Bog Troll', title: 'Troll', hp: 24, guard: 8, act: 1, tier: 'common', passives: { regenIfNotHit: 2 },
+    id: 'troll', name: 'Bog Troll', title: 'Troll', hp: 20, guard: 8, act: 1, tier: 'common', passives: { regenIfNotHit: 1 },
     flavor: 'It smells you before it sees you. It does not see well.',
     moves: [
       { id: 'clubSwing', name: 'Club Swing', text: 'Armored. Huge.', kind: 'strike', cost: 0, startup: 5, active: 1, recovery: 4, motion: [], posture: 'stand', tags: [], rarity: 'common', armor: 1,
@@ -83,7 +83,7 @@ export const ENEMIES = {
     embers: 2, gold: 3,
   },
   hexAcolyte: {
-    id: 'hexAcolyte', name: 'Hex Acolyte', title: 'Acolyte', hp: 14, guard: 4, act: 2, tier: 'common',
+    id: 'hexAcolyte', name: 'Hex Acolyte', title: 'Acolyte', hp: 18, guard: 4, act: 2, tier: 'common',
     flavor: 'It prefers to hurt you from across the room.',
     lesson: 'It throws slow bolts from range. Close the distance, parry the bolt, or step aside.',
     moves: [
@@ -101,7 +101,7 @@ export const ENEMIES = {
     embers: 3, gold: 5,
   },
   captain: {
-    id: 'captain', name: 'Brigand Captain', title: 'Captain', hp: 28, guard: 8, act: 1, tier: 'elite',
+    id: 'captain', name: 'Brigand Captain', title: 'Captain', hp: 21, guard: 8, act: 1, tier: 'elite',
     flavor: 'Wears a cape stolen from a dead prince. Fights like he earned it.',
     moves: [
       em({ id: 'saberCut', name: 'Saber Cut', startup: 2, active: 1, recovery: 3, hit: hit([1, 2], 'mid', 3, 2, 4, 2, 1) }),
@@ -123,7 +123,7 @@ export const ENEMIES = {
     embers: 5, gold: 18,
   },
   warden: {
-    id: 'warden', name: 'The Horned Warden', title: 'Warden', hp: 45, guard: 10, act: 1, tier: 'boss', startPos: 9,
+    id: 'warden', name: 'The Horned Warden', title: 'Warden', hp: 36, guard: 10, act: 1, tier: 'boss', startPos: 9,
     flavor: 'Keeper of the stone maze. Its axe is older than the maze.',
     moves: [
       em({ id: 'mazeCharge', name: 'Maze Charge', text: 'Rams forward, hitting each tick. Stuns itself if it whiffs.', startup: 3, active: 4, recovery: 2, motion: [0, 0, 0, 1, 1, 1, 1], tags: ['selfStunOnWhiff'], selfStunOnWhiff: 4,

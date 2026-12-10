@@ -201,7 +201,7 @@ test('Warden: starts at cell 9, bellows at 50% HP, Axe Fall gets faster in phase
   const w = s.fighters[1];
   assert.equal(w.pos, 9);
   assert.equal(getMoveDef(w, 'axeFall').startup, 5);
-  w.hp = 22;
+  w.hp = Math.floor(w.maxHp / 2);
   assert.equal(getMoveDef(w, 'axeFall').startup, 4);
   s.fighters[0].pos = 1; s.fighters[1].pos = 5;
   w.queued = { moveId: 'hold', params: { duration: 1 } };

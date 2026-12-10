@@ -5,7 +5,7 @@ import { em, hit } from './enemyHelpers.js';
 /** @type {Record<string, any>} */
 export const ACT3_ENEMIES = {
   knight: {
-    id: 'knight', name: 'Knight of Ash', title: 'Knight', hp: 30, guard: 12, act: 3, tier: 'common',
+    id: 'knight', name: 'Knight of Ash', title: 'Knight', hp: 36, guard: 12, act: 3, tier: 'common',
     flavor: 'The armor remembers the man. The man does not remember himself.',
     lesson: 'It parries strikes and crushes guards. Bait the parry with a Hold, then grab or throw.',
     moves: [
@@ -24,7 +24,7 @@ export const ACT3_ENEMIES = {
     embers: 5, gold: 8,
   },
   gargoyle: {
-    id: 'gargoyle', name: 'Gargoyle', title: 'Gargoyle', hp: 24, guard: 8, act: 3, tier: 'common',
+    id: 'gargoyle', name: 'Gargoyle', title: 'Gargoyle', hp: 30, guard: 8, act: 3, tier: 'common',
     flavor: 'It has been a statue for centuries. It remembers patience.',
     lesson: 'Stone Form cannot be hurt for 3 ticks, then it slams. Hold or back away, then punish.',
     moves: [
@@ -44,7 +44,7 @@ export const ACT3_ENEMIES = {
     embers: 5, gold: 8,
   },
   imp: {
-    id: 'imp', name: 'Fire Imp', title: 'Imp', hp: 14, guard: 4, act: 3, tier: 'common',
+    id: 'imp', name: 'Fire Imp', title: 'Imp', hp: 20, guard: 4, act: 3, tier: 'common',
     flavor: 'It giggles when things burn. Things burn.',
     lesson: 'Bolts and fire cells are shown ahead of time. Parry the bolt, step off the flames.',
     moves: [

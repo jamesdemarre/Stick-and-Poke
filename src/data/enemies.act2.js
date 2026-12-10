@@ -5,7 +5,7 @@ import { em, hit } from './enemyHelpers.js';
 /** @type {Record<string, any>} */
 export const ACT2_ENEMIES = {
   harpy: {
-    id: 'harpy', name: 'Fen Harpy', title: 'Harpy', hp: 16, guard: 4, act: 2, tier: 'common',
+    id: 'harpy', name: 'Fen Harpy', title: 'Harpy', hp: 20, guard: 4, act: 2, tier: 'common',
     flavor: 'Wet feathers, dry laughter.',
     lesson: 'It lives in the air. Hit it as it dives with an anti-air move, or block high.',
     moves: [
@@ -25,7 +25,7 @@ export const ACT2_ENEMIES = {
     embers: 3, gold: 5,
   },
   bogMummy: {
-    id: 'bogMummy', name: 'Bog Mummy', title: 'Mummy', hp: 26, guard: 8, act: 2, tier: 'common',
+    id: 'bogMummy', name: 'Bog Mummy', title: 'Mummy', hp: 30, guard: 8, act: 2, tier: 'common',
     flavor: 'Wrapped in peat. Patient. Very, very close.',
     lesson: 'Its grab reaches two cells. Step back out of range, then punish its long recovery.',
     moves: [
@@ -63,7 +63,7 @@ export const ACT2_ENEMIES = {
     embers: 6, gold: 20,
   },
   witchQueen: {
-    id: 'witchQueen', name: 'The Witch-Queen of the Fens', title: 'Witch-Queen', hp: 58, guard: 10, act: 2, tier: 'boss', startPos: 9,
+    id: 'witchQueen', name: 'The Witch-Queen of the Fens', title: 'Witch-Queen', hp: 50, guard: 10, act: 2, tier: 'boss', startPos: 9,
     flavor: 'The fen is her crown. Everything that sinks, she keeps.',
     lesson: 'Poison pools are shown before they erupt. Step out of the cells, or jump over them.',
     moves: [

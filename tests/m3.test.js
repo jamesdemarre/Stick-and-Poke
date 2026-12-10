@@ -14,9 +14,9 @@ import { randomChoice } from './engine-helpers.js';
 const COMMONS = ['goblin', 'pikeman', 'troll', 'crow'];
 
 test('Act 1 commons exist with the spec numbers', () => {
-  assert.equal(ENEMIES.goblin.hp, 12); assert.equal(ENEMIES.pikeman.hp, 16); assert.equal(ENEMIES.troll.hp, 24);
+  assert.equal(ENEMIES.goblin.hp, 12); assert.equal(ENEMIES.pikeman.hp, 16); assert.equal(ENEMIES.troll.hp, 20); // tuned in M8 (spec 24)
   assert.equal(ENEMIES.troll.moves.find((m) => m.id === 'clubSwing').armor, 1);
-  assert.equal(ENEMIES.troll.passives.regenIfNotHit, 2);
+  assert.equal(ENEMIES.troll.passives.regenIfNotHit, 1); // tuned in M8 (spec 2)
 });
 
 test('6.5 AI: every behavior returns a legal intent for 2,000 random states; same seed + state gives the same intent', () => {

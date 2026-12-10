@@ -45,8 +45,8 @@ export const SMITH_MOVES = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'lon
 /** Masked silhouettes at the Shrine. All but the Fighter say "Coming soon" until their milestone is built. */
 export const CHARACTERS = [
   { id: 'fighter', name: 'The Fighter', hint: 'A wanderer with a stick and a grudge.', cost: 0, built: true },
-  { id: 'ascendant', name: 'The Ascendant', hint: 'Cheerful, always hungry. Something glows in the palms.', cost: 60, built: false },
-  { id: 'contestant', name: 'The Contestant', hint: 'Sarcastic, in a leather jacket, very much not here by choice.', cost: 80, built: false },
-  { id: 'duelist', name: 'The Duelist', hint: 'Lanky, jeweled, and very sure the cards will answer.', cost: 100, built: false },
-  { id: 'rogue', name: 'The Rogue', hint: 'The dice are always warm.', cost: 60, built: false },
+  { id: 'ascendant', name: 'The Ascendant', hint: 'Cheerful, always hungry. Something glows in the palms.', cost: 120, built: false },
+  { id: 'contestant', name: 'The Contestant', hint: 'Sarcastic, in a leather jacket, very much not here by choice.', cost: 160, built: false },
+  { id: 'duelist', name: 'The Duelist', hint: 'Lanky, jeweled, and very sure the cards will answer.', cost: 200, built: false },
+  { id: 'rogue', name: 'The Rogue', hint: 'The dice are always warm.', cost: 120, built: false },
 ];
