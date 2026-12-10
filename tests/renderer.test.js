@@ -64,7 +64,7 @@ test('textures paint deterministically and models stay in budget', () => {
   const joints = solveSkeleton(STAND, 1);
   assert.ok(joints.head[1] > joints.pelvis[1]);
   const tris = fighterTriangles(FIGHTER_LOOK, STAND, { x: 3, facing: 1 });
-  assert.ok(tris.length > 100 && tris.length <= 300, `fighter has ${tris.length} triangles`);
+  assert.ok(tris.length > 100 && tris.length <= 350, `fighter has ${tris.length} triangles`);
 });
 
 test('faces: placeholder faces are 48x48, deterministic and differ per character; clean render skips snapping', () => {

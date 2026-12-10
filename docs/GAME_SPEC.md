@@ -1105,7 +1105,7 @@ A small homemade software renderer on top of **Canvas 2D**. No WebGL, no librari
   canvas calls live in `screen.js`.
 - **Static scenery is cached:** the stage behind the fighters is rendered once per battle into its own low-res buffer
   and reused every frame, unless the camera moves.
-- **Budget:** about 300 triangles per fighter and 2,000 for a stage; 60 fps on an ordinary laptop.
+- **Budget:** about 350 triangles per fighter and 2,000 for a stage; 60 fps on an ordinary laptop.
 
 ### 10.4 Fighters: low-poly jointed figures (`render/skeleton.js`, `render/poses.js`, `render/fighterDraw.js`)
 
