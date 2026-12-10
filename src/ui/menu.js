@@ -1,7 +1,9 @@
 // @ts-check
 // Temporary hub until the run map exists (M5+): practice against any Act 1 enemy, or play the First Steps puzzles.
 import { ENEMIES } from '../data/enemies.act1.js';
-import { FIRST_STEPS } from '../data/puzzles/firstSteps.js';
+import { CHAPTERS, ALL_PUZZLES } from '../data/puzzles/index.js';
+import { app } from './app.js';
+import { progressOf } from '../core/puzzleProgress.js';
 import { solvedIds, ownedCharms, toggleCharm, practiceKit, savePracticeKit } from './progress.js';
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { CHARMS } from '../data/charms.js';
@@ -11,6 +13,10 @@ export function createMenu(router) {
   const el = document.createElement('div');
   el.className = 'menu';
   const solved = new Set(solvedIds());
+  const stars = progressOf(app.save.meta).stars;
+  /** @param {string} id */
+  const starText = (id) => (stars[id] ? '&#9733;'.repeat(stars[id]) + '&#9734;'.repeat(3 - stars[id]) : solved.has(id) ? '&#9733;' : '');
+  const total = ALL_PUZZLES.reduce((n, p) => n + (stars[p.id] || 0), 0);
   const own = new Set(ownedCharms());
   const enemies = Object.keys(ENEMIES);
   const kit = practiceKit();
@@ -19,8 +25,9 @@ export function createMenu(router) {
   /** @returns {Record<string, number>} */
   const upgradeMap = () => Object.fromEntries(chosen().map((id) => [id, kit.level]));
   el.innerHTML = `<div class="menu-box window">
-    <h2>First Steps</h2>
-    <div class="menu-list">${FIRST_STEPS.map((p, i) => `<button class="btn" data-puzzle="${i}" type="button">${i + 1}. ${p.title}${solved.has(p.id) ? ' &#10003;' : ''}</button>`).join('')}</div>
+    <h2>Puzzles (${total} of ${ALL_PUZZLES.length * 3} stars)</h2>
+    ${CHAPTERS.map((c) => `<h3>${c.id}. ${c.name}${c.id === 1 ? ' (the tutorial)' : ''}${c.puzzles.every((p) => stars[p.id]) ? ' &#10003;' : ''}</h3>
+    <div class="menu-list">${c.puzzles.map((p) => `<button class="btn" data-puzzle="${ALL_PUZZLES.indexOf(p)}" type="button">${p.order}. ${p.title} ${starText(p.id)}</button>`).join('')}</div>`).join('')}
     <h2>Charms (practice)</h2>
     <div class="menu-list">${Object.values(CHARMS).map((c) => `<button class="btn charm ${own.has(c.id) ? 'on' : ''}" data-charm="${c.id}" title="${c.text}" type="button">${c.name}: ${c.text}</button>`).join('')}</div>
     <h2>Practice loadout (up to 8 moves)</h2>
@@ -36,7 +43,7 @@ export function createMenu(router) {
   };
   drawKit();
   /** @param {number} i */
-  const chain = (i) => ({ puzzle: FIRST_STEPS[i], next: FIRST_STEPS[i + 1] ? chain(i + 1) : undefined });
+  const chain = (i) => ({ puzzle: ALL_PUZZLES[i], next: ALL_PUZZLES[i + 1] && ALL_PUZZLES[i + 1].chapter === ALL_PUZZLES[i].chapter ? chain(i + 1) : undefined });
   el.addEventListener('click', (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!b) return;

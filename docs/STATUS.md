@@ -139,3 +139,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Regression suite: `tests/replays/*.json` (four replays, one per class) are replayed by `tests/m14.test.js` and must reproduce their stored hash; `tests/tools/makeReplay.js` records new ones.
 - Tests: `tests/m14.test.js` (8 tests).
 - Not done: replay kinds other than 'battle' (puzzle, daily, versus replays are not recorded yet; puzzles and the daily arrive with M15 and later milestones); the viewer's ghost is the pose of the chosen move at its third tick rather than its exact active frame; mid-battle resumed fights saved before this milestone have no setup so they cannot be recorded.
+
+## M15 — Puzzle Mode: done (with gaps listed)
+- 30 puzzles in 7 chapters (First Steps 6, then Heights, Grabs and Parries, Armor, Walls and Ring-outs, Combos, Boss Moments with 4 each) in `src/data/puzzles/`, listed by `index.js`.
+- `tests/tools/solve.js` brute-forces every puzzle (`--print` shows the shortest solution as paste-ready JS; ids can be passed to check only some). `tests/m15.test.js` checks that every stored solution wins within its turn limit, is a shortest solution, that every puzzle has a solver solution and none has more than 60 (too easy).
+- Stars: 1 solved, 2 without the hint, 3 without the hint in the fewest turns (the stored solution's length). First star on a puzzle pays +2 Embers; finishing a chapter unlocks one Weaponsmith move for free, once. Stored in `meta.puzzles`.
+- The Puzzle menu lists chapters with stars and a total; puzzles have Hint, Undo (takes back the last turn), Restart; the result shows stars and rewards; the next puzzle continues within the chapter.
+- Dev editor: open the game with `?dev=1`; the puzzle bar and battles show "Save as puzzle", which copies a puzzle skeleton with the current setup (the bar currently appears only in puzzle battles).
+- Not done: the Duelist and other character puzzle chapters (spec: later); puzzle goal types `advantage` and `ringOut` are not implemented (all 24 new puzzles use ko, noDamage and the turn limit; the ring-out puzzles use wall damage); puzzles from before this milestone that were marked solved in localStorage count one star in the menu but do not pay embers; Chapter 1 is not yet offered automatically to new saves; the puzzle bar overlaps the HP panel on small screens (it can be dragged).

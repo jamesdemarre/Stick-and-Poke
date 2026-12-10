@@ -7,12 +7,15 @@ import { startBattle, AI_OPTS } from '../core/turn.js';
 import { scriptAi, startPuzzle, evaluate } from '../core/puzzle.js';
 import { buildReel, finishIndex } from '../core/reel.js';
 import { markSolved } from './progress.js';
+import { CHAPTERS } from '../data/puzzles/index.js';
+import { recordPuzzle, puzzleSkeleton } from '../core/puzzleProgress.js';
 import { LOGICAL_W, LOGICAL_H } from '../render/canvas.js';
 import { preview } from '../core/preview.js';
 import { describeIntent } from '../core/intent.js';
 import { summarize } from '../core/summary.js';
 import { getMoveDef, defaultParams, moveBlocker } from '../core/moves.js';
 import { ENEMIES } from '../data/enemies.act1.js';
+import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { ArenaView } from '../render/arenaView.js';
 import { poseFor } from '../render/poses.js';
 import { lerpPose, ease } from '../render/skeleton.js';
@@ -66,6 +69,9 @@ export function createBattleScreen(router, params) {
   let paused = false;
   /** @type {any[]} */ let runs = [];
   let puzzleDone = false;
+  /** @type {string[]} */ let undoStack = [];
+  let hintUsedEver = false;
+  const devMode = new URLSearchParams(location.search).get('dev') === '1';
   const startHp = state.fighters[0].hp;
   /** @type {{k:number, age:number, life:number}|null} */ let push = null;
   let fast = false;
@@ -303,6 +309,7 @@ export function createBattleScreen(router, params) {
     const id = selected;
     if (busy() || !id || !legal(id).ok) return;
     const startSnap = snapshotState(state);
+    if (puzzle) undoStack.push(JSON.stringify(state));
     const r = commitChoice(state, 'player', id, paramsFor(id));
     if (!r.ok) return;
     const run = runUntilHalt(state, 'live', AI);
@@ -310,6 +317,7 @@ export function createBattleScreen(router, params) {
     pv = null; hovered = null;
     anim = { frames: [startSnap, ...run.frames], i: 0, u: 0, hold: 0, started: false, run };
     renderTimeline();
+    if (puzzle) renderPuzzle();
     $('summary').textContent = '';
     $('chips').replaceChildren();
     refreshControls();
@@ -325,6 +333,7 @@ export function createBattleScreen(router, params) {
     $('summary').textContent = summ;
     if (!puzzle) app.lastReplay = makeReplay(state);
     if (puzzle && evaluate(state, puzzle, startHp) !== 'ongoing') puzzleDone = true;
+    if (puzzle) renderPuzzle();
     if (finished()) showResult();
     else if (P.onDecision) P.onDecision(state);
     refreshControls();
@@ -336,9 +345,18 @@ export function createBattleScreen(router, params) {
     const replay = '<button class="btn" id="replay" type="button">Watch replay (R)</button>';
     if (puzzle) {
       const won = evaluate(state, puzzle, startHp) === 'won';
-      if (won) markSolved(puzzle.id);
+      let reward = '';
+      if (won) {
+        markSolved(puzzle.id);
+        const ch = CHAPTERS.find((c) => c.puzzles.some((p) => p.id === puzzle.id));
+        if (ch) {
+          const r = recordPuzzle(app.save.meta, puzzle, ch, { hintUsed: hintUsedEver, turns: state.turn });
+          app.persist();
+          reward = `<div class="o-text">${'&#9733;'.repeat(r.stars)}${'&#9734;'.repeat(3 - r.stars)}${r.stars < 3 ? (hintUsedEver ? ' (no hint for 2 stars)' : ' (fewer turns for 3 stars)') : ''}${r.embers ? ` +${r.embers} Embers` : ''}${r.unlocked ? `<br>Chapter complete! ${FIGHTER_MOVES[r.unlocked] ? FIGHTER_MOVES[r.unlocked].name : r.unlocked} unlocked at the Weaponsmith.` : (r.chapterDone ? '<br>Chapter complete!' : '')}</div>`;
+        }
+      }
       const next = P.next;
-      box.innerHTML = `<div class="o-title">${won ? 'SOLVED' : 'NOT QUITE'}</div><div class="o-text">${won ? puzzle.title : 'Try another approach. Previews are free.'}</div>
+      box.innerHTML = `<div class="o-title">${won ? 'SOLVED' : 'NOT QUITE'}</div><div class="o-text">${won ? puzzle.title : 'Try another approach. Previews are free.'}</div>${reward}
         ${replay}<button class="btn" id="again" type="button">${won ? 'Play again' : 'Try again'}</button>${won && next ? '<button class="btn" id="next" type="button">Next puzzle</button>' : ''}<button class="btn" id="quit" type="button">Back to menu</button>`;
       if (won && next) $('next').addEventListener('click', () => router.show('battle', next));
     } else {
@@ -379,7 +397,16 @@ export function createBattleScreen(router, params) {
   }
 
   function reset() {
-    state = fresh(); runs = []; puzzleDone = false; selected = null; hovered = null; pv = null; anim = null; floaters = [];
+    state = fresh(); runs = []; undoStack = []; puzzleDone = false; selected = null; hovered = null; pv = null; anim = null; floaters = [];
+    $('overlay').classList.add('hidden');
+    renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); renderChips(); refreshControls(); renderPuzzle();
+  }
+
+  /** Puzzle Undo: take back the last turn. */
+  function undo() {
+    if (!puzzle || anim || !undoStack.length) return;
+    state = JSON.parse(/** @type {string} */ (undoStack.pop()));
+    runs.pop(); puzzleDone = false; selected = null; hovered = null; pv = null; floaters = [];
     $('overlay').classList.add('hidden');
     renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); renderChips(); refreshControls(); renderPuzzle();
   }
@@ -562,11 +589,14 @@ export function createBattleScreen(router, params) {
     if (c) { const t = el.querySelector('#' + c.target) || el.querySelector('.' + c.target); if (t) t.classList.add('coach-hl'); }
     box.innerHTML = `<div class="p-text"><b>${puzzle.title}</b> &mdash; ${puzzle.text}</div>
       ${c ? `<div class="coach">${c.text} <button class="btn small" id="coach-next" type="button">${coachI + 1 < (puzzle.coach || []).length ? 'Next' : 'Got it'}</button></div>` : ''}
-      <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="restart" type="button">Restart</button></div>
+      <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="undo" type="button" ${undoStack.length && !anim ? '' : 'disabled'}>Undo</button><button class="btn small" id="restart" type="button">Restart</button>${devMode ? '<button class="btn small" id="devsave" type="button">Save as puzzle</button>' : ''}</div>
       ${hintShown ? `<div class="hint">${puzzle.hint}</div>` : ''}`;
     const cn = box.querySelector('#coach-next');
     if (cn) cn.addEventListener('click', () => { coachI++; renderPuzzle(); });
-    box.querySelector('#hint').addEventListener('click', () => { hintShown = true; renderPuzzle(); });
+    box.querySelector('#hint').addEventListener('click', () => { hintShown = true; hintUsedEver = true; renderPuzzle(); });
+    box.querySelector('#undo').addEventListener('click', undo);
+    const ds = box.querySelector('#devsave');
+    if (ds) ds.addEventListener('click', () => { const t = puzzleSkeleton(state.setup); console.log(t); try { navigator.clipboard.writeText(t); } catch { /* console only */ } ds.textContent = 'Copied'; });
     box.querySelector('#restart').addEventListener('click', reset);
     box.style.cursor = 'grab';
   }

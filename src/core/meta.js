@@ -34,6 +34,7 @@ export function createMeta() {
     embers: 0, upgrades: {}, unlockedMoves: [...STARTER_UNLOCKS], bestiary: {},
     stats: { runs: 0, wins: 0, deaths: 0, fights: 0, bestFloor: 0, embersEarned: 0 }, history: [], startLoadout: null,
     characters: ['fighter'], character: 'fighter', forms: [], kits: {},
+    puzzles: { stars: {}, chapters: {} },
   };
 }
 

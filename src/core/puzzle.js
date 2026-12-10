@@ -99,7 +99,7 @@ export function solve(puzzle, cap = 500) {
     if (found.length >= cap) return;
     for (const c of legalChoices(s)) {
       const next = cloneState(s);
-      takeTurn(next, c.moveId, c.params, { ai });
+      if (!takeTurn(next, c.moveId, c.params, { ai }).ok) continue;
       const r = evaluate(next, puzzle, startHp);
       if (r === 'won') found.push([...path, c]);
       else if (r === 'ongoing') walk(next, [...path, c]);

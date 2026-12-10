@@ -194,3 +194,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - `engineVersion` starts at 1 here. Earlier milestones changed results freely, so nothing older can be replayed.
 - A battle state keeps a copy of its own setup (`state.setup`) so the replay can be made from any state, including one restored from a save.
 - The Replays list lives in the save as `replays: [{replay, kept, label}]`, filled in by `deserialize` for older saves.
+
+## M15 decisions
+- The new puzzles were drafted as setups and the solver then decided their turn limits and enemy HP; every stored `solution` is the shortest one the solver found, which is what "three stars" means.
+- Puzzle text is generated to match the goal, so the number of turns in the text must be edited together with `goal.turns`.
+- Stars and chapter rewards live in the save (`meta.puzzles`), not in the old localStorage list, so they follow Settings export and import.
