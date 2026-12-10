@@ -37,6 +37,7 @@ export function createBattleScreen(router, params) {
   let state = fresh();
   function fresh() {
     if (puzzle) return startPuzzle(puzzle);
+    if (P.setup) return startBattle(P.setup, AI);
     return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter', charms: P.charms || [], ...(P.loadout && P.loadout.length ? { loadout: P.loadout } : {}), upgrades: P.upgrades || {} }, enemy: { defId: P.enemy || 'dummy' } }, AI);
   }
 
@@ -287,12 +288,13 @@ export function createBattleScreen(router, params) {
       if (won && next) $('next').addEventListener('click', () => router.show('battle', next));
     } else {
       const won = state.result && state.result.winner === 'player';
+      const buttons = P.onEnd ? '<button class="btn" id="cont" type="button">Continue</button>' : '<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>';
       box.innerHTML = `<div class="o-title">${won ? 'VICTORY' : 'DEFEAT'}</div><div class="o-text">${won ? `${enemyName()} is down.` : 'You were knocked out.'}</div>
-        ${replay}<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>`;
+        ${replay}${buttons}`;
+      if (P.onEnd) $('cont').addEventListener('click', () => P.onEnd(state));
     }
     $('replay').addEventListener('click', startReel);
-    $('again').addEventListener('click', reset);
-    $('quit').addEventListener('click', () => router.show('menu'));
+    if (!P.onEnd || puzzle) { $('again').addEventListener('click', reset); $('quit').addEventListener('click', () => router.show('menu')); }
   }
 
   /** The Fight Reel (spec 19): every frame of the fight back to back, with film touches. */

@@ -16,7 +16,8 @@ import { applyCharmStats } from '../data/charms.js';
  * @property {'human'|'ai'} [controller]
  * @property {string[]} [loadout]
  * @property {Object<string,number>} [upgrades]
- * @property {number} [hp]
+ * @property {number} [hp]                 max HP for enemies; for the player the base max HP
+ * @property {number} [curHp]              current HP when it differs from the max (a run carries HP between fights)
  * @property {number} [pos]
  * @property {number} [stamina]
  * @property {string[]} [charms]            starting-stat charms (data/charms.js)
@@ -29,13 +30,14 @@ function makeFighter(id, s, facing, defaultPos) {
   const usesStamina0 = !enemy;
   const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : TUNING.player.maxHp), maxGuard: def ? def.guard : TUNING.player.maxGuard, maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
   const maxHp = c.maxHp;
+  const curHp = Math.min(maxHp, s.curHp ?? maxHp);
   const maxGuard = c.maxGuard;
   const controller = s.controller || (id === 'player' ? 'human' : 'ai');
   const usesStamina = !enemy;
   return {
     id, defId: s.defId, controller, usesStamina,
     pos: s.pos ?? (def && /** @type {any} */ (def).startPos) ?? defaultPos, facing,
-    hp: maxHp, maxHp,
+    hp: curHp, maxHp,
     stamina: c.stamina,
     maxStamina: c.maxStamina,
     guard: maxGuard, maxGuard,

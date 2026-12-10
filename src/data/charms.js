@@ -1,6 +1,6 @@
 // @ts-check
-// Charms: passive relics that change the rules for a run (spec 7.6). This first set only changes starting stats; the
-// event-hook charms (Whetstone Fragment, Raven Feather and so on) arrive with the run system.
+// Charms: passive relics that change the rules for a run (spec 7.6). Stat charms change a fighter's starting numbers;
+// hook charms are pure functions the engine calls at named points (never a `classId` check).
 
 /**
  * @typedef {Object} Charm
@@ -8,16 +8,25 @@
  * @property {string} name
  * @property {string} text
  * @property {'common'|'uncommon'|'rare'} rarity
- * @property {{maxHp?: number, maxGuard?: number, maxStamina?: number, startStamina?: 'full'|number}} stats
+ * @property {number} price
+ * @property {{maxHp?: number, maxGuard?: number, maxStamina?: number, startStamina?: 'full'|number}} [stats]
+ * @property {string[]} [hooks]   names of the hook points it uses (for tests and tooltips)
  */
 
 /** @type {Record<string, Charm>} */
 export const CHARMS = {
-  satchel: { id: 'satchel', name: 'Deep Satchel', text: '+1 max stamina.', rarity: 'common', stats: { maxStamina: 1 } },
-  bandolier: { id: 'bandolier', name: 'Bandolier of Breaths', text: '+2 max stamina.', rarity: 'rare', stats: { maxStamina: 2 } },
-  emberLantern: { id: 'emberLantern', name: 'Ember Lantern', text: 'Start each fight with full stamina.', rarity: 'uncommon', stats: { startStamina: 'full' } },
-  trollHide: { id: 'trollHide', name: 'Troll-Hide Vest', text: '+6 max HP.', rarity: 'common', stats: { maxHp: 6 } },
-  ironGauntlet: { id: 'ironGauntlet', name: 'Iron Gauntlet', text: '+2 max guard.', rarity: 'common', stats: { maxGuard: 2 } },
+  satchel: { id: 'satchel', name: 'Deep Satchel', text: '+1 max stamina.', rarity: 'common', price: 90, stats: { maxStamina: 1 } },
+  bandolier: { id: 'bandolier', name: 'Bandolier of Breaths', text: '+2 max stamina.', rarity: 'rare', price: 150, stats: { maxStamina: 2 } },
+  emberLantern: { id: 'emberLantern', name: 'Ember Lantern', text: 'Start each fight with full stamina.', rarity: 'uncommon', price: 110, stats: { startStamina: 'full' } },
+  trollHide: { id: 'trollHide', name: 'Troll-Hide Vest', text: '+6 max HP.', rarity: 'common', price: 100, stats: { maxHp: 6 } },
+  ironGauntlet: { id: 'ironGauntlet', name: 'Iron Gauntlet', text: '+2 max guard.', rarity: 'common', price: 90, stats: { maxGuard: 2 } },
+  whetstone: { id: 'whetstone', name: 'Whetstone Fragment', text: 'Your first clean hit each fight deals +3.', rarity: 'uncommon', price: 110, hooks: ['damage'] },
+  wolfTooth: { id: 'wolfTooth', name: 'Wolf-Tooth Necklace', text: '+1 damage on hits while you are at or below 50% HP.', rarity: 'uncommon', price: 110, hooks: ['damage'] },
+  gravediggerSpade: { id: 'gravediggerSpade', name: "Gravedigger's Spade", text: 'Your hits on a downed foe deal +2.', rarity: 'uncommon', price: 100, hooks: ['damage'] },
+  crackedHourglass: { id: 'crackedHourglass', name: 'Cracked Hourglass', text: 'Your blockstun is 1 tick shorter.', rarity: 'uncommon', price: 120, hooks: ['block'] },
+  dragonBuckler: { id: 'dragonBuckler', name: 'Dragon-Scale Buckler', text: 'The first guard break each fight is prevented.', rarity: 'rare', price: 140, hooks: ['guardBreak'] },
+  stonePatient: { id: 'stonePatient', name: 'Stone of the Patient', text: 'Stamina regenerates twice as fast while you Hold.', rarity: 'rare', price: 140, hooks: ['tick'] },
+  gildedPurse: { id: 'gildedPurse', name: 'Gilded Purse', text: '+25% gold from fights.', rarity: 'common', price: 90, hooks: ['gold'] },
 };
 
 /**
@@ -36,3 +45,22 @@ export function applyCharmStats(base, ids = []) {
   if (full) out.stamina = out.maxStamina;
   return out;
 }
+
+/**
+ * Extra damage a hit deals because of the attacker's charms. Mutates the fighter's per-fight `classData` (once-per-fight flags).
+ * @param {{charms?: string[], classData: Record<string, any>, hp: number, maxHp: number}} attacker @param {{posture: string}} defender
+ */
+export function bonusDamage(attacker, defender) {
+  const have = attacker.charms || [];
+  let extra = 0;
+  if (have.includes('whetstone') && !attacker.classData.whetUsed) { attacker.classData.whetUsed = true; extra += 3; }
+  if (have.includes('wolfTooth') && attacker.hp * 2 <= attacker.maxHp) extra += 1;
+  if (have.includes('gravediggerSpade') && defender.posture === 'down') extra += 2;
+  return extra;
+}
+
+/** @param {{charms?: string[]}} f @param {string} id */
+export const hasCharm = (f, id) => (f.charms || []).includes(id);
+
+/** Gold a fight pays out after charms. @param {number} base @param {string[]} charms */
+export const goldWithCharms = (base, charms) => Math.round(base * (charms.includes('gildedPurse') ? 1.25 : 1));

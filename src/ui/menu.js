@@ -1,5 +1,6 @@
 // @ts-check
 // Temporary hub until the run map exists (M5+): practice against any Act 1 enemy, or play the First Steps puzzles.
+import { startRun } from './run.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { FIRST_STEPS } from '../data/puzzles/firstSteps.js';
 import { solvedIds, ownedCharms, toggleCharm, practiceKit, savePracticeKit } from './progress.js';
@@ -19,6 +20,7 @@ export function createMenu(router) {
   /** @returns {Record<string, number>} */
   const upgradeMap = () => Object.fromEntries(chosen().map((id) => [id, kit.level]));
   el.innerHTML = `<div class="menu-box window">
+    <button class="btn big" id="newrun" type="button">Begin a run: Act 1</button>
     <h2>First Steps</h2>
     <div class="menu-list">${FIRST_STEPS.map((p, i) => `<button class="btn" data-puzzle="${i}" type="button">${i + 1}. ${p.title}${solved.has(p.id) ? ' &#10003;' : ''}</button>`).join('')}</div>
     <h2>Charms (practice)</h2>
@@ -52,6 +54,7 @@ export function createMenu(router) {
     } else if (b.id === 'level') { kit.level = (kit.level + 1) % 3; savePracticeKit(kit); drawKit(); }
     else if (b.id === 'kitreset') { kit.loadout = []; kit.level = 0; savePracticeKit(kit); drawKit(); }
     else if (b.dataset.charm) { toggleCharm(b.dataset.charm); b.classList.toggle('on'); }
+    else if (b.id === 'newrun') startRun(router, `${Date.now()}`);
     else if (b.id === 'back') router.show('title');
   });
   return { el };

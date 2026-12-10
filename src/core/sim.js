@@ -6,6 +6,7 @@ import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex } 
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
+import { bonusDamage, hasCharm } from '../data/charms.js';
 
 /** @typedef {import('./types.js').BattleState} BattleState */
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -257,12 +258,17 @@ function resolveHits(s, hits, events) {
       d.guard -= gd;
       d.guardTicks = 0;
       d.action = null;
-      if (d.guard <= 0) {
+      if (d.guard <= 0 && hasCharm(d, 'dragonBuckler') && !d.classData.bucklerUsed) {
+        d.classData.bucklerUsed = true;
+        d.guard = 1;
+        d.stun = { kind: 'block', ticksLeft: hit.blockstun, fresh: true, stance: /** @type {any} */ (p).stance };
+        events.push({ type: 'block', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, guardDamage: gd });
+      } else if (d.guard <= 0) {
         d.guard = 0;
         d.stun = { kind: 'guardbreak', ticksLeft: TUNING.guardBreakStun, fresh: true };
         events.push({ type: 'guardBreak', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, guardDamage: gd });
       } else {
-        d.stun = { kind: 'block', ticksLeft: hit.blockstun, fresh: true, stance: /** @type {any} */ (p).stance };
+        d.stun = { kind: 'block', ticksLeft: Math.max(1, hit.blockstun - (hasCharm(d, 'crackedHourglass') ? 1 : 0)), fresh: true, stance: /** @type {any} */ (p).stance };
         events.push({ type: 'block', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, guardDamage: gd });
       }
       knock(s, d, a.pos, Math.floor(hit.knockback / 2));
@@ -274,6 +280,7 @@ function resolveHits(s, hits, events) {
       let base = hit.damage;
       if (ex.tags.includes('antiAir') && airborne) base += TUNING.antiAirBonus;
       if (ex.kind === 'strike' && a.statuses.empowered) { base += a.statuses.empowered; delete a.statuses.empowered; }
+      if (a.usesStamina) base += bonusDamage(a, d);
       let dmg = comboDamage(base, n);
       d.comboHitsTaken = n;
       d.ticksOutOfHitstun = 0;
@@ -439,6 +446,7 @@ function perTickBookkeeping(s) {
     if (f.usesStamina) {
       if (f.stamina < f.maxStamina) {
         f.staminaTicks += 1;
+        if (hasCharm(f, 'stonePatient') && f.action && f.action.moveId === 'hold') f.staminaTicks += 1;
         if (f.staminaTicks >= TUNING.staminaRegenEvery) { f.stamina += 1; f.staminaTicks = 0; }
       } else f.staminaTicks = 0;
     }

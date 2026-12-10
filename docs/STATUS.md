@@ -62,3 +62,13 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Not done: danger-cell timing for projectiles is approximate (the whole path is shown, labeled with the spawn tick); the bosses
   have no portraits or special stage; balance is untuned (the lookahead bot wins without taking damage, so the elite and boss will
   need a difficulty pass when runs exist).
+
+## M5 — The run (Act 1): done
+- `core/run.js`: seeded map generation (8 floors, constraints checked over 1,000 seeds), nodes (fight, elite, event, shop, rest, treasure, boss),
+  rewards (1 of 3 moves, or an upgrade, or +10 gold; elite and boss charm choices), gold, HP carried between fights, shop, rest,
+  events, loadout editor (free at rests and in the shop), run victory and defeat with embers banked in the run summary.
+- 12 charms (5 stat charms and 7 using engine hooks: damage, block, guard break, per-tick, gold), 8 events.
+- UI (`ui/run.js`): parchment map, node screens, end screen; the menu has "Begin a run: Act 1". A fight inside a run ends with Continue.
+- Tests: 14 (map), 15 (rewards), a 40-seed run flow to victory, defeat, shop, rest, events, one per charm hook (88 tests in total).
+- Not done: saving a run in progress (M6), embers are shown but not stored (M6), the Raven Feather and Hare's-Foot charms.
+- Dev hook: open the page with `#dev` to reach `window.sap.router`.

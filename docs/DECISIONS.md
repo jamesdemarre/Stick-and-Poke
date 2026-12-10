@@ -142,3 +142,13 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - The Hex Acolyte (an Act 2 enemy in the spec) lives in `enemies.act1.js` for now so projectiles can be played before Act 2 exists.
 - Boss phase changes are announced with a `phase` event (banner text) and a callout.
 - Upgrade diffs for every pool move are first drafts, in `moves.fighter.js`; tuning is a later pass.
+
+## 2026-12-09 — M5 choices
+
+- Fight reward: three distinct unowned moves to pick from, or "upgrade a move" or "+10 gold" instead (one pick only). Elite and boss rewards add a charm pick.
+- Loadout is capped at 8; a learned move goes to the collection and joins the loadout while there is room.
+- Events never kill: HP loss stops at 1. Event fights pay no standard reward (a Crow event pays 25 gold on a win).
+- Forgetting or retraining is refused below 4 owned moves.
+- Embers: fight 2, elite 5, boss 15; on defeat plus 1 per floor reached. Shown on the end screen; stored in M6.
+- Charms Raven Feather and Hare's-Foot Boots are left out of the first 12 (they need a rewind and a step-parameter change).
+- Map links: each node links to 1 or 2 on the next floor with no crossing; every node on the next floor has at least one parent.

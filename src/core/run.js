@@ -1,4 +1,381 @@
 // @ts-check
-// Run state, map generation, rewards (M5)
+// The run (spec 7): map generation, nodes, rewards, shop, events, rest. Pure and seeded: no DOM, no Math.random, no Date.
+// A run is plain JSON. Screens call these functions and draw the result.
+import { createRng, nextFloat, nextInt, pick } from './rng.js';
+import { ENEMIES } from '../data/enemies.act1.js';
+import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
+import { CHARMS, applyCharmStats } from '../data/charms.js';
+import { EVENTS } from '../data/events.js';
+import { TUNING } from '../data/tuning.js';
 
-export {};
+/** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
+/** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[]}} MapNode */
+
+export const ACT1 = { commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
+const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 12], ['event', 18], ['shop', 10], ['rest', 10], ['treasure', 5]]);
+
+/** Move ids that rewards may offer: everything but the starting kit, and nothing locked (Hearth unlocks arrive in M6). */
+export const lockedMoves = /** @type {Set<string>} */ (new Set());
+export const REWARD_POOL = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'longStun' && !FIGHTER_START_LOADOUT.includes(id));
+
+// ---- map ---------------------------------------------------------------------------------------------------------
+
+/**
+ * Non-crossing links between two floors: every node on the upper floor gets 1-2 links up, every node above gets one down.
+ * @param {number} n @param {number} m @param {import('./rng.js').RngState} rng @returns {number[][]} for each of the n nodes, its linked indices
+ */
+function links(n, m, rng) {
+  /** @type {number[][]} */
+  const out = Array.from({ length: n }, () => []);
+  if (n <= m) {
+    const size = Array(n).fill(1);
+    let extra = m - n;
+    while (extra > 0) { const i = nextInt(rng, n); if (size[i] < 2) { size[i] += 1; extra -= 1; } }
+    let j = 0;
+    for (let i = 0; i < n; i++) for (let k = 0; k < size[i]; k++) out[i].push(j++);
+  } else {
+    // several nodes share one node above: contiguous groups
+    const size = Array(m).fill(1);
+    let extra = n - m;
+    while (extra > 0) { size[nextInt(rng, m)] += 1; extra -= 1; }
+    let i = 0;
+    for (let j = 0; j < m; j++) for (let k = 0; k < size[j]; k++) out[i++].push(j);
+  }
+  // an optional extra link to the neighbour's first child (never crosses: it shares an endpoint)
+  for (let i = 0; i < n - 1; i++) {
+    const last = out[i][out[i].length - 1], first = out[i + 1][0];
+    if (out[i].length === 1 && first === last + 1 && nextFloat(rng) < 0.4) out[i].push(first);
+  }
+  return out;
+}
+
+/** @param {number|string} seed */
+export function generateMap(seed) {
+  const rng = createRng(`map:${seed}`);
+  const total = ACT1.floors + 1;
+  const counts = Array.from({ length: total }, (_, f) => (f === total - 1 ? 1 : 2 + nextInt(rng, 3)));
+  /** @type {MapNode[][]} */
+  const floors = counts.map((c, f) => Array.from({ length: c }, (_, i) => ({ id: `${f + 1}.${i}`, floor: f + 1, index: i, type: /** @type {NodeType} */ ('fight'), next: [] })));
+  for (let f = 0; f < total - 1; f++) {
+    const l = links(counts[f], counts[f + 1], rng);
+    floors[f].forEach((node, i) => { node.next = l[i].map((j) => floors[f + 1][j].id); });
+  }
+  const parents = (/** @type {MapNode} */ n) => (n.floor === 1 ? [] : floors[n.floor - 2].filter((p) => p.next.includes(n.id)));
+  for (const row of floors) for (const node of row) {
+    if (node.floor === total) { node.type = 'boss'; continue; }
+    if (node.floor === 1) { node.type = 'fight'; continue; }
+    if (node.floor === ACT1.floors) { node.type = 'rest'; continue; }
+    const noElite = node.floor <= 2 || parents(node).some((p) => p.type === 'elite');
+    const opts = WEIGHTS.filter(([t]) => !(noElite && t === 'elite'));
+    let r = nextFloat(rng) * opts.reduce((a, [, w]) => a + w, 0);
+    node.type = opts[opts.length - 1][0];
+    for (const [t, w] of opts) { r -= w; if (r < 0) { node.type = t; break; } }
+  }
+  const all = floors.flat();
+  if (!all.some((n) => n.type === 'shop')) {
+    const cand = all.filter((n) => n.floor >= 3 && n.floor < ACT1.floors && (n.type === 'fight' || n.type === 'event'));
+    pick(rng, cand).type = 'shop';
+  }
+  return { floors };
+}
+
+// ---- run state ---------------------------------------------------------------------------------------------------
+
+/**
+ * @typedef {Object} Run
+ * @property {string} seed
+ * @property {import('./rng.js').RngState} rng
+ * @property {{floors: MapNode[][]}} map
+ * @property {string|null} nodeId       the node the player stands on (null before floor 1)
+ * @property {{type: NodeType, id: string, data: any, stage: string}|null} current   what is happening at that node
+ * @property {number} hp
+ * @property {number} gold
+ * @property {string[]} collection
+ * @property {string[]} loadout
+ * @property {Record<string, number>} upgrades
+ * @property {string[]} charms
+ * @property {string[]} bag             commons not yet seen
+ * @property {{fights: number, floors: number, embers: number, goldEarned: number}} stats
+ * @property {null|{won: boolean, embers: number}} over
+ */
+
+/** @param {number|string} seed @returns {Run} */
+export function createRun(seed) {
+  return {
+    seed: String(seed), rng: createRng(`run:${seed}`), map: generateMap(seed), nodeId: null, current: null,
+    hp: TUNING.player.maxHp, gold: 0, collection: [...FIGHTER_START_LOADOUT], loadout: [...FIGHTER_START_LOADOUT], upgrades: {}, charms: [],
+    bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
+  };
+}
+
+/** @param {Run} run */
+export const maxHp = (run) => applyCharmStats({ maxHp: TUNING.player.maxHp, maxGuard: 0, maxStamina: 0, stamina: 0 }, run.charms).maxHp;
+/** @param {Run} run @param {number} n */
+const heal = (run, n) => { run.hp = Math.min(maxHp(run), run.hp + n); };
+/** @param {Run} run @param {string} id */
+export const nodeById = (run, id) => run.map.floors.flat().find((n) => n.id === id);
+
+/** Nodes the player may step to now. @param {Run} run */
+export function availableNodes(run) {
+  if (run.over || run.current) return [];
+  if (run.nodeId === null) return run.map.floors[0];
+  const here = /** @type {MapNode} */ (nodeById(run, run.nodeId));
+  return here.next.map((id) => /** @type {MapNode} */ (nodeById(run, id)));
+}
+
+// ---- rewards -----------------------------------------------------------------------------------------------------
+
+/** @param {Run} run @param {string} id */
+const rarityOf = (id) => FIGHTER_MOVES[id].rarity;
+const MOVE_PRICE = { common: 40, uncommon: 70, rare: 110 };
+
+/**
+ * Up to `n` distinct moves the player does not own, none locked, weighted by rarity.
+ * @param {Run} run @param {number} n @param {{common: number, uncommon: number, rare: number}} w
+ */
+export function rollMoves(run, n, w) {
+  const left = REWARD_POOL.filter((id) => !run.collection.includes(id) && !lockedMoves.has(id));
+  /** @type {string[]} */
+  const out = [];
+  while (out.length < n && left.length) {
+    const weights = left.map((id) => w[/** @type {'common'|'uncommon'|'rare'} */ (rarityOf(id))] || 1);
+    let r = nextFloat(run.rng) * weights.reduce((a, b) => a + b, 0);
+    let k = left.length - 1;
+    for (let i = 0; i < left.length; i++) { r -= weights[i]; if (r < 0) { k = i; break; } }
+    out.push(left[k]);
+    left.splice(k, 1);
+  }
+  return out;
+}
+
+/** Up to `n` distinct charms the player does not own. @param {Run} run @param {number} n */
+export function rollCharms(run, n) {
+  const left = Object.keys(CHARMS).filter((id) => !run.charms.includes(id));
+  /** @type {string[]} */
+  const out = [];
+  while (out.length < n && left.length) out.push(left.splice(nextInt(run.rng, left.length), 1)[0]);
+  return out;
+}
+
+/** Moves the player owns that can still be upgraded. @param {Run} run */
+export const upgradable = (run) => run.collection.filter((id) => FIGHTER_MOVES[id] && (run.upgrades[id] || 0) < (FIGHTER_MOVES[id].upgrades || []).length);
+
+/** @param {Run} run @param {number} lo @param {number} hi */
+function rollGold(run, lo, hi) {
+  const base = lo + nextInt(run.rng, hi - lo + 1);
+  const g = Math.round(base * (run.charms.includes('gildedPurse') ? 1.25 : 1));
+  run.gold += g; run.stats.goldEarned += g;
+  return g;
+}
+
+/** @param {Run} run @param {string} id */
+export function gainMove(run, id) {
+  if (!run.collection.includes(id)) run.collection.push(id);
+  if (run.loadout.length < TUNING.player.loadoutSlots && !run.loadout.includes(id)) run.loadout.push(id);
+}
+
+/** @param {Run} run @param {string} id */
+export function gainCharm(run, id) {
+  if (run.charms.includes(id)) return;
+  const before = maxHp(run);
+  run.charms.push(id);
+  run.hp += maxHp(run) - before;
+}
+
+/** @param {Run} run @param {string} id */
+export function upgradeMove(run, id) {
+  if (!upgradable(run).includes(id)) return false;
+  run.upgrades[id] = (run.upgrades[id] || 0) + 1;
+  return true;
+}
+
+// ---- nodes -------------------------------------------------------------------------------------------------------
+
+/** Next common from the shuffled bag (no repeats until all have appeared). @param {Run} run */
+function nextCommon(run) {
+  if (!run.bag.length) run.bag = [...ACT1.commons];
+  return run.bag.splice(nextInt(run.rng, run.bag.length), 1)[0];
+}
+
+/** Step onto a node and set up what happens there. @param {Run} run @param {string} id */
+export function enterNode(run, id) {
+  if (!availableNodes(run).some((n) => n.id === id)) throw new Error(`cannot enter ${id}`);
+  const node = /** @type {MapNode} */ (nodeById(run, id));
+  run.nodeId = id;
+  run.stats.floors = node.floor;
+  /** @type {any} */
+  let data = {};
+  let stage = 'node';
+  switch (node.type) {
+    case 'fight': data = { enemy: nextCommon(run) }; stage = 'battle'; break;
+    case 'elite': data = { enemy: pick(run.rng, ACT1.elites) }; stage = 'battle'; break;
+    case 'boss': data = { enemy: ACT1.boss }; stage = 'battle'; break;
+    case 'treasure': data = { charms: rollCharms(run, 2) }; stage = 'reward'; break;
+    case 'event': data = { event: pick(run.rng, EVENTS).id, result: null }; break;
+    case 'shop': data = shopStock(run); break;
+    case 'rest': data = { used: false }; break;
+    default: break;
+  }
+  run.current = { type: node.type, id, data, stage };
+  return run.current;
+}
+
+/** @param {Run} run */
+function shopStock(run) {
+  const moves = rollMoves(run, 3, { common: 50, uncommon: 35, rare: 15 }).map((id) => ({ id, price: MOVE_PRICE[/** @type {'common'} */ (rarityOf(id))], sold: false }));
+  const charms = rollCharms(run, 2).map((id) => ({ id, price: CHARMS[id].price, sold: false }));
+  return { moves, charms, upgradeSold: false, healSold: false, forgetSold: false };
+}
+
+/** The battle setup for the current node. @param {Run} run */
+export function battleSetup(run) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  const slots = Object.fromEntries(run.loadout.filter((id) => run.upgrades[id]).map((id) => [id, run.upgrades[id]]));
+  return {
+    seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
+    player: { defId: 'fighter', loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
+    enemy: { defId: cur.data.enemy },
+  };
+}
+
+/**
+ * Record a finished battle: carry HP over, then either end the run or produce the reward.
+ * @param {Run} run @param {{won: boolean, hpLeft: number}} result
+ */
+export function finishBattle(run, result) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  run.hp = Math.max(0, result.hpLeft);
+  if (!result.won) {
+    run.over = { won: false, embers: run.stats.embers + run.stats.floors };
+    run.stats.embers = run.over.embers;
+    cur.stage = 'over';
+    return;
+  }
+  run.stats.fights += 1;
+  const type = cur.type;
+  const embers = type === 'boss' ? 15 : type === 'elite' ? 5 : 2;
+  run.stats.embers += embers;
+  if (cur.data.fromEvent) { if (cur.data.winGold) rollGold(run, cur.data.winGold, cur.data.winGold); cur.stage = 'done'; return; }
+  if (type === 'fight') cur.data = { ...cur.data, gold: rollGold(run, 8, 14), moves: rollMoves(run, 3, { common: 60, uncommon: 32, rare: 8 }) };
+  else if (type === 'elite') cur.data = { ...cur.data, gold: rollGold(run, 20, 30), charms: rollCharms(run, 2), moves: rollMoves(run, 3, { common: 10, uncommon: 60, rare: 30 }) };
+  else {
+    heal(run, Math.ceil(maxHp(run) / 2));
+    const rare = rollMoves(run, 3, { common: 0, uncommon: 0.001, rare: 1 });
+    cur.data = { ...cur.data, charms: rollCharms(run, 2), moves: rare, gold: 0 };
+  }
+  cur.stage = 'reward';
+}
+
+/**
+ * Claim a reward. kind: 'move' (id), 'upgrade' (id), 'gold' (+10 instead), 'charm' (id).
+ * @param {Run} run @param {'move'|'upgrade'|'gold'|'charm'} kind @param {string} [id]
+ */
+export function claim(run, kind, id) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  if (kind === 'move' && id) {
+    if (cur.data.movePicked || !cur.data.moves || !cur.data.moves.includes(id)) return false;
+    gainMove(run, id); cur.data.movePicked = true;
+  } else if (kind === 'upgrade' && id) {
+    if (cur.type !== 'fight' || cur.data.movePicked || !upgradeMove(run, id)) return false;
+    cur.data.movePicked = true;
+  } else if (kind === 'gold') {
+    if (cur.type !== 'fight' || cur.data.movePicked) return false;
+    run.gold += 10; run.stats.goldEarned += 10; cur.data.movePicked = true;
+  } else if (kind === 'charm' && id) {
+    if (!cur.data.charms || !cur.data.charms.includes(id) || cur.data.charmPicked) return false;
+    gainCharm(run, id); cur.data.charmPicked = true;
+  } else return false;
+  return true;
+}
+
+/** Leave the current node: the next map step, or the end of the run after the boss. @param {Run} run */
+export function leaveNode(run) {
+  const cur = run.current;
+  if (!cur) return;
+  if (cur.type === 'boss' && !run.over) run.over = { won: true, embers: run.stats.embers };
+  run.current = null;
+}
+
+// ---- shop, rest, events ------------------------------------------------------------------------------------------
+
+/** @param {Run} run @param {'move'|'charm'} kind @param {string} id */
+export function buy(run, kind, id) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  const list = kind === 'move' ? cur.data.moves : cur.data.charms;
+  const item = list.find((/** @type {any} */ x) => x.id === id);
+  if (!item || item.sold || run.gold < item.price) return false;
+  run.gold -= item.price; item.sold = true;
+  if (kind === 'move') gainMove(run, id); else gainCharm(run, id);
+  return true;
+}
+
+/** @param {Run} run @param {'upgrade'|'heal'|'forget'} service @param {string} [id] */
+export function buyService(run, service, id) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  const d = cur.data;
+  if (service === 'upgrade') { if (d.upgradeSold || run.gold < 60 || !id || !upgradeMove(run, id)) return false; run.gold -= 60; d.upgradeSold = true; return true; }
+  if (service === 'heal') { if (d.healSold || run.gold < 30) return false; run.gold -= 30; d.healSold = true; heal(run, 8); return true; }
+  if (d.forgetSold || run.gold < 50 || !id || !forgetMove(run, id)) return false;
+  run.gold -= 50; d.forgetSold = true;
+  return true;
+}
+
+/** Remove a move from the collection (never the last four). @param {Run} run @param {string} id */
+export function forgetMove(run, id) {
+  if (!run.collection.includes(id) || run.collection.length <= 4) return false;
+  run.collection = run.collection.filter((m) => m !== id);
+  run.loadout = run.loadout.filter((m) => m !== id);
+  if (run.loadout.length === 0) run.loadout.push(run.collection[0]);
+  return true;
+}
+
+/** Edit the loadout (free at a rest, at any time between fights). @param {Run} run @param {string[]} ids */
+export function setLoadout(run, ids) {
+  const uniq = [...new Set(ids)];
+  if (uniq.length < 1 || uniq.length > TUNING.player.loadoutSlots || !uniq.every((id) => run.collection.includes(id))) return false;
+  run.loadout = uniq;
+  return true;
+}
+
+/** Rest: 'heal' (30% max HP), 'upgrade' (id) or 'retrain' (id: the move to drop). @param {Run} run @param {'heal'|'upgrade'|'retrain'} choice @param {string} [id] */
+export function rest(run, choice, id) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  if (cur.data.used) return false;
+  if (choice === 'heal') heal(run, Math.ceil(maxHp(run) * 0.3));
+  else if (choice === 'upgrade') { if (!id || !upgradeMove(run, id)) return false; }
+  else if (!id || !forgetMove(run, id)) return false;
+  cur.data.used = true;
+  return true;
+}
+
+/** Can the player take this event choice? @param {Run} run @param {import('../data/events.js').EventChoice} c */
+export const canChoose = (run, c) => !c.requires || ((c.requires.gold || 0) <= run.gold && (c.requires.hp || 0) <= run.hp);
+
+/** Take an event choice. Returns `{fight}` when it starts a fight. @param {Run} run @param {number} index */
+export function chooseEvent(run, index) {
+  const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
+  const ev = /** @type {import('../data/events.js').GameEvent} */ (EVENTS.find((e) => e.id === cur.data.event));
+  const c = ev.choices[index];
+  if (!c || cur.data.result !== null || !canChoose(run, c)) return null;
+  const o = c.outcome;
+  if (o.gold) { run.gold = Math.max(0, run.gold + o.gold); if (o.gold > 0) run.stats.goldEarned += o.gold; }
+  if (o.hp) { if (o.hp > 0) heal(run, o.hp); else run.hp = Math.max(1, run.hp + o.hp); }
+  if (o.gainMove) {
+    const id = o.gainMove.startsWith('random_')
+      ? rollMoves(run, 1, o.gainMove === 'random_common' ? { common: 1, uncommon: 0, rare: 0 } : { common: 0, uncommon: 1, rare: 0 })[0]
+      : o.gainMove;
+    if (id) gainMove(run, id);
+  }
+  for (let i = 0; i < (o.upgradeRandom || 0); i++) { const up = upgradable(run); if (up.length) upgradeMove(run, pick(run.rng, up)); }
+  if (o.charm) { const id = rollCharms(run, 1)[0]; if (id) gainCharm(run, id); }
+  cur.data.result = c.result;
+  if (o.fight) { cur.type = 'fight'; cur.stage = 'battle'; cur.data = { enemy: o.fight, fromEvent: true, winGold: o.winGold || 0 }; return { fight: o.fight }; }
+  return {};
+}
+
+/** Embers and the end-of-run summary text lines. @param {Run} run */
+export function summary(run) {
+  return [`Floors: ${run.stats.floors}/${ACT1.floors + 1}`, `Fights won: ${run.stats.fights}`, `Gold earned: ${run.stats.goldEarned}`, `Charms: ${run.charms.length}`, `Moves: ${run.collection.length}`, `Embers: ${run.stats.embers}`];
+}
+
+void ENEMIES;
