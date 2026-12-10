@@ -183,7 +183,7 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 
 ## M18 — Interactive stages and ring-outs: done
 - `data/stages.js` (10 stages: Forest Clearing, Ravine Ledge, Old Mill, Rotten Bridge (width 8), Sunken Graveyard, Volcano Rim, Castle Gate, three boss stages), `core/stages.js` (cliff ring-out = instant KO, bosses heavy below 25% HP, breakable walls with 3 HP that become cliffs, pits for 3 damage and knockdown), Grappling Hook charm, AI keeps off cliff edges (`foeNearCliff`/`selfNearCliff` conditions; `reckless` enemies ignore), map nodes show a stage glyph and tooltip, crisp overlay for cliffs, pits, wall cracks and the red edge glow. Tests: `tests/m18.test.js`.
-- Not done: the preview does not yet print a separate RING-OUT banner (the result shows as a normal KO in the preview).
+- Ring-outs appear in the preview summary and as a RING-OUT callout; the cliff edge cell glows red with an "EDGE: KO" label.
 
 ## M19 — The Rival: done
 - Ser Dorian Vale (`data/rival.js`, `core/rival.js`): one Rival node per act (an elite spot, crest glyph on the map), studies your three most-used shared moves from the previous run (class moves are replaced and the card says so), 5 levels stored in the save, 40+ conditional lines, 8 Embers, Rivalry Settled epilogue and Vale's Gambit for every non-card character. Intro card `rivalIntro`. Tests: `tests/m19.test.js`.
@@ -196,3 +196,9 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 ## M21 — Local Versus: done
 - Two players on one computer, best of 3 (`core/versus.js`, `ui/versus.js`, versus mode in `ui/battle.js`): any built character with its starting kit, any normal stage, hidden simultaneous picks with a "Pass to Player N" card, only the actionable player picks otherwise, "what if" opponent preview (queued on a clone only), traps shown face down. Reached from the Hearth's Versus button and the practice menu. Tests: `tests/m21.test.js` (all 25 character pairs play a round).
 - Not done: players cannot choose custom loadouts (starting kits only); the HUD swaps sides with the chooser while the fighters stay put; no replays of versus rounds.
+
+## Final quality pass (after M21)
+- Playthrough bot tests (`tests/playthrough.test.js`): every character at Heat 0 and 10 plays whole runs through the core (maps, fights, rewards, events, rests, bosses, the Rival, the Forge) without errors; a "tough bot" variant reaches Act 3 and the final boss.
+- Browser checks: title screen button no longer wraps to four lines; the Commit button no longer covers the 11th move; cliff edges are clearly marked; first-run tips exist for the Forge Altar, the Rival and cliff stages; the map legend lists the Rival; Daily, Versus, fusion picker and Hearth Heat selector load with no console errors.
+- Comparison notes (Slay the Spire, Into the Breach, Hades, Balatro): telegraphed enemy intent and free previews (Breach) are the core; run-shaping choices every node (StS); permanent Hearth growth and a Heat ladder (Hades); a daily seed with a copyable result (StS/Balatro). All present.
+- Still open: a real new-player playtest, balance numbers after real play, removing the temporary Unlock-everything button, sound and music polish, Duelist/Contestant/Ascendant fusions, and custom loadouts in Versus.
