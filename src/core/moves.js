@@ -13,9 +13,11 @@ import * as Duelist from './duelist.js';
 /** A player-class move by id (ids are unique across classes). Looked up live so tests may add moves. @param {string} id @returns {MoveDef|undefined} */
 /** A card seen as a plain move-like record (for reward screens and lists). @param {string} id */
 const cardLike = (id) => (CARDS[id] ? /** @type {any} */ ({ id, name: CARDS[id].name, text: CARDS[id].text, cost: CARDS[id].cost, rarity: CARDS[id].rarity, startup: 2, active: 1, recovery: 2, hit: null, upgrades: [], tags: [], classId: 'duelist', isCard: true }) : undefined);
-export const playerMove = (id) => FIGHTER_MOVES[id] || /** @type {any} */ (VALES_GAMBIT)[id] || ASCENDANT_MOVES[id] || ROGUE_MOVES[id] || CONTESTANT_MOVES[id] || /** @type {any} */ (WEAPONS)[id] || /** @type {any} */ (DUELIST_MOVES)[id] || cardLike(id);
+const plainMove = (id) => FIGHTER_MOVES[id] || /** @type {any} */ (VALES_GAMBIT)[id] || ASCENDANT_MOVES[id] || ROGUE_MOVES[id] || CONTESTANT_MOVES[id] || /** @type {any} */ (WEAPONS)[id] || /** @type {any} */ (DUELIST_MOVES)[id] || cardLike(id);
+export const playerMove = (/** @type {string} */ id) => (id.startsWith('fz:') ? fusedFromId(id, plainMove) : plainMove(id));
 import { ENEMIES } from '../data/enemies.act1.js';
 import { VALES_GAMBIT } from '../data/rival.js';
+import { fusedFromId } from './fusion.js';
 
 /** @typedef {import('./types.js').MoveDef} MoveDef */
 /** @typedef {import('./types.js').FighterState} FighterState */

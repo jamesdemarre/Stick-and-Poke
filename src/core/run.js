@@ -16,10 +16,11 @@ import { TUNING } from '../data/tuning.js';
 import { bonuses, startingLoadout, createMeta, classOf, cardPool } from './meta.js';
 import { heatMods, heatModsFor, runMods, runPrice, biggestMove } from './heat.js';
 import { makeStage } from './stages.js';
+import { whyNot, traitOf, fuseDef } from './fusion.js';
 import { rivalOf, buildRival, registerRival, RIVAL_EMBERS, RIVAL_MAX_LEVEL, pickLine } from './rival.js';
 import { STAGES, stagesOfAct, bossStageOfAct } from '../data/stages.js';
 
-/** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
+/** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'|'forge'} NodeType */
 /** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[], stage?: string, rival?: boolean}} MapNode */
 
 export const ACT1 = { name: 'The Stone Maze', commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
@@ -28,7 +29,7 @@ export const ACT3 = { name: 'The Obsidian Peaks', commons: ['knight', 'gargoyle'
 export const ACTS = [ACT1, ACT2, ACT3];
 /** The act a run is in (runs saved before Act 2 existed have no `act`). @param {{act?: number}} run */
 export const actOf = (run) => ACTS[(run.act || 1) - 1];
-const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 12], ['event', 18], ['shop', 10], ['rest', 10], ['treasure', 5]]);
+const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 12], ['event', 18], ['shop', 10], ['rest', 10], ['treasure', 5], ['forge', 4]]);
 
 /** Move ids that rewards may offer: everything but the starting kit, and nothing locked (Hearth unlocks arrive in M6). */
 export const lockedMoves = /** @type {Set<string>} */ (new Set());
@@ -282,6 +283,7 @@ export function enterNode(run, id) {
     case 'event': data = { event: pick(run.rng, EVENTS).id, result: null }; break;
     case 'shop': data = shopStock(run); break;
     case 'rest': data = { used: false }; break;
+    case 'forge': data = { used: false, cards: run.classId === 'duelist' }; break;
     default: break;
   }
   run.current = { type: node.type, id, data, stage };
@@ -466,16 +468,49 @@ export function packPick(run, id) {
   return true;
 }
 
-/** @param {Run} run @param {'upgrade'|'heal'|'forget'} service @param {string} [id] */
+/** @param {Run} run @param {'upgrade'|'heal'|'forget'|'fuse'} service @param {string} [id] */
 export function buyService(run, service, id) {
   const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
   const d = cur.data;
   const P = (/** @type {number} */ n) => runPrice(run, n);
   if (service === 'upgrade') { if (d.upgradeSold || run.gold < P(60) || !id || !upgradeMove(run, id)) return false; run.gold -= P(60); d.upgradeSold = true; return true; }
+  if (service === 'fuse') { const [b, dn] = (id || '').split('|'); if (d.fuseSold || run.gold < P(80) || !fuse(run, b, dn)) return false; run.gold -= P(80); d.fuseSold = true; return true; }
   if (service === 'heal') { if (d.healSold || run.gold < P(30)) return false; run.gold -= P(30); d.healSold = true; heal(run, 8); return true; }
   if (d.forgetSold || run.gold < P(50) || !id || !forgetMove(run, id)) return false;
   run.gold -= P(50); d.forgetSold = true;
   return true;
+}
+
+/** Moves that can be the base of a fusion (strikes with a hit). @param {Run} run */
+export const fuseBases = (run) => run.classId === 'duelist' ? [] : run.collection.filter((id) => { const m = playerMove(id); return !!m && m.kind === 'strike' && !!m.hit && !id.startsWith('fz:'); });
+/** Moves that can donate (they have a trait to give). @param {Run} run @param {string} baseId */
+export const fuseDonors = (run, baseId) => run.collection.filter((id) => id !== baseId && !id.startsWith('fz:') && traitOf(id) && !whyNot(playerMove(baseId), id));
+
+/**
+ * Fuse two owned moves: both are consumed, the fused move is added (and carried if either was). Returns the new id or null.
+ * @param {Run} run @param {string} baseId @param {string} donorId
+ */
+export function fuse(run, baseId, donorId) {
+  if (baseId === donorId || !run.collection.includes(baseId) || !run.collection.includes(donorId)) return null;
+  const b = playerMove(baseId), d = playerMove(donorId);
+  if (!b || !d || whyNot(b, donorId)) return null;
+  const id = fuseDef(b, d).id;
+  const carried = run.loadout.includes(baseId) || run.loadout.includes(donorId);
+  run.upgrades[id] = Math.max(run.upgrades[baseId] || 0, run.upgrades[donorId] || 0);
+  run.collection = run.collection.filter((x) => x !== baseId && x !== donorId); run.collection.push(id);
+  run.loadout = run.loadout.filter((x) => x !== baseId && x !== donorId); if (carried) run.loadout.push(id);
+  delete run.upgrades[baseId]; delete run.upgrades[donorId];
+  (/** @type {any} */ (run).fusedList ||= []).push(id);
+  return id;
+}
+
+/** The forge altar: one free fusion. @param {Run} run @param {string} b @param {string} d */
+export function forgeFuse(run, b, d) {
+  const cur = /** @type {any} */ (run.current);
+  if (!cur || cur.type !== 'forge' || cur.data.used) return null;
+  const id = fuse(run, b, d);
+  if (id) cur.data.used = true;
+  return id;
 }
 
 /** Remove a move from the collection (never the last four). @param {Run} run @param {string} id */

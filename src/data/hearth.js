@@ -22,6 +22,7 @@ export const UPGRADES = [
   { id: 'slots', building: 'table', name: 'Deeper Satchel', text: 'Carry +1 more move into each fight, per level (up to 10).', costs: [40, 90] },
   { id: 'restHeal', building: 'table', name: 'Better Bedrolls', text: 'Resting at a campfire on the map heals 10% more.', costs: [30] },
   { id: 'extraOption', building: 'table', name: "Strategist's Eye", text: 'Reward screens offer one more move to pick from.', costs: [50] },
+  { id: 'fusionCodex', building: 'smith', name: 'Fusion Codex', text: 'Records every move fusion you discover in the Chronicle. Discovered fusions can then appear as rare rewards.', costs: [20] },
   { id: 'qmCharm', building: 'quartermaster', name: 'Starting Charm', text: 'Start each run with a charm (a passive bonus). You pick 1 of 2.', costs: [45] },
   { id: 'qmGold', building: 'quartermaster', name: 'Travel Purse', text: 'Start each run with 25 gold to spend at shops.', costs: [20] },
 ];

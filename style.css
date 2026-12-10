@@ -341,3 +341,5 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 
 /* stage glyph on map nodes */
 .mnode .sg { position: absolute; right: -0.2cqw; bottom: -0.3cqw; font-size: 1cqw; font-style: normal; color: #7a2a1a; }
+.mnode.t-forge { color: #6a2a8a; }
+.fuse-preview { margin: 1cqw 0; }

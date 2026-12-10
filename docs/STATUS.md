@@ -188,3 +188,7 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 ## M19 — The Rival: done
 - Ser Dorian Vale (`data/rival.js`, `core/rival.js`): one Rival node per act (an elite spot, crest glyph on the map), studies your three most-used shared moves from the previous run (class moves are replaced and the card says so), 5 levels stored in the save, 40+ conditional lines, 8 Embers, Rivalry Settled epilogue and Vale's Gambit for every non-card character. Intro card `rivalIntro`. Tests: `tests/m19.test.js`.
 - Simplifications: Cape Flourish is a plain parry (no push); the epilogue is a text panel rather than a rendered close-up; Duelist does not receive Vale's Gambit (no loadout).
+
+## M20 — Move fusion: done
+- `data/fusionTraits.js` (8 traits), `core/fusion.js` (fused ids `fz:<base>:<donor>` rebuilt from the id alone, so they work in battles, saves and replays), Forge Altar map node (weight 4, one free fusion), shop Fusion service (80 gold), full result card before confirming, Hearth Fusion Codex (20 Embers) listing discoveries in the Chronicle. Tests: `tests/m20.test.js`.
+- Not done: no ghost demo on the fusion screen (the result card shows full stats); Duelist cards, Ascendant energy moves and Contestant weapons do not fuse (the altar says so); "discovered fusions appear as rewards" is not wired.

@@ -51,8 +51,8 @@ export function resumeRun(router) {
   else router.show(run.current ? 'node' : 'map');
 }
 
-const NODE_LABEL = { fight: 'Fight', elite: 'Elite / Rival', event: 'Event', shop: 'Shop', rest: 'Rest', treasure: 'Treasure', boss: 'Boss' };
-const NODE_GLYPH = { fight: '⚔', elite: '☠', event: '?', shop: '$', rest: '♨', treasure: '✦', boss: '♛' };
+const NODE_LABEL = { forge: 'Forge Altar', fight: 'Fight', elite: 'Elite / Rival', event: 'Event', shop: 'Shop', rest: 'Rest', treasure: 'Treasure', boss: 'Boss' };
+const NODE_GLYPH = { forge: '⚒', fight: '⚔', elite: '☠', event: '?', shop: '$', rest: '♨', treasure: '✦', boss: '♛' };
 const RARITY_CLASS = { common: 'r-common', uncommon: 'r-uncommon', rare: 'r-rare' };
 
 /** @param {string} s */
@@ -81,6 +81,7 @@ function topBar(r) {
 /** @type {import('./router.js').ScreenFactory} */
 import { tipHtml, bindTips } from './guide.js';
 import { EPILOGUE } from '../data/rival.js';
+import { fuseDef } from '../core/fusion.js';
 import { RIVAL_EMBERS, CONFUSED_TEXT } from '../core/rival.js';
 import { finishDaily, dailyConfig, dailyMeta, resultOf, shareText } from '../core/daily.js';
 import { runPrice } from '../core/heat.js';
@@ -172,8 +173,10 @@ export function createNode(router) {
   const cur = /** @type {NonNullable<R.Run['current']>} */ (r.current);
   const el = document.createElement('div');
   el.className = 'run-screen node-screen';
-  /** @type {null|'upgrade'|'forget'|'retrain'|'svc-upgrade'|'svc-forget'} */
+  /** @type {null|'upgrade'|'forget'|'retrain'|'svc-upgrade'|'svc-forget'|'fuse-base'|'fuse-donor'|'fuse-confirm'} */
   let picking = null;
+  let fuseBase = '';
+  let fuseDonor = '';
   const redraw = () => { el.innerHTML = body(); };
   bindTips(el);
   const tipFor = () => (cur.stage === 'reward' ? 'reward' : cur.type === 'shop' ? 'shop' : cur.type === 'rest' ? 'rest' : cur.type === 'event' ? 'event' : '');
@@ -198,8 +201,23 @@ export function createNode(router) {
     if (cur.stage === 'done') return `${bar}<div class="panel-box window"><h2>Victory</h2><button class="btn" data-act="leave" type="button">Continue</button></div>`;
     if (cur.type === 'shop') return bar + shopBody();
     if (cur.type === 'rest') return bar + restBody();
+    if (cur.type === 'forge') return bar + forgeBody();
     if (cur.type === 'event') return bar + eventBody();
     return bar;
+  }
+
+  /** The fusion picker: base, then donor, then the full card before you confirm. @param {string} confirmLabel */
+  function fuseBody(confirmLabel) {
+    if (picking === 'fuse-base') return `<div class="panel-box window"><h2>Fuse: pick the base move</h2><p class="c-text">The base keeps its shape. It gains one trait from the donor. Both moves are used up.</p>${chooser(R.fuseBases(r), 'Base')}</div>`;
+    if (picking === 'fuse-donor') return `<div class="panel-box window"><h2>Fuse: pick the donor</h2><p class="c-text">Only moves that can give this base a trait are shown.</p>${R.fuseDonors(r, fuseBase).length ? chooser(R.fuseDonors(r, fuseBase), 'Donor') : '<p>No move in your kit can donate to this base.</p><button class="btn small" data-act="cancel" type="button">Back</button>'}</div>`;
+    const f = fuseDef(FIGHTER_MOVES[fuseBase], FIGHTER_MOVES[fuseDonor]);
+    return `<div class="panel-box window"><h2>Result</h2><div class="fuse-preview">${moveCard(f.id, Math.max(r.upgrades[fuseBase] || 0, r.upgrades[fuseDonor] || 0))}</div><p class="c-text">Costs 1 more stamina and starts 1 tick slower than ${esc(FIGHTER_MOVES[fuseBase].name)}. ${esc(FIGHTER_MOVES[fuseBase].name)} and ${esc(FIGHTER_MOVES[fuseDonor].name)} are used up.</p><button class="btn big" data-act="fuse-go" type="button">${confirmLabel}</button> <button class="btn small" data-act="cancel" type="button">Cancel</button></div>`;
+  }
+
+  function forgeBody() {
+    const d = cur.data;
+    if (picking && picking.startsWith('fuse')) return fuseBody('Fuse them');
+    return `<div class="panel-box window"><h2>The Forge Altar</h2><p>An old altar hums. It can fuse two of your moves into one stronger, slower, costlier hybrid, once, for free.</p>${d.cards ? '<p class="c-text">Cards will not take the heat. The altar has nothing for you.</p>' : d.used ? '<p>The altar is cold now.</p>' : R.fuseBases(r).length ? '<button class="btn big" data-act="fuse" type="button">Fuse two moves</button>' : '<p>You carry nothing it can work with.</p>'}<button class="btn" data-act="leave" type="button">Leave</button></div>`;
   }
 
   function rewardBody() {
@@ -228,6 +246,7 @@ export function createNode(router) {
   function shopBody() {
     const d = cur.data;
     if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (${runPrice(r, 60)} gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
+    if (picking && picking.startsWith('fuse')) return fuseBody('Fuse them (80 gold)');
     if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (${runPrice(r, 50)} gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
     const item = (/** @type {'move'|'charm'|'offer'} */ kind, /** @type {any} */ it) => {
       const btn = it.sold ? '<span class="sold">Sold</span>' : `<button class="btn small" data-buy="${kind}:${it.id}" type="button" ${r.gold >= it.price ? '' : 'disabled'}>Buy ${it.price}</button>`;
@@ -239,7 +258,7 @@ export function createNode(router) {
     return `<div class="panel-box window"><h2>The Shop</h2><p class="c-text">Everything here costs gold. Buy what helps and leave when you are done; nothing is required.</p><h3>${r.classId === 'duelist' ? 'Cards for sale' : 'Moves for sale (added to your kit)'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
       <h3>Charms (passive bonuses)</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
       ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
-      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', runPrice(r, 60), !!d.packSold, 'pack') : svc('Upgrade a move', runPrice(r, 60), d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', runPrice(r, 30), d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', runPrice(r, 50), d.forgetSold, 'forget')}</div>
+      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', runPrice(r, 60), !!d.packSold, 'pack') : svc('Upgrade a move', runPrice(r, 60), d.upgradeSold, 'upgrade')}${r.classId === 'duelist' ? '' : svc('Fuse two moves', runPrice(r, 80), !!d.fuseSold, 'fuse')}${svc('Heal 8 HP', runPrice(r, 30), d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', runPrice(r, 50), d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }
 
@@ -269,6 +288,8 @@ export function createNode(router) {
       R.claim(r, /** @type {any} */ (kind), id || undefined);
     } else if (ds.act === 'leave') { leave(router); return; }
     else if (ds.act === 'cancel') picking = null;
+    else if (ds.act === 'fuse' || ds.svc === 'fuse') { picking = 'fuse-base'; }
+    else if (ds.act === 'fuse-go') { if (cur.type === 'forge') R.forgeFuse(r, fuseBase, fuseDonor); else R.buyService(r, 'fuse', `${fuseBase}|${fuseDonor}`); picking = null; }
     else if (ds.act === 'upgrade') picking = 'upgrade';
     else if (ds.act === 'retrain') picking = 'retrain';
     else if (ds.act === 'heal') R.rest(r, 'heal');
@@ -276,6 +297,8 @@ export function createNode(router) {
       const id = ds.load;
       const next = r.loadout.includes(id) ? r.loadout.filter((m) => m !== id) : [...r.loadout, id];
       R.setLoadout(r, next);
+    } else if (ds.pick && picking === 'fuse-base') { fuseBase = ds.pick; picking = R.fuseDonors(r, fuseBase).length ? 'fuse-donor' : 'fuse-donor';
+    } else if (ds.pick && picking === 'fuse-donor') { fuseDonor = ds.pick; picking = 'fuse-confirm';
     } else if (ds.pick) {
       const id = ds.pick;
       if (cur.type === 'shop') { R.buyService(r, picking === 'svc-upgrade' ? 'upgrade' : 'forget', id); picking = null; }

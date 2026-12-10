@@ -222,6 +222,7 @@ export function bankRun(m, run) {
   for (const a of /** @type {any} */ (run).achievements || []) { m.achievements = m.achievements || {}; m.achievements[a] = (m.achievements[a] || 0) + 1; }
   { const rr = /** @type {any} */ (run).rival; if (rr) { const mr = rivalOf(m); mr.level = Math.max(mr.level, rr.level); mr.wins = Math.max(mr.wins, rr.wins); mr.last = rr.last || mr.last; if (/** @type {any} */ (run).settledRival) mr.settled = true;
     const st = studyMoves(/** @type {any} */ (run).moveUse || {}, /** @type {any} */ (run).classId || 'fighter'); mr.studied = st.moves; mr.confused = st.confused; mr.killedBy = run.over.won ? mr.killedBy : (/** @type {any} */ (run).lastFoe || null); mr.lastClass = /** @type {any} */ (run).classId || null; mr.lastHeat = /** @type {any} */ (run).heat || 0; } }
+  if (/** @type {any} */ (run).fusedList && /** @type {any} */ (m.upgrades).fusionCodex) { const fl = /** @type {any} */ (m).fusions ||= []; for (const id of /** @type {any} */ (run).fusedList) if (!fl.includes(id)) fl.push(id); }
   m.stats.runs += 1;
   m.stats.embersEarned += gain;
   m.stats.fights += run.stats.fights;
