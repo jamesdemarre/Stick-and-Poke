@@ -2,6 +2,8 @@
 // Act 1 enemies (spec 6.3). M1 ships the Goblin Cutpurse; the rest come in M3.
 
 import { FIGHTER_MOVES } from './moves.fighter.js';
+import { ACT2_ENEMIES } from './enemies.act2.js';
+import { ACT3_ENEMIES } from './enemies.act3.js';
 
 /** @typedef {import('../core/types.js').EnemyDef} EnemyDef */
 
@@ -83,6 +85,7 @@ export const ENEMIES = {
   hexAcolyte: {
     id: 'hexAcolyte', name: 'Hex Acolyte', title: 'Acolyte', hp: 14, guard: 4, act: 2, tier: 'common',
     flavor: 'It prefers to hurt you from across the room.',
+    lesson: 'It throws slow bolts from range. Close the distance, parry the bolt, or step aside.',
     moves: [
       em({ id: 'hexBolt', name: 'Hex Bolt', text: 'A slow bolt. Block it, parry it, or step aside.', startup: 3, active: 1, recovery: 4, tags: ['projectile'], projectile: { speed: 2, life: 5 },
         hit: hit([1, 10], 'mid', 3, 1, 3, 2, 0) }),
@@ -171,3 +174,6 @@ export const ENEMIES = {
     embers: 2, gold: 3,
   },
 };
+
+// Every enemy of every act lives in this one registry.
+Object.assign(ENEMIES, ACT2_ENEMIES, ACT3_ENEMIES);

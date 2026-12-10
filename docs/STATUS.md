@@ -80,3 +80,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Saving: after every step of a run, and at every decision point in a battle, so a reload resumes exactly. Abandoning a run counts as a defeat and banks Embers.
 - Tests 16 and 17 plus Hearth, Weaponsmith, bonus and storage tests (99 in total).
 - Not done: the per-character upgrade tracks at the Shrine (no other characters yet), the "Readable text" setting, and the Chronicle shows only enemy stats from the data, not full move frame bars.
+
+## M7 — Acts 2 and 3: done
+- Hazard cells in the engine (`state.hazards`, `owner`, `harms`), created by moves (`hazard` field), drawn with countdowns, shown in the intent before the move starts and in ghost previews. Teleport moves (`teleport: 'behindFoe'`) show their landing cell.
+- Act 2 (Drowned Fens): Fen Harpy, Hex Acolyte, Bog Mummy, Lantern Wisp (elite, a single teleporting wisp, the spec's fallback), the Witch-Queen (poison pools, warp strikes, a phase). Act 3 (Obsidian Peaks): Knight of Ash, Gargoyle (Stone Form), Fire Imp, Iron Golem (elite), the Ember Wyrm (breath with safe cells, tail sweep, wing gust, a phase).
+- Runs now have three acts: each boss opens the next act's map; only the Wyrm ends the run in victory. Stage themes for each act (swamp with dead trees and a green moon; volcano and castle).
+- 5 more charms (17 total): Ember Heart, Ashen Cloak, Bloodstone, Iron-Shod Boots, Tallow Candle.
+- Tests: hazards, teleports, Stone Form, armor, fuzz of every enemy, 3-act run flow, Act 2/3 map constraints (116 in total).
+- Not done: the Wisp is single, not a pair. Numbers are first drafts for M8 to tune. "Winnable by a skilled player" is not yet shown by a bot.

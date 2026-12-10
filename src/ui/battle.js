@@ -32,7 +32,8 @@ export function createBattleScreen(router, params) {
   const puzzle = P.puzzle || null;
   const AI = puzzle ? { ai: scriptAi(puzzle) } : AI_OPTS;
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
-  const view = new ArenaView(canvas);
+  const stageId = (P.setup && P.setup.stage && P.setup.stage.id) || (P.resume && P.resume.stage && P.resume.stage.id) || `act${(ENEMIES[P.enemy] && ENEMIES[P.enemy].act) || 1}`;
+  const view = new ArenaView(canvas, 12, stageId);
   const reduceMotion = reduceMotionSetting();
 
   let state = fresh();
@@ -420,7 +421,16 @@ export function createBattleScreen(router, params) {
       if (ig) ghosts.push(ig);
     }
     const projs = anim ? (anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)].projectiles || []) : (pv && pv.frames.length ? pv.frames[Math.min(scrub, pv.frames.length - 1)].projectiles : snapshotState(state).projectiles);
-    view.draw({ figures, ghosts, dangerCells: intent, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
+    /** @type {{cell:number, kind:string, in:number, planned?: boolean}[]} */
+    const hz = [];
+    const addHz = (/** @type {any[]} */ list, /** @type {number} */ tick) => { for (const h of list) for (const c of h.cells) hz.push({ cell: c, kind: h.kind, in: h.activeOnTick - tick }); };
+    if (anim) { const fr = anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)]; addHz(fr.hazards || [], fr.tick); }
+    else if (pv && pv.frames.length) { const fr = pv.frames[Math.min(scrub, pv.frames.length - 1)]; addHz(fr.hazards || [], fr.tick); }
+    else if (!finished()) {
+      addHz(state.hazards || [], state.tick);
+      for (const h of describeIntent(state).hazards) for (const c of h.cells) hz.push({ cell: c, kind: h.kind, in: h.activeIn, planned: true });
+    }
+    view.draw({ figures, ghosts, dangerCells: intent, hazards: hz, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
     flashEl.style.opacity = flash > 0 ? '0.55' : '0';
     raf = requestAnimationFrame(frame);
   }

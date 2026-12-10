@@ -62,7 +62,7 @@ export function createBattle(setup) {
   return {
     tick: 0, turn: 0, mode: setup.mode || 'single', rng: createRng(setup.seed), stage,
     fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
-    projectiles: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
+    projectiles: [], hazards: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
   };
 }
 

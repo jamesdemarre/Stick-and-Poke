@@ -12,7 +12,12 @@ import { bonuses, startingLoadout, createMeta } from './meta.js';
 /** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
 /** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[]}} MapNode */
 
-export const ACT1 = { commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
+export const ACT1 = { name: 'The Stone Maze', commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
+export const ACT2 = { name: 'The Drowned Fens', commons: ['harpy', 'hexAcolyte', 'bogMummy'], elites: ['wisp'], boss: 'witchQueen', floors: 7 };
+export const ACT3 = { name: 'The Obsidian Peaks', commons: ['knight', 'gargoyle', 'imp'], elites: ['golem'], boss: 'wyrm', floors: 7 };
+export const ACTS = [ACT1, ACT2, ACT3];
+/** The act a run is in (runs saved before Act 2 existed have no `act`). @param {{act?: number}} run */
+export const actOf = (run) => ACTS[(run.act || 1) - 1];
 const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 12], ['event', 18], ['shop', 10], ['rest', 10], ['treasure', 5]]);
 
 /** Move ids that rewards may offer: everything but the starting kit, and nothing locked (Hearth unlocks arrive in M6). */
@@ -50,9 +55,9 @@ function links(n, m, rng) {
   return out;
 }
 
-/** @param {number|string} seed */
-export function generateMap(seed) {
-  const rng = createRng(`map:${seed}`);
+/** @param {number|string} seed @param {number} [act] 1-3 */
+export function generateMap(seed, act = 1) {
+  const rng = createRng(act === 1 ? `map:${seed}` : `map:${seed}:act${act}`);
   const total = ACT1.floors + 1;
   const counts = Array.from({ length: total }, (_, f) => (f === total - 1 ? 1 : 2 + nextInt(rng, 3)));
   /** @type {MapNode[][]} */
@@ -103,6 +108,8 @@ export function generateMap(seed) {
  * @property {string[]} killed        enemy ids beaten this run
  * @property {string[]} seen          enemy ids met this run
  * @property {boolean} [banked]
+ * @property {number} act            1-3
+ * @property {number} [actCleared]   set for one map screen after a boss falls and the next act begins
  * @property {any} [battle]           the battle in progress, saved at each decision point
  */
 
@@ -116,7 +123,7 @@ export function createRun(seed, meta = createMeta()) {
     hp: b.hp, gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
     bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
     base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: b.restPct, extraOption: b.extraOption },
-    locked: b.locked, killed: [], seen: [],
+    locked: b.locked, killed: [], seen: [], act: 1,
   };
   if (b.startCharm) {
     const commons = Object.keys(CHARMS).filter((id) => CHARMS[id].rarity === 'common');
@@ -220,7 +227,7 @@ export function upgradeMove(run, id) {
 
 /** Next common from the shuffled bag (no repeats until all have appeared). @param {Run} run */
 function nextCommon(run) {
-  if (!run.bag.length) run.bag = [...ACT1.commons];
+  if (!run.bag.length) run.bag = [...actOf(run).commons];
   return run.bag.splice(nextInt(run.rng, run.bag.length), 1)[0];
 }
 
@@ -229,14 +236,15 @@ export function enterNode(run, id) {
   if (!availableNodes(run).some((n) => n.id === id)) throw new Error(`cannot enter ${id}`);
   const node = /** @type {MapNode} */ (nodeById(run, id));
   run.nodeId = id;
-  run.stats.floors = node.floor;
+  run.stats.floors = node.floor + ((run.act || 1) - 1) * (ACT1.floors + 1);
+  run.actCleared = 0;
   /** @type {any} */
   let data = {};
   let stage = 'node';
   switch (node.type) {
     case 'fight': data = { enemy: nextCommon(run) }; stage = 'battle'; break;
-    case 'elite': data = { enemy: pick(run.rng, ACT1.elites) }; stage = 'battle'; break;
-    case 'boss': data = { enemy: ACT1.boss }; stage = 'battle'; break;
+    case 'elite': data = { enemy: pick(run.rng, actOf(run).elites) }; stage = 'battle'; break;
+    case 'boss': data = { enemy: actOf(run).boss }; stage = 'battle'; break;
     case 'treasure': data = { charms: rollCharms(run, 2) }; stage = 'reward'; break;
     case 'event': data = { event: pick(run.rng, EVENTS).id, result: null }; break;
     case 'shop': data = shopStock(run); break;
@@ -263,6 +271,7 @@ export function battleSetup(run) {
     seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
     player: { defId: 'fighter', hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
     enemy: { defId: cur.data.enemy },
+    stage: { ...TUNING.defaultStage, id: `act${run.act || 1}` },
   };
 }
 
@@ -283,11 +292,12 @@ export function finishBattle(run, result) {
   if (!run.killed.includes(cur.data.enemy)) run.killed.push(cur.data.enemy);
   const type = cur.type;
   const embers = type === 'boss' ? 15 : type === 'elite' ? 5 : 2;
+  const goldK = 1 + 0.35 * ((run.act || 1) - 1);
   run.stats.embers += embers;
   if (cur.data.fromEvent) { if (cur.data.winGold) rollGold(run, cur.data.winGold, cur.data.winGold); cur.stage = 'done'; return; }
   const n = 3 + run.base.extraOption;
-  if (type === 'fight') cur.data = { ...cur.data, gold: rollGold(run, 8, 14), moves: rollMoves(run, n, { common: 60, uncommon: 32, rare: 8 }) };
-  else if (type === 'elite') cur.data = { ...cur.data, gold: rollGold(run, 20, 30), charms: rollCharms(run, 2), moves: rollMoves(run, n, { common: 10, uncommon: 60, rare: 30 }) };
+  if (type === 'fight') cur.data = { ...cur.data, gold: rollGold(run, Math.round(8 * goldK), Math.round(14 * goldK)), moves: rollMoves(run, n, { common: 60, uncommon: 32, rare: 8 }) };
+  else if (type === 'elite') cur.data = { ...cur.data, gold: rollGold(run, Math.round(20 * goldK), Math.round(30 * goldK)), charms: rollCharms(run, 2), moves: rollMoves(run, n, { common: 10, uncommon: 60, rare: 30 }) };
   else {
     heal(run, Math.ceil(maxHp(run) / 2));
     const rare = rollMoves(run, n, { common: 0, uncommon: 0.001, rare: 1 });
@@ -322,7 +332,15 @@ export function claim(run, kind, id) {
 export function leaveNode(run) {
   const cur = run.current;
   if (!cur) return;
-  if (cur.type === 'boss' && !run.over) run.over = { won: true, embers: run.stats.embers };
+  if (cur.type === 'boss' && !run.over) {
+    if ((run.act || 1) < ACTS.length) {
+      run.actCleared = run.act || 1;
+      run.act = (run.act || 1) + 1;
+      run.map = generateMap(run.seed, run.act);
+      run.nodeId = null;
+      run.bag = [];
+    } else run.over = { won: true, embers: run.stats.embers };
+  }
   run.current = null;
 }
 
@@ -405,7 +423,7 @@ export function chooseEvent(run, index) {
 
 /** Embers and the end-of-run summary text lines. @param {Run} run */
 export function summary(run) {
-  return [`Floors: ${run.stats.floors}/${ACT1.floors + 1}`, `Fights won: ${run.stats.fights}`, `Gold earned: ${run.stats.goldEarned}`, `Charms: ${run.charms.length}`, `Moves: ${run.collection.length}`, `Embers: ${run.stats.embers}`];
+  return [`Floors: ${run.stats.floors}/${(ACT1.floors + 1) * ACTS.length}`, `Fights won: ${run.stats.fights}`, `Gold earned: ${run.stats.goldEarned}`, `Charms: ${run.charms.length}`, `Moves: ${run.collection.length}`, `Embers: ${run.stats.embers}`];
 }
 
 void ENEMIES;

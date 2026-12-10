@@ -6,7 +6,7 @@ import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
 import { buildBattleStage, renderBattleWorld } from './background.js';
 import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK } from './fighterDraw.js';
-import { drawDangerCells, drawCellNumbers } from './telegraph.js';
+import { drawDangerCells, drawCellNumbers, drawHazards } from './telegraph.js';
 import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { hex } from './gfx3d.js';
@@ -25,13 +25,13 @@ const TINT = { player: [60, 190, 205], enemy: [230, 70, 70] };
 
 export class ArenaView {
   /** @param {HTMLCanvasElement} canvas @param {number} [width] */
-  constructor(canvas, width = 12) {
+  constructor(canvas, width = 12, stageId = 'act1') {
     this.ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     this.width = width;
     this.world = new LowResScreen(LOW_RES.w, LOW_RES.h);
     this.hero = new LowResScreen(LOGICAL_W, LOGICAL_H, { clean: true });
     this.camHi = battleCamera(LOGICAL_W, LOGICAL_H);
-    renderBattleWorld(this.world, buildBattleStage(width));
+    renderBattleWorld(this.world, buildBattleStage(width, stageId), stageId);
     /** @param {number} c */
     this.cellQuad = (c) => projectCell(this.camHi, c, 0.62, LOGICAL_W);
   }
@@ -46,6 +46,7 @@ export class ArenaView {
    *   figures: FigureView[],
    *   ghosts?: {figure: FigureView, who: 'player'|'enemy'}[],
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
+   *   hazards?: {cell:number, kind:string, in:number, planned?: boolean}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
    *   projectiles?: {pos: number, dir: number}[],
@@ -63,6 +64,7 @@ export class ArenaView {
     if (v.shake) { const o = shakeOffset(v.shake.power, v.shake.age, v.shake.life); ctx.translate(o.x, o.y); }
     this.world.present(ctx, LOGICAL_W, LOGICAL_H);
     if (v.dangerCells && v.dangerCells.length) drawDangerCells(ctx, this.cellQuad, v.dangerCells);
+    if (v.hazards && v.hazards.length) drawHazards(ctx, this.cellQuad, v.hazards, t);
     drawCellNumbers(ctx, this.cellQuad, this.width);
 
     const hero = this.hero;

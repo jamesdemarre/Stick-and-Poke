@@ -85,7 +85,7 @@ export function createMap(router) {
     const here = r.nodeId === n.id;
     return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${NODE_LABEL[n.type]}${n.type === 'fight' ? ': ' + R.ACT1.commons.map((c) => ENEMIES[c].name).join(', ') : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${NODE_GLYPH[n.type]}</button>`;
   }).join('');
-  el.innerHTML = `${topBar(r)}<div class="map-title">Act 1: The Stone Maze</div>
+  el.innerHTML = `${topBar(r)}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
     <div class="map-paper"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="map-lines">${lines}</svg>${nodes}</div>
     <div class="map-legend">${Object.entries(NODE_LABEL).map(([t, l]) => `<span><b class="lg t-${t}">${NODE_GLYPH[/** @type {'fight'} */ (t)]}</b> ${l}</span>`).join('')}</div>
     <button class="btn small abandon" type="button">Abandon run</button>`;
@@ -252,8 +252,8 @@ export function createRunEnd(router) {
   const el = document.createElement('div');
   el.className = 'run-screen node-screen';
   const won = !!(r.over && r.over.won);
-  el.innerHTML = `<div class="panel-box window"><h2 class="${won ? 'win' : 'lose'}">${won ? 'ACT 1 CLEARED' : 'YOU FELL'}</h2>
-    <p>${won ? 'The Horned Warden lies still, and the way out of the maze stands open.' : 'The maze keeps what it takes.'}</p>
+  el.innerHTML = `<div class="panel-box window"><h2 class="${won ? 'win' : 'lose'}">${won ? 'THE EMBER WYRM FALLS' : 'YOU FELL'}</h2>
+    <p>${won ? 'The mountain goes quiet. For the first time in an age, the way out is open.' : 'The road keeps what it takes.'}</p>
     <ul class="stats">${R.summary(r).map((l) => `<li>${l}</li>`).join('')}</ul>
     <p>Embers banked: ${r.over ? r.over.embers : 0} (plus any first-kill bonuses). Total: ${app.save.meta.embers}.</p>
     <button class="btn" data-act="again" type="button">New run</button><button class="btn" data-act="menu" type="button">Back to the Hearth</button></div>`;

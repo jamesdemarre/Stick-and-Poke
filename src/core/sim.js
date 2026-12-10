@@ -100,6 +100,32 @@ export function commitChoice(s, fighterId, moveId, params = {}) {
   return { ok: true };
 }
 
+/** Where a teleporting move would put its user, or null if it cannot go. @param {BattleState} s @param {FighterState} f @param {{teleport?: string}} ex */
+export function teleportDest(s, f, ex) {
+  if (ex.teleport !== 'behindFoe') return null;
+  const foe = foeOf(s, f);
+  const dest = foe.pos + (foe.pos >= f.pos ? 1 : -1);
+  return dest >= 0 && dest <= s.stage.width - 1 && dest !== foe.pos ? dest : null;
+}
+
+/**
+ * The cells and timing of the hazard a move creates, as it would be made right now (also used by the intent display).
+ * Cell spec: {base: 'foe'|'self', offsets: [..]} or {all: true, safe: {base, offsets}} (every cell but the safe ones).
+ * @param {BattleState} s @param {FighterState} f @param {any} spec @returns {import('./types.js').Hazard}
+ */
+export function makeHazard(s, f, spec) {
+  const foe = foeOf(s, f);
+  const c = spec.cells;
+  const at = (/** @type {string} */ base) => (base === 'self' ? f.pos : foe.pos);
+  /** @type {number[]} */
+  let cells;
+  if (c.all) {
+    const safe = new Set((c.safe.offsets).map((/** @type {number} */ o) => at(c.safe.base) + o));
+    cells = Array.from({ length: s.stage.width }, (_, i) => i).filter((i) => !safe.has(i) && i !== f.pos);
+  } else cells = c.offsets.map((/** @type {number} */ o) => at(c.base) + o).filter((/** @type {number} */ i) => i >= 0 && i < s.stage.width);
+  return { cells, kind: spec.kind, damage: spec.damage, activeOnTick: s.tick + spec.delay, lasts: spec.lasts || 1, ownerId: f.id, harms: spec.harms || 'all' };
+}
+
 /** @param {BattleState} s @param {FighterState} f */
 function startAction(s, f) {
   const q = /** @type {NonNullable<FighterState['queued']>} */ (f.queued);
@@ -110,6 +136,9 @@ function startAction(s, f) {
   f.lastMoveId = q.moveId;
   if (ex.airTicks) f.airTicks = ex.airTicks;
   if (ex.empower) f.statuses.empowered = ex.empower;
+  const dest = teleportDest(s, f, ex);
+  if (dest !== null) f.pos = dest;
+  if (ex.hazard) (s.hazards ||= []).push(makeHazard(s, f, ex.hazard));
   refreshPosture(f);
 }
 
@@ -313,7 +342,7 @@ function resolveHits(s, hits, events) {
           d.wallSplatUsed = true;
           const bounce = ex.tags.includes('wallBounce');
           if (d.stun.kind === 'hit') d.stun.ticksLeft += bounce ? TUNING.wallBounceHitstun : TUNING.wallSplatHitstun;
-          dmg += TUNING.wallSplatDamage;
+          if (!hasCharm(d, 'ironBoots')) dmg += TUNING.wallSplatDamage;
           if (bounce) { const back = d.pos - r.dir; if (back >= 0 && back <= s.stage.width - 1 && back !== a.pos) d.pos = back; }
           events.push({ type: 'wallSplat', tick: T, attacker: a.id, defender: d.id, moveId: ex.id });
         }
@@ -326,7 +355,10 @@ function resolveHits(s, hits, events) {
       d.hp -= dmg;
       s.stats[d.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
       events.push({ type: 'hit', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, damage: dmg });
-      if (knockdown) events.push({ type: 'knockdown', tick: T, defender: d.id });
+      if (knockdown) {
+        events.push({ type: 'knockdown', tick: T, defender: d.id });
+        if (hasCharm(a, 'bloodstone')) a.hp = Math.min(a.maxHp, a.hp + 1);
+      }
     }
   }
   for (const f of s.fighters) f.facing = facingToward(f.pos, foeOf(s, f).pos, f.facing);
@@ -375,6 +407,24 @@ function moveProjectiles(s) {
   for (const p of list) { p.ticksLeft -= 1; if (p.ticksLeft <= 0) gone.add(p); }
   s.projectiles = list.filter((p) => !gone.has(p));
   return out;
+}
+
+/** Step 4b: hazards hurt whoever stands in them on the ground. Expired hazards are removed. @param {BattleState} s @param {BattleEvent[]} events */
+function tickHazards(s, events) {
+  const list = s.hazards || [];
+  for (const h of list) {
+    if (s.tick < h.activeOnTick || s.tick >= h.activeOnTick + h.lasts) continue;
+    for (const f of s.fighters) {
+      if (f.airTicks > 0 || !h.cells.includes(f.pos)) continue;
+      if (h.harms === 'enemies' && f.id === h.ownerId) continue;
+      const dmg = Math.max(0, h.damage - (hasCharm(f, 'ashenCloak') ? 1 : 0));
+      if (dmg <= 0) continue;
+      f.hp -= dmg;
+      s.stats[f.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
+      events.push({ type: 'hazard', tick: s.tick, defender: f.id, damage: dmg, text: h.kind });
+    }
+  }
+  s.hazards = list.filter((h) => s.tick < h.activeOnTick + h.lasts - 1);
 }
 
 /** Announce an enemy's phase change when its HP crosses a threshold (spec 6.3 bosses). @param {BattleState} s @param {BattleEvent[]} events */
@@ -453,7 +503,7 @@ function perTickBookkeeping(s) {
     const blocking = f.stun !== null && (f.stun.kind === 'block' || f.stun.kind === 'guardbreak');
     if (blocking) f.guardTicks = 0;
     else if (f.guard < f.maxGuard) {
-      f.guardTicks += 1;
+      f.guardTicks += hasCharm(f, 'tallowCandle') ? 2 : 1;
       if (f.guardTicks >= TUNING.guardRegenEvery) { f.guard += 1; f.guardTicks = 0; }
     } else f.guardTicks = 0;
     const regen = ENEMIES[f.defId] && ENEMIES[f.defId].passives && /** @type {any} */ (ENEMIES[f.defId].passives).regenIfNotHit;
@@ -499,6 +549,7 @@ function snapshot(s, events, during) {
         stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina };
     }),
     projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),
+    hazards: (s.hazards || []).map((h) => ({ cells: h.cells, kind: h.kind, activeOnTick: h.activeOnTick, lasts: h.lasts })),
     events,
   };
 }
@@ -515,6 +566,7 @@ export function stepTick(s) {
   movement(s);
   spawnProjectiles(s);
   resolveHits(s, [...collectHits(s), ...moveProjectiles(s)], events);
+  tickHazards(s, events);
   const during = duringTick(s);
   advanceTimers(s, events);
   perTickBookkeeping(s);

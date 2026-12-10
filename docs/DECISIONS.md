@@ -161,3 +161,12 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - First-kill bonus (+3) is banked when the run ends, once per enemy type, using the run's killed list.
 - A run in progress is stored in the save as `run`; the live battle is stored as `run.battle` and replaced at every decision point.
 - Save version 1; a flat version-0 object (embers, unlocks, settings) migrates up. Newer or malformed saves are never loaded and never overwritten blindly.
+
+## 2026-12-09 — M7 choices
+
+- Hazards spawn when the enemy's move starts and hurt `delay` ticks later (5 to 6 ticks, so the player always has a decision point to react). The intent panel shows the planned cells with a dashed outline before the move starts.
+- Airborne fighters are not hurt by ground hazards, so Vault is always one answer to hazards and breath.
+- The Wyrm's breath covers every cell but two safe cells (offsets from the player's cell at the time it starts). Second phase: shorter warning, safe cells shift.
+- The Lantern Wisp is a single teleporting wisp (the spec's stated fallback for the pair).
+- All elites and bosses have at least one unparryable move (checked by a test).
+- Act gold is scaled by 1.35x and 1.7x in Acts 2 and 3. Embers per fight stay 2/5/15 until M8.

@@ -12,7 +12,7 @@ export function createMenu(router) {
   el.className = 'menu';
   const solved = new Set(solvedIds());
   const own = new Set(ownedCharms());
-  const enemies = ['dummy', 'goblin', 'pikeman', 'troll', 'crow', 'captain', 'warden', 'hexAcolyte'];
+  const enemies = Object.keys(ENEMIES);
   const kit = practiceKit();
   const pool = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'longStun');
   const chosen = () => (kit.loadout.length ? kit.loadout : FIGHTER_START_LOADOUT);

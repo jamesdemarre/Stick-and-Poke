@@ -82,3 +82,52 @@ export function drawCellNumbers(ctx, cellQuad, width) {
     ctx.fillStyle = 'rgba(239,227,200,0.85)'; ctx.fillText(String(c), x, y);
   }
 }
+
+const HAZARD = { poison: { rgb: '90,200,70', name: 'POISON' }, fire: { rgb: '255,130,40', name: 'FIRE' }, rock: { rgb: '170,170,180', name: 'ROCK' } };
+
+/**
+ * Hazard cells (spec 7.4): pulsing patterned cells with a tick countdown. Poison = dots, fire = stripes, rock = crosshatch.
+ * `in` is ticks until it hurts (0 or less = hurting now).
+ * @param {CanvasRenderingContext2D} ctx @param {(cell:number)=>{quad:{x:number,y:number}[],center:{x:number,y:number}}} cellQuad
+ * @param {{cell:number, kind:string, in:number, planned?: boolean}[]} list @param {number} t seconds
+ */
+export function drawHazards(ctx, cellQuad, list, t) {
+  for (const h of list) {
+    const st = /** @type {any} */ (HAZARD)[h.kind] || HAZARD.fire;
+    const { quad, center } = cellQuad(h.cell);
+    const live = h.in <= 0;
+    const pulse = 0.5 + 0.5 * Math.sin(t * (live ? 14 : 6));
+    ctx.save();
+    ctx.beginPath();
+    quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${st.rgb},${(live ? 0.5 : 0.25) + pulse * 0.2})`;
+    ctx.fill();
+    ctx.clip();
+    const xs = quad.map((p) => p.x), ys = quad.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    ctx.strokeStyle = `rgba(${st.rgb},0.95)`;
+    ctx.fillStyle = `rgba(${st.rgb},0.95)`;
+    ctx.lineWidth = 2;
+    if (h.kind === 'poison') { for (let y = y0 + 4; y < y1; y += 9) for (let x = x0 + ((y / 9) % 2 ? 4 : 0); x < x1; x += 9) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); } }
+    else if (h.kind === 'fire') { for (let x = x0 - (y1 - y0); x < x1; x += 8) { ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x + (y1 - y0), y0); ctx.stroke(); } }
+    else { for (let x = x0; x < x1; x += 9) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); } for (let y = y0; y < y1; y += 9) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); } }
+    ctx.restore();
+    ctx.beginPath();
+    quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.setLineDash(h.planned ? [6, 5] : []);
+    ctx.strokeStyle = `rgba(${st.rgb},1)`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 17px "Pixelify Sans", monospace';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#000';
+    const label = live ? '!' : String(h.in);
+    ctx.strokeText(label, center.x, center.y + 6);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, center.x, center.y + 6);
+  }
+}

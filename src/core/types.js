@@ -34,6 +34,8 @@
  * @property {number} [empower]
  * @property {number} [restoreStamina]
  * @property {number} [selfStunOnWhiff]
+ * @property {any} [hazard]          a hazard the move creates when it starts: {kind, damage, delay, lasts, cells}
+ * @property {'behindFoe'} [teleport]  the user jumps to this place when the move starts
  * @property {'hold'|'step'|'guard'|'dir'|'throw'|'vault'} [paramKind]
  * @property {{key:string, options:any[]}[]} [params]
  * @property {string[]} tags
@@ -121,10 +123,23 @@
  * @property {{id:string,width:number,edges:{left:string,right:string},features:any[]}} stage
  * @property {FighterState[]} fighters   [player, enemy]
  * @property {any[]} projectiles
+ * @property {Hazard[]} hazards
  * @property {{turn:number,fighterId:string,moveId:string,params:Object}[]} choiceLog
  * @property {{damageDealt:number, damageTaken:number}} stats
  * @property {number} exchangeStart
  * @property {null|{winner:'player'|'enemy'|'draw'}} result
+ */
+
+/**
+ * A hazard: cells that hurt whoever stands in them on the ground during its active ticks (spec 7.4).
+ * @typedef {Object} Hazard
+ * @property {number[]} cells
+ * @property {'rock'|'fire'|'poison'} kind
+ * @property {number} damage       per active tick
+ * @property {number} activeOnTick first tick it hurts
+ * @property {number} lasts        number of active ticks
+ * @property {string|null} ownerId who made it
+ * @property {'all'|'enemies'} harms
  */
 
 export {};
