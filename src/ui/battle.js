@@ -44,6 +44,7 @@ export function createBattleScreen(router, params) {
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
   const stageId = (P.setup && P.setup.stage && P.setup.stage.id) || (P.resume && P.resume.stage && P.resume.stage.id) || `act${(ENEMIES[P.enemy] && ENEMIES[P.enemy].act) || 1}`;
   const view = new ArenaView(canvas, 12, stageId);
+  const tutorial = !!(P.tutorial && puzzle);
   const reduceMotion = reduceMotionSetting();
 
   let state = fresh();
@@ -106,6 +107,7 @@ export function createBattleScreen(router, params) {
     <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
   el.appendChild(flashEl);
+  if (tutorial && P.simple) el.classList.add('simple');   // lessons 1 and 2: intent, moves and Commit only
   /** @param {string} id */
   const $ = (id) => /** @type {HTMLElement} */ (el.querySelector('#' + id));
 
@@ -361,9 +363,14 @@ export function createBattleScreen(router, params) {
         }
       }
       const next = P.next;
+      const lastLesson = tutorial && !next;
       box.innerHTML = `<div class="o-title">${won ? 'SOLVED' : 'NOT QUITE'}</div><div class="o-text">${won ? puzzle.title : 'Try another approach. Previews are free.'}</div>${reward}
         ${replay}<button class="btn" id="again" type="button">${won ? 'Play again' : 'Try again'}</button>${won && next ? '<button class="btn" id="next" type="button">Next puzzle</button>' : ''}<button class="btn" id="quit" type="button">Back to menu</button>`;
       if (won && next) $('next').addEventListener('click', () => router.show('battle', next));
+      if (lastLesson && won) {
+        box.insertAdjacentHTML('beforeend', '<button class="btn big" id="finish" type="button">Finish: go to the Hearth</button>');
+        $('finish').addEventListener('click', () => { app.save.meta.intro = { done: true, all: !!(app.save.meta.intro && app.save.meta.intro.all) }; app.persist(); router.show('hearth'); });
+      }
     } else {
       const won = state.result && state.result.winner === 'player';
       const buttons = P.onEnd ? '<button class="btn" id="cont" type="button">Continue</button>' : '<button class="btn" id="again" type="button">Fight again</button><button class="btn" id="quit" type="button">Back to menu</button>';
@@ -594,12 +601,14 @@ export function createBattleScreen(router, params) {
     if (c) { const t = el.querySelector('#' + c.target) || el.querySelector('.' + c.target); if (t) t.classList.add('coach-hl'); }
     box.innerHTML = `<div class="p-text"><b>${puzzle.title}</b> &mdash; ${puzzle.text}</div>
       ${c ? `<div class="coach">${c.text} <button class="btn small" id="coach-next" type="button">${coachI + 1 < (puzzle.coach || []).length ? 'Next' : 'Got it'}</button></div>` : ''}
-      <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="undo" type="button" ${undoStack.length && !anim ? '' : 'disabled'}>Undo</button><button class="btn small" id="restart" type="button">Restart</button>${devMode ? '<button class="btn small" id="devsave" type="button">Save as puzzle</button>' : ''}</div>
+      <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="undo" type="button" ${undoStack.length && !anim ? '' : 'disabled'}>Undo</button><button class="btn small" id="restart" type="button">Restart</button>${tutorial ? '<button class="btn small" id="skiptut" type="button">Skip tutorial</button>' : ''}${devMode ? '<button class="btn small" id="devsave" type="button">Save as puzzle</button>' : ''}</div>
       ${hintShown ? `<div class="hint">${puzzle.hint}</div>` : ''}`;
     const cn = box.querySelector('#coach-next');
     if (cn) cn.addEventListener('click', () => { coachI++; renderPuzzle(); });
     box.querySelector('#hint').addEventListener('click', () => { hintShown = true; hintUsedEver = true; renderPuzzle(); });
     box.querySelector('#undo').addEventListener('click', undo);
+    const sk = box.querySelector('#skiptut');
+    if (sk) sk.addEventListener('click', () => { app.save.meta.intro = { done: true, all: !!(app.save.meta.intro && app.save.meta.intro.all) }; app.persist(); router.show('hearth'); });
     const ds = box.querySelector('#devsave');
     if (ds) ds.addEventListener('click', () => { const t = puzzleSkeleton(state.setup); console.log(t); try { navigator.clipboard.writeText(t); } catch { /* console only */ } ds.textContent = 'Copied'; });
     box.querySelector('#restart').addEventListener('click', reset);

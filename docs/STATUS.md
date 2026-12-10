@@ -155,3 +155,11 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - HUD: a dice tray in the player panel plus Die 1 / Die 2 chips in previews; a figure with a trailing dark cloak, hood and a gold coin; callouts for SLIPPED, DUSKCLOAK and DICE.
 - Tests: `tests/m13.test.js` (11 tests: content, seeded dice, dice-driven moves, reroll timing, conditions, dash, cloak, charms and class rules, determinism with replays, fuzz).
 - Not done: the Rogue's own Shrine upgrade track and face photo (owner supplies `assets/faces/rogue.png`); no extra-dice charm (a third die); the cloak is not drawn see-through (the renderer has no alpha triangles); Reroll shows its result after the turn resolves rather than before commit, because the roll comes from the seeded RNG (the preview chips do show it).
+
+## Clarity pass (after M15): started
+- `docs/CORE_LOOP.md`: the game in one page (the one-sentence idea, a fight in four steps, a run in four steps, what a new player learns in order, rules from the research, sources). Every screen and tutorial line should be explainable from it.
+- Title screen: a pitch line, and the first Begin starts a guided fight (the First Steps puzzles as the tutorial; lessons 1 and 2 show only the intent panel, the moves and Commit, then the timeline, stamina and guard appear). "Skip tutorial" is always there.
+- The Hearth is closed (just "Begin a Run" and a welcome note) until the first run is finished; then buildings, Replays and Practice appear.
+- A "?" How it works card on every screen.
+- **Temporary:** "Unlock everything" on the title screen and in Settings (every character, form, move, card and upgrade, tutorial skipped, Hearth open). Remove before release: `unlockEverything` in `core/meta.js` and the two buttons.
+- Not done yet: lesson text for later lessons is still the old puzzle text; the first-run guidance (a hint after each fight about what to do next) and a plain-language rewrite of the Hearth and shop panels; the guided fight's instruction box still overlaps the arena on very tall or narrow windows; a real new-player playtest.

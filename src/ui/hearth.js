@@ -49,10 +49,11 @@ export function createHearth(router) {
   let msg = app.notice || '';
   app.notice = null;
 
-  const hot = BUILDING_ORDER.map((id) => {
+  const opened = () => M.hearthOpen(meta());
+  const hotHtml = () => (opened() ? BUILDING_ORDER.map((id) => {
     const b = boxes[id];
     return `<button class="bld" data-b="${id}" type="button" style="left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%" aria-label="${BUILDINGS[id].name}"></button>`;
-  }).join('');
+  }).join('') : '');
 
   /** Upgrade rows for one building. @param {string} id */
   function upgradeRows(id, cls) {
@@ -126,6 +127,7 @@ export function createHearth(router) {
         <div class="row"><div><b>Hit-stop and flash</b></div><span><button class="btn small ${st.hitStop ? 'on' : ''}" data-tog="hitStop" type="button">${st.hitStop ? 'On' : 'Off'}</button></span></div>
         <div class="row"><div><b>Readable text</b><div class="c-text">A larger, plainer face for body text.</div></div><span><button class="btn small ${st.readableText ? 'on' : ''}" data-tog="readableText" type="button">${st.readableText ? 'On' : 'Off'}</button></span></div>
         <div class="row"><div><b>Copy debug replay</b><div class="c-text">Copies the current or last fight, for bug reports.</div></div><span><button class="btn small" data-act="copydebug" type="button">Copy</button></span></div>
+        <div class="row"><div><b>Unlock everything (temporary)</b><div class="c-text">Testing aid: every character, move, card and upgrade. Will be removed.</div></div><span><button class="btn small" data-act="unlockall" type="button">Unlock</button></span></div>
         <div class="row"><div><b>Credits</b></div><span><button class="btn small" data-act="credits" type="button">Open</button></span></div>
         <div class="row"><div><b>Save file</b></div><span><button class="btn small" data-act="export" type="button">Export</button><button class="btn small" data-act="import" type="button">Import</button><button class="btn small" data-act="delete" type="button">${confirmDelete === 0 ? 'Delete' : confirmDelete === 1 ? 'Really delete?' : 'Delete'}</button></span></div>
         <input type="file" accept="application/json,.json" data-file hidden>`;
@@ -138,9 +140,10 @@ export function createHearth(router) {
     const title = open === 'settings' ? 'Settings' : open ? BUILDINGS[open].name : '';
     const blurb = open && open !== 'settings' ? BUILDINGS[open].blurb : '';
     const resume = hasRunInProgress();
-    el.innerHTML = `${hot}
+    el.innerHTML = `${hotHtml()}
       <div class="hearth-top window"><span class="embers">Embers: <b>${e}</b></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
-        <span><button class="btn small" data-act="settings" type="button">Settings</button><button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button></span></div>
+        <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
+      ${opened() ? '' : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}
       <div class="hearth-gate"><button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
       ${open ? `<div class="hearth-panel panel-box window"><div class="row head"><h2>${title}</h2><button class="btn small" data-act="close" type="button">Close</button></div><p class="c-text">${esc(blurb)}</p><div class="body">${panel()}</div></div>` : ''}`;
@@ -190,6 +193,7 @@ export function createHearth(router) {
     else if (ds.rm) { app.save.settings.reduceMotion = /** @type {any} */ (ds.rm); app.persist(); }
     else if (ds.act === 'close') open = null;
     else if (ds.act === 'settings') { open = open === 'settings' ? null : 'settings'; confirmDelete = 0; }
+    else if (ds.act === 'unlockall') { M.unlockEverything(meta()); app.persist(); msg = 'Everything unlocked.'; }
     else if (ds.act === 'replays') { router.show('replays'); return; }
     else if (ds.act === 'copydebug') { copyDebug(); return; }
     else if (ds.act === 'practice') { router.show('menu'); return; }

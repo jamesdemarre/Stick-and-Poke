@@ -22,6 +22,7 @@ export const FIRST_STEPS = [
     hint: 'The goblin stands 2 cells away and the Poke reaches 2 cells. Hover Poke and look at the ghost.',
     solution: [{ moveId: 'poke' }],
     coach: [
+      { target: 'puzzle', text: 'Stick and Poke in one line: see what they will do, pick your move, watch it play out. Nothing in a fight is random.' },
       { target: 'intent', text: 'This panel tells you what the enemy will do next. Here: nothing dangerous.' },
       { target: 'movebar', text: 'Hover a move to preview it. Poke reaches 2 cells.' },
       { target: 'tl-wrap', text: 'The timeline and the ghosts show exactly what will happen, tick by tick.' },

@@ -5,6 +5,10 @@ import { buildTitleScenery, renderTitle } from '../render/background.js';
 import { LOW_RES, LOGICAL_W, LOGICAL_H } from '../render/canvas.js';
 import { loadFacePhoto } from '../render/textures.js';
 import { FACE_PHOTOS } from '../data/faces.js';
+import { app } from './app.js';
+import { unlockEverything } from '../core/meta.js';
+import { FIRST_STEPS } from '../data/puzzles/firstSteps.js';
+import { tutorialChain } from './tutorial.js';
 
 /** @type {import('./router.js').ScreenFactory} */
 export function createTitle(router) {
@@ -12,7 +16,9 @@ export function createTitle(router) {
   el.className = 'title';
   el.innerHTML = `
     <h1 class="logo">STICK AND POKE</h1>
-    <div class="window"><button class="btn" type="button" id="begin">Begin</button></div>`;
+    <p class="pitch">See what they&rsquo;ll do. Pick your move. Watch it play out.</p>
+    <div class="window"><button class="btn" type="button" id="begin">${app.save.meta.intro && app.save.meta.intro.done ? 'Begin' : 'Begin (a 3-minute guided fight)'}</button>
+      <button class="btn small" type="button" id="unlock" title="Testing aid, will be removed">Unlock everything (temporary)</button></div>`;
 
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
@@ -37,6 +43,10 @@ export function createTitle(router) {
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
-  /** @type {HTMLElement} */ (el.querySelector('#begin')).addEventListener('click', () => router.show('hearth'));
+  /** @type {HTMLElement} */ (el.querySelector('#begin')).addEventListener('click', () => {
+    const intro = app.save.meta.intro;
+    if (intro && intro.done) router.show('hearth'); else router.show('battle', tutorialChain(0, FIRST_STEPS));
+  });
+  /** @type {HTMLElement} */ (el.querySelector('#unlock')).addEventListener('click', () => { unlockEverything(app.save.meta); app.persist(); router.show('hearth'); });
   return { el, destroy: () => cancelAnimationFrame(raf) };
 }

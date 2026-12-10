@@ -36,8 +36,28 @@ export function createMeta() {
     stats: { runs: 0, wins: 0, deaths: 0, fights: 0, bestFloor: 0, embersEarned: 0 }, history: [], startLoadout: null,
     characters: ['fighter'], character: 'fighter', forms: [], kits: {},
     puzzles: { stars: {}, chapters: {} },
+    intro: { done: false, all: false },
   };
 }
+
+/**
+ * TEMPORARY (testing aid, to be removed): unlock every character, form, move, card and upgrade, skip the tutorial and open
+ * every part of the Hearth. Reachable from the title screen and Settings.
+ * @param {Meta} m
+ */
+export function unlockEverything(m) {
+  m.embers += 99999;
+  for (const c of CHARACTERS) if (c.built) buyCharacter(m, c.id);
+  for (const id of Object.keys(FORMS)) buyForm(m, id);
+  for (const id of SMITH_MOVES) unlockMove(m, id);
+  for (const id of Object.keys(CARDS)) buyCard(m, id);
+  for (const u of UPGRADES) while (buyUpgrade(m, u.id)) { /* buy every tier */ }
+  m.intro = { done: true, all: true };
+  m.embers = Math.max(m.embers, 5000);
+}
+
+/** The Hearth opens gradually: buildings and extras appear after the first finished run (or when everything is unlocked). @param {Meta} m */
+export const hearthOpen = (m) => m.stats.runs >= 1 || !!(m.intro && m.intro.all);
 
 /** @param {Meta} m @param {string} id */
 export const tierOf = (m, id) => m.upgrades[id] || 0;

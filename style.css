@@ -323,3 +323,14 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 .dice { display: inline-flex; gap: 0.5cqw; align-items: center; }
 .die { display: inline-block; min-width: 2.4cqw; text-align: center; padding: 0.2cqw 0.5cqw; background: #f1e6c8; color: #2a2030; border: 0.2cqw solid #8a6a3a; border-radius: 0.5cqw; font-weight: bold; }
 .cloak-tag { color: #b9a8ff; margin-left: 0.8cqw; }
+
+/* ---- Clarity pass: pitch line, guided fight, help card ---- */
+.pitch { text-align: center; margin: 0.8cqw 0; color: #f6e7b0; font-size: 2.2cqw; text-shadow: 0.2cqw 0.2cqw 0 #000; }
+.simple #tl-wrap, .simple #p-sta, .simple #p-grd { display: none; }
+.simple .bar:has(#p-sta), .simple .bar:has(#p-grd) { display: none; }
+.help-btn { position: absolute; right: 1cqw; top: 1cqw; z-index: 40; width: 3.2cqw; height: 3.2cqw; border-radius: 50%; border: 0.2cqw solid #f5c542; background: #2a1a4a; color: #f5c542; font-weight: bold; cursor: pointer; }
+.help-card { position: absolute; z-index: 41; right: 1cqw; top: 5cqw; width: 38cqw; padding: 1.2cqw; }
+.help-card ol { padding-left: 2cqw; } .help-card li { margin: 0.5cqw 0; }
+/* the guided fight keeps its instructions above the move bar, clear of the fighters */
+.simple .puzzle-bar { top: auto; bottom: 27cqw; left: 18cqw; right: 18cqw; font-size: 1.35cqw; padding: 0.8cqw 1.2cqw; }
+.simple .puzzle-bar .coach { font-size: 1.35cqw; }
