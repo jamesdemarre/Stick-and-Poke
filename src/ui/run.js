@@ -25,10 +25,18 @@ export function startRun(router, seed, opts = {}) {
   router.show(run.current ? 'node' : 'map');
 }
 
+/** Start (or practise) the Daily Challenge for a UTC date: fixed seed, base stats, one Heat modifier. @param {import('./router.js').Router} router @param {string} date @param {boolean} practice */
+export function startDaily(router, date, practice) {
+  const cfg = dailyConfig(date);
+  run = R.createRun(cfg.seed, dailyMeta(cfg.character), { heatLevels: [cfg.modifier], daily: { date, modifier: cfg.modifier, practice } });
+  sync();
+  router.show(run.current ? 'node' : 'map');
+}
+
 /** Put the run into the save (the run is saved after every step; the battle at every decision point). */
 function sync() {
   if (!run) return;
-  if (run.over) { bankRun(app.save.meta, run); app.save.run = null; } else app.save.run = run;
+  if (run.over) { if (run.daily) finishDaily(app.save.meta, run); else bankRun(app.save.meta, run); app.save.run = null; } else app.save.run = run;
   app.persist();
 }
 
@@ -72,7 +80,8 @@ function topBar(r) {
 
 /** @type {import('./router.js').ScreenFactory} */
 import { tipHtml, bindTips } from './guide.js';
-import { shopPrice } from '../core/heat.js';
+import { finishDaily, dailyConfig, dailyMeta, resultOf, shareText } from '../core/daily.js';
+import { runPrice } from '../core/heat.js';
 export function createMap(router) {
   const r = /** @type {R.Run} */ (run);
   const el = document.createElement('div');
@@ -114,7 +123,7 @@ function fight(router) {
     onEnd: (/** @type {any} */ state) => {
       const res = battleResult(state);
       r.battle = null;
-      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0, achieved: state.achieved || [] });
+      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0, achieved: state.achieved || [], damageTaken: state.stats ? state.stats.damageTaken : 0, turns: state.turn || 0 });
       sync();
       if (r.over) router.show('runEnd'); else router.show('node');
     },
@@ -188,8 +197,8 @@ export function createNode(router) {
 
   function shopBody() {
     const d = cur.data;
-    if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (${shopPrice(r.heat || 0, 60)} gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
-    if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (${shopPrice(r.heat || 0, 50)} gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
+    if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (${runPrice(r, 60)} gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
+    if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (${runPrice(r, 50)} gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
     const item = (/** @type {'move'|'charm'|'offer'} */ kind, /** @type {any} */ it) => {
       const btn = it.sold ? '<span class="sold">Sold</span>' : `<button class="btn small" data-buy="${kind}:${it.id}" type="button" ${r.gold >= it.price ? '' : 'disabled'}>Buy ${it.price}</button>`;
       if (kind === 'offer') { const c = contentById(it.id); return `<div class="card"><span class="c-name">${c.name}</span><span class="c-text">${c.kind === 'weapon' ? 'A temporary weapon move for the next fight.' : c.kind === 'potion' ? 'Heals at the start of the next fight.' : c.kind === 'firecrackers' ? 'Damages the foe at the start of the next fight.' : 'Drops a bomb on the foe at the start of the next fight.'}</span>${btn}</div>`; }
@@ -200,7 +209,7 @@ export function createNode(router) {
     return `<div class="panel-box window"><h2>The Shop</h2><p class="c-text">Everything here costs gold. Buy what helps and leave when you are done; nothing is required.</p><h3>${r.classId === 'duelist' ? 'Cards for sale' : 'Moves for sale (added to your kit)'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
       <h3>Charms (passive bonuses)</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
       ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
-      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', shopPrice(r.heat || 0, 60), !!d.packSold, 'pack') : svc('Upgrade a move', shopPrice(r.heat || 0, 60), d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', shopPrice(r.heat || 0, 30), d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', shopPrice(r.heat || 0, 50), d.forgetSold, 'forget')}</div>
+      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', runPrice(r, 60), !!d.packSold, 'pack') : svc('Upgrade a move', runPrice(r, 60), d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', runPrice(r, 30), d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', runPrice(r, 50), d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }
 
@@ -269,11 +278,13 @@ export function createRunEnd(router) {
     <p>${won ? 'The mountain goes quiet. For the first time in an age, the way out is open.' : 'The road keeps what it takes.'}</p>
     <ul class="stats">${R.summary(r).map((l) => `<li>${l}</li>`).join('')}</ul>
     <p>Embers banked: ${r.over ? r.over.embers : 0} (plus any first-kill bonuses). Total: ${app.save.meta.embers}.</p>
+    ${r.daily ? `<pre class="share">${esc(shareText(resultOf(r)))}</pre><button class="btn" data-act="share" type="button">Copy result</button>${r.daily.practice ? '<p class="c-text">Practice run: it does not count for today.</p>' : ''}` : ''}
     <button class="btn" data-act="again" type="button">New run</button><button class="btn" data-act="menu" type="button">Back to the Hearth</button></div>`;
   el.addEventListener('click', (e) => {
     const t = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!t) return;
-    if (t.dataset.act === 'again') startRun(router, `${Date.now()}`);
+    if (t.dataset.act === 'share') { try { navigator.clipboard.writeText(shareText(resultOf(r))); t.textContent = 'Copied'; } catch { /* no clipboard */ } }
+    else if (t.dataset.act === 'again') startRun(router, `${Date.now()}`);
     else if (t.dataset.act === 'menu') router.show('hearth');
   });
   return { el };

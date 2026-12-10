@@ -153,7 +153,7 @@ export function createHearth(router) {
     const resume = hasRunInProgress();
     el.innerHTML = `${hotHtml()}
       <div class="hearth-top window"><span class="embers" title="Embers are earned in runs and spent here on permanent upgrades.">Embers: <b>${e}</b> <small>(spend them on upgrades)</small></span><span class="hover">${hover ? BUILDINGS[hover].name : 'The Hearth'}</span>
-        <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
+        <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="daily" type="button">Daily</button><button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
       ${opened() ? tipHtml('hearth') : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}
       <div class="hearth-gate">${heatUi()}<button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
@@ -207,6 +207,7 @@ export function createHearth(router) {
     else if (ds.act === 'close') open = null;
     else if (ds.act === 'settings') { open = open === 'settings' ? null : 'settings'; confirmDelete = 0; }
     else if (ds.act === 'unlockall') { M.unlockEverything(meta()); app.persist(); msg = 'Everything unlocked.'; }
+    else if (ds.act === 'daily') { router.show('daily'); return; }
     else if (ds.act === 'replays') { router.show('replays'); return; }
     else if (ds.act === 'copydebug') { copyDebug(); return; }
     else if (ds.act === 'practice') { router.show('menu'); return; }

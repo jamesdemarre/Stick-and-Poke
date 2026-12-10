@@ -204,3 +204,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - The owner chose the reference privately. Per the homage rules (9.3) it is not named anywhere in the game, notes or code: the class is "The Rogue", the cloak is the "Duskcloak" and the thrown projectiles are "Fortune Coins". Mechanics keep the spec's dice; the cloak and the coin projectiles are the added flavour.
 - Dice are applied inside `getMoveDef` (a live lookup), so no other system needed to know about them; the dice only change between moves, never during one, which keeps previews exact.
 - Dice charms are tagged `cls: 'rogue'` and `rollCharms` filters on it, so other classes' seeded draws are unchanged.
+
+## M16/M17 decisions
+- Heat levels are cumulative in a normal run but the Daily uses one level on its own (`heatModsFor([n])`), as the spec says "one daily modifier".
+- Daily runs do not bank normal Embers or stats; they pay only the one-time +5 and update the daily streak.
+- A leaderboard would need a backend; it is deliberately not built (no server).

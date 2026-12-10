@@ -173,3 +173,10 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - Building blurbs and every upgrade description now say what they do and explain the jargon where it first appears (HP, stamina, guard, charm). "Loadout" and "tier" are gone from player-facing text (a test checks upgrades).
 - Hearth panels: "Moves you start each run with", "Moves you can unlock (costs Embers)", an Embers hint. Run screens: "Pick one new move to add to your kit" with an Add button, charms described as passive bonuses, the shop opens with "everything costs gold, nothing is required", rests say you can only do one thing.
 - Not changed: the Chronicle's bestiary move lines still show raw frame numbers; character-specific panels (forms, decks) keep their own wording. A real new-player playtest is still the real test.
+
+## M17 — Heat levels: done
+- `data/heat.js` (ten levels), `core/heat.js` (`heatMods`, `heatModsFor` for a single modifier, `runMods`, prices). The Heat selector appears at the Begin gate after the first win; Embers +10% per level; best Heat cleared per character in the Chronicle. Boss `heatPhase` data added to the three bosses. Tests: `tests/m17.test.js`.
+
+## M16 — Daily Challenge: done (built after M17, since its modifier is a Heat level)
+- `core/daily.js` (seed `daily-YYYY-MM-DD`, character and modifier from the seed, base stats, one scored attempt, +5 Embers once, streak, share text, day arithmetic without `Date`), `platform/clock.js` (the UTC date and countdown), `ui/daily.js` (reached from the Hearth's Daily button), run end screen with Copy result. Tests: `tests/m16.test.js`.
+- Not done: no leaderboard (needs a server; recorded in DECISIONS.md).
