@@ -2,6 +2,10 @@
 // Move lookup, parameter expansion and upgrades (spec 4.1, 4.3). Pure.
 import { CORE_MOVES } from '../data/moves.core.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
+import { ASCENDANT_MOVES, applyForm } from '../data/moves.ascendant.js';
+
+/** A player-class move by id (ids are unique across classes). Looked up live so tests may add moves. @param {string} id @returns {MoveDef|undefined} */
+export const playerMove = (id) => FIGHTER_MOVES[id] || ASCENDANT_MOVES[id];
 import { ENEMIES } from '../data/enemies.act1.js';
 
 /** @typedef {import('./types.js').MoveDef} MoveDef */
@@ -40,9 +44,9 @@ export function getMoveDef(f, moveId) {
     const ov = idx > 0 ? d.phases[idx - 1].moveOverrides : null;
     return ov && ov[moveId] ? { ...m, ...ov[moveId] } : m;
   }
-  const m = FIGHTER_MOVES[moveId];
+  const m = playerMove(moveId);
   if (!m) return null;
-  return applyUpgrades(m, (f.upgrades && f.upgrades[moveId]) || 0);
+  return applyForm(applyUpgrades(m, (f.upgrades && f.upgrades[moveId]) || 0), /** @type {any} */ (f.classData || {}).form);
 }
 
 /** Can this fighter use this move at all (core, its loadout, or its enemy move list)? @param {FighterState} f @param {string} moveId */
@@ -75,9 +79,12 @@ export function expandMove(def, params = {}) {
     case 'dir': motion = motion.map((m) => (p.dir === 'back' ? -m : m)); break;
     case 'vault': motion = p.cells >= 2 ? [1, 1] : p.cells === 1 ? [1] : []; break;
     case 'throw': break;
+    case 'charge': startup = p.charge; break;
     default: break;
   }
-  return { ...def, startup, active, recovery, motion, posture, total: startup + active + recovery };
+  let hit = def.hit;
+  if (def.paramKind === 'charge' && hit) hit = { ...hit, damage: /** @type {any} */ (def).perCharge * p.charge + (hit.damage - 4) };
+  return { ...def, hit, startup, active, recovery, motion, posture, total: startup + active + recovery };
 }
 
 /** 'startup' | 'active' | 'recovery' for a 1-based tick within an expanded move. @param {ExpandedMove} ex @param {number} tick */
@@ -85,4 +92,15 @@ export function phaseOf(ex, tick) {
   if (tick <= ex.startup) return 'startup';
   if (tick <= ex.startup + ex.active) return 'active';
   return 'recovery';
+}
+
+/** Why a fighter cannot use a move right now (Ki, form, stamina, repeat), or null if it can. @param {FighterState} f @param {MoveDef} def @returns {string|null} */
+export function moveBlocker(f, def) {
+  const d = /** @type {any} */ (def);
+  if (d.requiresForm && /** @type {any} */ (f.classData || {}).form !== d.requiresForm) return `needs the ${d.requiresForm} form`;
+  if (d.kiCost && (/** @type {any} */ (f.classData || {}).ki || 0) < d.kiCost) return `needs ${d.kiCost} Ki`;
+  if (d.form && /** @type {any} */ (f.classData || {}).form === d.form) return 'already in this form';
+  if (def.tags.includes('noRepeat') && f.lastMoveId === def.id) return "can't be used twice in a row";
+  if (f.usesStamina && def.cost > f.stamina) return `needs ${def.cost} stamina`;
+  return null;
 }

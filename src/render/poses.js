@@ -74,6 +74,16 @@ Object.assign(MOVE_POSES, {
   pommelBash: { windup: P({ armF: [0.5, 1.0], staff: -1.2 }), strike: P({ lean: 0.3, armF: [1.6, 1.5], armB: [1.4, 1.4], staff: -1.0 }) },
   dash: { windup: P({ lean: 0.3, legF: [0.6, 0.1], legB: [-0.6, -0.3] }), strike: P({ lean: 0.4, legF: [0.8, 0.2], legB: [-0.8, -0.3] }) },
 });
+// The Ascendant's moves borrow and extend the Fighter's keyframes.
+Object.assign(MOVE_POSES, {
+  rapidPunches: MOVE_POSES.jab, heavyHook: MOVE_POSES.haymaker, risingKick: MOVE_POSES.risingCrook, tailSweep: MOVE_POSES.shinRake,
+  dropKick: MOVE_POSES.skullTap, palmThrow: MOVE_POSES.collarGrab, thunderPalm: MOVE_POSES.pommelBash,
+  kiPellet: { windup: P({ armF: [0.9, 1.2], armB: [0.3, 0.6] }), strike: P({ lean: 0.1, armF: [1.6, 1.6], armB: [1.5, 1.5], staff: 0 }) },
+  spiritBolt: { windup: P({ armF: [0.9, 1.2], armB: [0.3, 0.6] }), strike: P({ lean: 0.15, armF: [1.6, 1.6], armB: [1.5, 1.5] }) },
+  dawnbreaker: { windup: P({ lean: -0.1, armF: [0.9, 1.4], armB: [0.9, 1.4] }), strike: P({ lean: 0.2, armF: [1.65, 1.65], armB: [1.6, 1.6], legF: [0.5, 0.1] }) },
+  powerUp: MOVE_POSES.battleCry, kindle: MOVE_POSES.battleCry, tempest: MOVE_POSES.battleCry, ascend: MOVE_POSES.battleCry,
+  flashStep: MOVE_POSES.dash,
+});
 /** The arms-and-legs-tucked jump pose. */
 function GENERIC_AIR() { return GENERIC.air; }
 

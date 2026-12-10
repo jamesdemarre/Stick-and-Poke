@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { isEnemyDef } from './moves.js';
+import { CLASS_BASE } from '../data/moves.ascendant.js';
 import { applyCharmStats } from '../data/charms.js';
 
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -22,6 +23,7 @@ import { applyCharmStats } from '../data/charms.js';
  * @property {number} [stamina]
  * @property {number} [maxGuard]            overrides the base max guard (Hearth upgrades)
  * @property {string[]} [charms]            starting-stat charms (data/charms.js)
+ * @property {boolean} [tailTraining]       the Ascendant's grab weakness is removed
  */
 
 /** @param {'player'|'enemy'} id @param {SideSetup} s @param {1|-1} facing @param {number} defaultPos @returns {FighterState} */
@@ -29,7 +31,7 @@ function makeFighter(id, s, facing, defaultPos) {
   const enemy = isEnemyDef(s.defId);
   const def = enemy ? ENEMIES[s.defId] : null;
   const usesStamina0 = !enemy;
-  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : TUNING.player.maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : TUNING.player.maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
+  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : (CLASS_BASE[s.defId] || TUNING.player).maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : (CLASS_BASE[s.defId] || TUNING.player).maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
   const maxHp = c.maxHp;
   const curHp = Math.min(maxHp, s.curHp ?? maxHp);
   const maxGuard = c.maxGuard;
@@ -44,7 +46,7 @@ function makeFighter(id, s, facing, defaultPos) {
     guard: maxGuard, maxGuard,
     posture: 'stand', action: null, stun: null, airTicks: 0, queued: null,
     comboHitsTaken: 0, ticksOutOfHitstun: 0, wallSplatUsed: false, staminaTicks: 0, guardTicks: 0,
-    statuses: {}, classData: {},
+    statuses: {}, classData: s.defId === 'ascendant' ? { ki: 0, form: 'base', kiTicks: 0, drain: 0, tailWeak: !s.tailTraining } : {},
     charms: usesStamina ? [...(s.charms || [])] : [],
     loadout: enemy ? [] : [...(s.loadout || FIGHTER_START_LOADOUT)],
     upgrades: { ...(s.upgrades || {}) },

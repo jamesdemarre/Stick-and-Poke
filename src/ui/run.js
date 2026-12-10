@@ -3,7 +3,8 @@
 // All rules live in src/core/run.js; this file only draws them and forwards clicks.
 import * as R from '../core/run.js';
 import { battleResult } from '../core/turn.js';
-import { FIGHTER_MOVES } from '../data/moves.fighter.js';
+import { playerMove } from '../core/moves.js';
+const FIGHTER_MOVES = new Proxy({}, { get: (_, id) => playerMove(/** @type {string} */ (id)) });
 import { CHARMS } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
 import { ENEMIES } from '../data/enemies.act1.js';

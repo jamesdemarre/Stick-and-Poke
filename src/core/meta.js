@@ -3,6 +3,8 @@
 // Pure: every function takes the meta object and changes it in place; saving is the caller's job.
 import { UPGRADES, MOVE_UNLOCK_COST, STARTER_UNLOCKS, SMITH_MOVES } from '../data/hearth.js';
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
+import { ASCENDANT_START_LOADOUT, CLASS_BASE, FORMS } from '../data/moves.ascendant.js';
+import { CHARACTERS } from '../data/hearth.js';
 import { TUNING } from '../data/tuning.js';
 
 /**
@@ -13,7 +15,11 @@ import { TUNING } from '../data/tuning.js';
  * @property {Record<string, {seen: number, killed: number}>} bestiary
  * @property {{runs: number, wins: number, deaths: number, fights: number, bestFloor: number, embersEarned: number}} stats
  * @property {{seed: string, won: boolean, floors: number, embers: number}[]} history
- * @property {string[]|null} startLoadout            the chosen starting loadout, or null for the default
+ * @property {string[]|null} startLoadout            the Fighter's chosen starting loadout, or null for the default
+ * @property {string[]} [characters]                 unlocked characters (the Fighter always)
+ * @property {string} [character]                    who the next run plays
+ * @property {string[]} [forms]                      unlocked Ascendant forms
+ * @property {Record<string, string[]>} [kits]       chosen starting loadouts for other characters
  */
 
 /** @returns {Meta} */
@@ -21,6 +27,7 @@ export function createMeta() {
   return {
     embers: 0, upgrades: {}, unlockedMoves: [...STARTER_UNLOCKS], bestiary: {},
     stats: { runs: 0, wins: 0, deaths: 0, fights: 0, bestFloor: 0, embersEarned: 0 }, history: [], startLoadout: null,
+    characters: ['fighter'], character: 'fighter', forms: [], kits: {},
   };
 }
 
@@ -56,38 +63,86 @@ export function unlockMove(m, id) {
   return true;
 }
 
-/** Moves the player may put in a starting loadout: the starting kit plus every unlocked move. @param {Meta} m */
-export const startPool = (m) => [...FIGHTER_START_LOADOUT, ...m.unlockedMoves];
+/** The character the next run plays. @param {Meta} m */
+export const classOf = (m) => (m.characters || ['fighter']).includes(m.character || 'fighter') ? (m.character || 'fighter') : 'fighter';
+
+/** A character's starting kit. @param {string} cls */
+export const classKit = (cls) => (cls === 'ascendant' ? ASCENDANT_START_LOADOUT : FIGHTER_START_LOADOUT);
+
+/** Moves the player may put in a starting loadout: the character's kit plus what is unlocked for them. @param {Meta} m @param {string} [cls] */
+export function startPool(m, cls = classOf(m)) {
+  if (cls === 'ascendant') {
+    const forms = (m.forms || []).map((f) => FORMS[f].moveId);
+    return [...ASCENDANT_START_LOADOUT, ...forms, ...((m.forms || []).includes('tempest') ? ['thunderPalm'] : [])];
+  }
+  return [...FIGHTER_START_LOADOUT, ...m.unlockedMoves];
+}
+
+/** @param {Meta} m @param {string} cls */
+const savedKit = (m, cls) => (cls === 'fighter' ? m.startLoadout : (m.kits || {})[cls] || null);
 
 /** The starting loadout for a new run (validated against what is unlocked). @param {Meta} m */
 export function startingLoadout(m) {
+  const cls = classOf(m);
   const slots = TUNING.player.loadoutSlots + tierOf(m, 'slots');
-  const pool = startPool(m);
-  const chosen = (m.startLoadout || FIGHTER_START_LOADOUT).filter((id, i, a) => pool.includes(id) && a.indexOf(id) === i).slice(0, slots);
-  return chosen.length ? chosen : [...FIGHTER_START_LOADOUT];
+  const pool = startPool(m, cls);
+  const chosen = (savedKit(m, cls) || classKit(cls)).filter((id, i, a) => pool.includes(id) && a.indexOf(id) === i).slice(0, slots);
+  return chosen.length ? chosen : [...classKit(cls)];
 }
 
 /** Save a chosen starting loadout. Returns false if it is empty, too long or uses a locked move. @param {Meta} m @param {string[]} ids */
 export function setStartLoadout(m, ids) {
+  const cls = classOf(m);
   const uniq = [...new Set(ids)];
   const slots = TUNING.player.loadoutSlots + tierOf(m, 'slots');
-  if (!uniq.length || uniq.length > slots || !uniq.every((id) => startPool(m).includes(id))) return false;
-  m.startLoadout = uniq;
+  if (!uniq.length || uniq.length > slots || !uniq.every((id) => startPool(m, cls).includes(id))) return false;
+  if (cls === 'fighter') m.startLoadout = uniq; else (m.kits ||= {})[cls] = uniq;
+  return true;
+}
+
+/** Forget the chosen loadout of the current character. @param {Meta} m */
+export function resetKit(m) { if (classOf(m) === 'fighter') m.startLoadout = null; else (m.kits ||= {})[classOf(m)] = /** @type {any} */ (null); }
+
+/** Unlock a character with Embers at the Shrine. Returns false if it is unknown, owned or too dear. @param {Meta} m @param {string} id */
+export function buyCharacter(m, id) {
+  const c = CHARACTERS.find((x) => x.id === id);
+  if (!c || !c.built || (m.characters || ['fighter']).includes(id) || m.embers < c.cost) return false;
+  m.embers -= c.cost;
+  m.characters = [...(m.characters || ['fighter']), id];
+  return true;
+}
+
+/** Choose who the next run plays (must be unlocked). @param {Meta} m @param {string} id */
+export function selectCharacter(m, id) {
+  if (!(m.characters || ['fighter']).includes(id)) return false;
+  m.character = id;
+  return true;
+}
+
+/** Unlock an Ascendant form at the Shrine of Masks. @param {Meta} m @param {string} id */
+export function buyForm(m, id) {
+  const f = FORMS[id];
+  if (!f || !(m.characters || []).includes('ascendant') || (m.forms || []).includes(id) || m.embers < f.cost) return false;
+  m.embers -= f.cost;
+  m.forms = [...(m.forms || []), id];
   return true;
 }
 
 /** The numbers every new run starts from, after Hearth upgrades. @param {Meta} m */
 export function bonuses(m) {
+  const cls = classOf(m);
+  const base = /** @type {any} */ (CLASS_BASE)[cls] || TUNING.player;
   return {
-    hp: TUNING.player.maxHp + 3 * tierOf(m, 'yardHp'),
+    hp: base.maxHp + 3 * tierOf(m, 'yardHp'),
     stamina: TUNING.player.startStamina + tierOf(m, 'yardStamina'),
-    guard: TUNING.player.maxGuard + tierOf(m, 'yardGuard'),
+    guard: base.maxGuard + tierOf(m, 'yardGuard'),
     slots: TUNING.player.loadoutSlots + tierOf(m, 'slots'),
-    restPct: 0.3 + 0.1 * tierOf(m, 'restHeal'),
+    restPct: 0.3 + 0.1 * tierOf(m, 'restHeal') + (cls === 'ascendant' ? 0.1 : 0),   // he eats everything at camp
+    tailTraining: tierOf(m, 'tailTraining') > 0,
     extraOption: tierOf(m, 'extraOption'),
     startCharm: tierOf(m, 'qmCharm') > 0,
     startGold: tierOf(m, 'qmGold') > 0 ? 25 : 0,
-    locked: SMITH_MOVES.filter((id) => !m.unlockedMoves.includes(id)),
+    locked: cls === 'fighter' ? SMITH_MOVES.filter((id) => !m.unlockedMoves.includes(id)) : [],
   };
 }
 

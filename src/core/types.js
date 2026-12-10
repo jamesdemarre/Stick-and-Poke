@@ -42,6 +42,11 @@
  * @property {Object[]} [upgrades]
  * @property {'common'|'uncommon'|'rare'} rarity
  * @property {string} [classId]
+ * @property {number} [kiCost]       Ki spent when the move is chosen (class resource)
+ * @property {number} [kiPerTick]    Ki gained each tick the move is held
+ * @property {string} [form]         entering this form when the move starts
+ * @property {string} [requiresForm] only usable while in this form
+ * @property {number} [perCharge]    damage per tick of charge (chargeable moves)
  */
 
 /**

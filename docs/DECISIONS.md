@@ -170,3 +170,10 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - The Lantern Wisp is a single teleporting wisp (the spec's stated fallback for the pair).
 - All elites and bosses have at least one unparryable move (checked by a test).
 - Act gold is scaled by 1.35x and 1.7x in Acts 2 and 3. Embers per fight stay 2/5/15 until M8.
+
+## M10 decisions
+- Forms apply the moment the transform move starts (he is invulnerable for its three startup ticks, so nothing is lost), not when it ends.
+- Passive Ki gain pauses while in a form, otherwise the drain would cancel the gain and forms would never end.
+- Dawnbreaker damage is 2 per charge tick (base 4 in the move table is only the minimum shown before params apply).
+- Aura is a 2D translucent glow behind the figure rather than see-through 3D shells, because the software renderer has no alpha triangles.
+- Moves are looked up across classes with `playerMove(id)` (ids are unique) instead of a per-class table, so tests that inject moves still work.

@@ -11,7 +11,7 @@ import { LOGICAL_W, LOGICAL_H } from '../render/canvas.js';
 import { preview } from '../core/preview.js';
 import { describeIntent } from '../core/intent.js';
 import { summarize } from '../core/summary.js';
-import { getMoveDef, defaultParams } from '../core/moves.js';
+import { getMoveDef, defaultParams, moveBlocker } from '../core/moves.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { ArenaView } from '../render/arenaView.js';
 import { poseFor } from '../render/poses.js';
@@ -19,6 +19,7 @@ import { lerpPose, ease } from '../render/skeleton.js';
 import { ageFloaters, ageBursts, calloutFor } from '../render/fx.js';
 import { playSfx, sfxForEvent } from '../platform/audio.js';
 import { buildTimeline } from './timeline.js';
+import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
@@ -71,7 +72,8 @@ export function createBattleScreen(router, params) {
     <div class="hud hud-left window"><div class="hud-name">You</div>
       <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><div class="bar-fill hp" id="p-hp"></div></div><span class="bar-num" id="p-hp-n"></span></div>
       <div class="bar"><span class="bar-label">STA</span><div class="pips" id="p-sta"></div></div>
-      <div class="bar"><span class="bar-label">GRD</span><div class="pips guard" id="p-grd"></div></div></div>
+      <div class="bar"><span class="bar-label">GRD</span><div class="pips guard" id="p-grd"></div></div>
+      <div class="bar hidden" id="p-ki-row"><span class="bar-label">KI</span><div class="pips ki" id="p-ki"></div><span class="form-badge" id="p-form"></span></div></div>
     <div class="hud hud-mid window" id="turn"></div>
     <div class="hud hud-right window"><div class="hud-name" id="e-name"></div>
       <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><div class="bar-fill hp enemy" id="e-hp"></div></div><span class="bar-num" id="e-hp-n"></span></div></div>
@@ -109,9 +111,8 @@ export function createBattleScreen(router, params) {
   function legal(id) {
     const def = /** @type {any} */ (getMoveDef(player(), id));
     if (!def) return { ok: false, reason: 'unknown' };
-    if (def.cost > player().stamina) return { ok: false, reason: `needs ${def.cost} stamina` };
-    if (def.tags.includes('noRepeat') && player().lastMoveId === id) return { ok: false, reason: "can't repeat" };
-    return { ok: true, reason: '' };
+    const why = moveBlocker(player(), def);
+    return why ? { ok: false, reason: why } : { ok: true, reason: '' };
   }
 
   function refreshPreview() {
@@ -149,6 +150,7 @@ export function createBattleScreen(router, params) {
     for (let i = 0; i < 2; i++) {
       add(names[i], 'HP', pv.before[i].hp, pv.after[i].hp);
       if (i === 0) add(names[i], 'Stamina', pv.before[i].stamina, pv.after[i].stamina);
+      if (i === 0 && pv.before[i].ki !== null) add(names[i], 'Ki', pv.before[i].ki, pv.after[i].ki);
       add(names[i], 'Guard', pv.before[i].guard, pv.after[i].guard);
     }
     if (pv.advantage !== null && pv.advantage !== undefined) out.push(`<span class="chip adv">Adv ${advText(pv.advantage)}</span>`);
@@ -190,7 +192,7 @@ export function createBattleScreen(router, params) {
     (def.params || []).forEach((/** @type {any} */ prm, /** @type {number} */ pi) => {
       const wrap = document.createElement('span');
       wrap.className = 'param';
-      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells' }[/** @type {'dir'} */ (prm.key)] || prm.key;
+      const label = { dir: 'Direction', duration: 'Ticks', stance: 'Stance', cells: 'Cells', charge: 'Charge' }[/** @type {'dir'} */ (prm.key)] || prm.key;
       wrap.innerHTML = `<button type="button" class="pbtn">&#9664;</button><span class="pval">${label}: ${vals[prm.key]}</span><button type="button" class="pbtn">&#9654;</button>`;
       const [l, , r] = /** @type {HTMLElement[]} */ ([...wrap.children]);
       l.addEventListener('click', () => cycle(id, pi, -1));
@@ -248,6 +250,13 @@ export function createBattleScreen(router, params) {
     $('p-sta').innerHTML = Array.from({ length: player().maxStamina }, (_, i) => `<i class="${i < p.stamina ? 'on' : ''}"></i>`).join('');
     $('p-grd').innerHTML = Array.from({ length: player().maxGuard }, (_, i) => `<i class="${i < p.guard ? 'on' : ''}"></i>`).join('');
     $('turn').textContent = `Turn ${state.turn + 1}`;
+    const hasKi = p.ki !== null && p.ki !== undefined;
+    $('p-ki-row').classList.toggle('hidden', !hasKi);
+    if (hasKi) {
+      const f = p.form && p.form !== 'base' ? p.form : '';
+      $('p-ki').innerHTML = Array.from({ length: KI_MAX }, (_, i) => `<i class="${i < p.ki ? 'on' : ''}${[4, 6, 8].includes(i + 1) ? ' mark' : ''}"></i>`).join('');
+      $('p-form').textContent = f ? FORMS[f].name : 'Base';
+    }
   }
 
   /** The commit button and the move bar reflect whether input is allowed. */
@@ -344,13 +353,13 @@ export function createBattleScreen(router, params) {
 
   // ---- drawing -------------------------------------------------------------------------------------------------
   /** @param {any} f a snapshot fighter @param {number} t */
-  const figureOf = (f, t) => ({ defId: f.defId, pos: f.pos, facing: f.facing, pose: poseFor(f, t) });
+  const figureOf = (f, t) => ({ defId: f.defId, pos: f.pos, facing: f.facing, pose: poseFor(f, t), ki: f.ki, form: f.form });
 
   /** @param {any} a @param {any} b @param {number} u @param {number} t */
   function lerpFigure(a, b, u, t) {
     const k = ease(u);
     return {
-      defId: b.defId, pos: a.pos + (b.pos - a.pos) * k, facing: b.facing,
+      defId: b.defId, pos: a.pos + (b.pos - a.pos) * k, facing: b.facing, ki: b.ki, form: b.form,
       pose: lerpPose(poseFor(a, t), poseFor(b, t), k),
     };
   }

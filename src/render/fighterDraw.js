@@ -1,7 +1,7 @@
 // @ts-check
 // Fighter models: separate rigid low-poly parts like early PS1 models (spec 10.4). Returns world triangles.
 import { solveSkeleton, BONES, STAFF_DEFAULT } from './skeleton.js';
-import { prism, ball, box, quad, rotateY } from './meshes.js';
+import { prism, ball, box, quad, rotateY, cone } from './meshes.js';
 import { hex, add } from './gfx3d.js';
 
 /** @typedef {import('./gfx3d.js').Vec3} Vec3 */
@@ -13,6 +13,19 @@ import { hex, add } from './gfx3d.js';
 export const DUMMY_LOOK = {
   skin: hex('#c9a35a'), cloth: hex('#8a6a3a'), trim: hex('#6a4a2a'), band: hex('#b3202a'), staff: hex('#5a3a1a'), boots: hex('#4a3a2a'),
   hair: hex('#e0c060'), staffLen: 1.6, faceId: 'dummy',
+};
+
+/** The Ascendant (spec 9.5): teal and gold gi, wild black hair of cones, a long tail, an aura that grows with Ki. */
+export const ASCENDANT_LOOK = {
+  skin: hex('#e8b88a'), cloth: hex('#1f9a9a'), trim: hex('#f5c542'), band: hex('#f5c542'), staff: hex('#f5c542'), boots: hex('#e8b88a'),
+  hair: hex('#14101a'), staffLen: 0, faceId: 'ascendant', kind: 'ascendant', scale: 1.12,
+};
+/** Skin, markings and aura tint for each form (hair never changes). */
+export const FORM_LOOK = {
+  base: { aura: null, skin: null, cloth: null },
+  kindled: { aura: [255, 140, 50], skin: null, cloth: hex('#e0782a') },
+  tempest: { aura: [190, 200, 255], skin: null, cloth: hex('#4a6ad8') },
+  ascended: { aura: [255, 220, 120], skin: hex('#d8d0c0'), cloth: hex('#f0d890') },
 };
 
 export const FIGHTER_LOOK = {
@@ -57,10 +70,12 @@ function scaleTris(/** @type {Tri[]} */ tris, /** @type {any} */ look, /** @type
 /**
  * @param {typeof FIGHTER_LOOK} look
  * @param {Pose} pose
- * @param {{ x: number, z?: number, y?: number, facing: 1|-1, t?: number }} o  x is the world position of the fighter's feet
+ * @param {{ x: number, z?: number, y?: number, facing: 1|-1, t?: number, ki?: number|null, form?: string|null }} o  x is the world position of the fighter's feet
  * @returns {Tri[]}
  */
-export function fighterTriangles(look, pose, o) {
+export function fighterTriangles(look0, pose, o) {
+  const fl = look0.kind === 'ascendant' ? /** @type {any} */ (FORM_LOOK)[o.form || 'base'] : null;
+  const look = fl ? { ...look0, skin: fl.skin || look0.skin, cloth: fl.cloth || look0.cloth } : look0;
   const j = solveSkeleton(pose, o.facing);
   // Ground the figure: the lowest foot rests on the floor (plus any jump lift), so crouches and knockdowns sit right.
   const lowest = Math.min(j.footF[1], j.footB[1]);
@@ -82,6 +97,23 @@ export function fighterTriangles(look, pose, o) {
   // headband and two tails that sway
   const f = o.facing;
   const hb = j.head;
+  if (look.kind === 'ascendant') {
+    const hc = at(j.head), r = 0.17;
+    for (const [dx, dz, h, tilt] of [[0, 0, 0.42, 0], [-0.1, 0.1, 0.34, -0.1], [-0.1, -0.1, 0.34, -0.1], [0.08, 0.12, 0.3, 0.1], [-0.2, 0, 0.3, -0.2], [0.08, -0.12, 0.3, 0.1]]) {
+      out.push(...cone([hc[0] + dx * f * 1.2 + tilt * f, hc[1] + r * 0.7, hc[2] + dz], h, 0.09, 4, look.hair));
+    }
+    // the long tail: a short chain of prisms that waves
+    let prev = at(j.pelvis);
+    for (let i = 1; i <= 5; i++) {
+      const w = Math.sin(t * 4 + i * 0.9) * 0.08 * i;
+      const nx = /** @type {Vec3} */ ([at(j.pelvis)[0] - f * (0.12 * i + 0.05), at(j.pelvis)[1] - 0.05 + 0.05 * i * (i > 3 ? 1 : 0) + w * 0.4, at(j.pelvis)[2] + w * 0.3]);
+      out.push(...prism(prev, nx, 0.045 - i * 0.004, 0.04 - i * 0.004, 4, look.hair));
+      prev = nx;
+    }
+    // gold belt and wristbands
+    out.push(...prism(at(j.pelvis), [at(j.pelvis)[0], at(j.pelvis)[1] + 0.12, at(j.pelvis)[2]], 0.19, 0.19, 6, look.trim));
+    return scaleTris(out, look, o, origin);
+  }
   if (look.faceId !== 'fighter') return scaleTris(out, look, o, origin);
   for (const [i, zz] of [[0, 0.04], [1, -0.04]]) {
     const sway = Math.sin(t * 3 + i * 1.7) * 0.05;

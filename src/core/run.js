@@ -4,10 +4,12 @@
 import { createRng, nextFloat, nextInt, pick } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
+import { ASCENDANT_MOVES, ASCENDANT_START_LOADOUT, FORM_ONLY } from '../data/moves.ascendant.js';
+import { playerMove } from './moves.js';
 import { CHARMS, applyCharmStats } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
 import { TUNING } from '../data/tuning.js';
-import { bonuses, startingLoadout, createMeta } from './meta.js';
+import { bonuses, startingLoadout, createMeta, classOf } from './meta.js';
 
 /** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
 /** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[]}} MapNode */
@@ -23,6 +25,8 @@ const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 1
 /** Move ids that rewards may offer: everything but the starting kit, and nothing locked (Hearth unlocks arrive in M6). */
 export const lockedMoves = /** @type {Set<string>} */ (new Set());
 export const REWARD_POOL = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'longStun' && !FIGHTER_START_LOADOUT.includes(id));
+/** Reward moves for a character. @param {string} [cls] */
+export const rewardPoolFor = (cls) => (cls === 'ascendant' ? Object.keys(ASCENDANT_MOVES).filter((id) => !ASCENDANT_START_LOADOUT.includes(id) && !FORM_ONLY.includes(id)) : REWARD_POOL);
 
 // ---- map ---------------------------------------------------------------------------------------------------------
 
@@ -109,6 +113,8 @@ export function generateMap(seed, act = 1) {
  * @property {string[]} seen          enemy ids met this run
  * @property {boolean} [banked]
  * @property {number} act            1-3
+ * @property {string} [classId]      the character playing this run
+ * @property {boolean} [tailTraining] Ascendant grab weakness removed
  * @property {number} [actCleared]   set for one map screen after a boss falls and the next act begins
  * @property {any} [battle]           the battle in progress, saved at each decision point
  */
@@ -123,7 +129,7 @@ export function createRun(seed, meta = createMeta()) {
     hp: b.hp, gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
     bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
     base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: b.restPct, extraOption: b.extraOption },
-    locked: b.locked, killed: [], seen: [], act: 1,
+    locked: b.locked, killed: [], seen: [], act: 1, classId: classOf(meta), tailTraining: b.tailTraining,
   };
   if (b.startCharm) {
     const commons = Object.keys(CHARMS).filter((id) => CHARMS[id].rarity === 'common');
@@ -160,7 +166,7 @@ export function availableNodes(run) {
 // ---- rewards -----------------------------------------------------------------------------------------------------
 
 /** @param {Run} run @param {string} id */
-const rarityOf = (id) => FIGHTER_MOVES[id].rarity;
+const rarityOf = (id) => /** @type {any} */ (playerMove(id)).rarity;
 const MOVE_PRICE = { common: 40, uncommon: 70, rare: 110 };
 
 /**
@@ -168,7 +174,7 @@ const MOVE_PRICE = { common: 40, uncommon: 70, rare: 110 };
  * @param {Run} run @param {number} n @param {{common: number, uncommon: number, rare: number}} w
  */
 export function rollMoves(run, n, w) {
-  const left = REWARD_POOL.filter((id) => !run.collection.includes(id) && !lockedMoves.has(id) && !run.locked.includes(id));
+  const left = rewardPoolFor(run.classId).filter((id) => !run.collection.includes(id) && !lockedMoves.has(id) && !run.locked.includes(id));
   /** @type {string[]} */
   const out = [];
   while (out.length < n && left.length) {
@@ -192,7 +198,7 @@ export function rollCharms(run, n) {
 }
 
 /** Moves the player owns that can still be upgraded. @param {Run} run */
-export const upgradable = (run) => run.collection.filter((id) => FIGHTER_MOVES[id] && (run.upgrades[id] || 0) < (FIGHTER_MOVES[id].upgrades || []).length);
+export const upgradable = (run) => run.collection.filter((id) => playerMove(id) && (run.upgrades[id] || 0) < (playerMove(id)?.upgrades || []).length);
 
 /** @param {Run} run @param {number} lo @param {number} hi */
 function rollGold(run, lo, hi) {
@@ -269,7 +275,7 @@ export function battleSetup(run) {
   const slots = Object.fromEntries(run.loadout.filter((id) => run.upgrades[id]).map((id) => [id, run.upgrades[id]]));
   return {
     seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
-    player: { defId: 'fighter', hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
+    player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
     enemy: { defId: cur.data.enemy },
     stage: { ...TUNING.defaultStage, id: `act${run.act || 1}` },
   };

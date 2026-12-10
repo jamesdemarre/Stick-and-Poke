@@ -41,6 +41,7 @@ export function calloutFor(e) {
     case 'tech': return { text: 'TECH', color: '#efe3c8' };
     case 'guardBreak': return { text: 'GUARD BREAK', color: '#f0803c', big: true };
     case 'phase': return { text: e.text || 'ENRAGED', color: '#ff6a5a', big: true };
+    case 'revert': return { text: 'EXHAUSTED', color: '#ff8a5a' };
     case 'momentum': return { text: '+1 STA', color: '#f5c542' };
     case 'ko': return { text: 'KO!', color: '#ff6a5a', big: true };
     default: return null;

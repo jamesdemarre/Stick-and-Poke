@@ -8,6 +8,8 @@ import { buildHearth, renderHearth, hitBoxes, BUILDING_ORDER } from '../render/h
 import { UPGRADES, BUILDINGS, CHARACTERS, SMITH_MOVES } from '../data/hearth.js';
 import * as M from '../core/meta.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
+import { playerMove } from '../core/moves.js';
+import { FORMS } from '../data/moves.ascendant.js';
 import { CHARMS } from '../data/charms.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { serialize, deserialize } from '../core/save.js';
@@ -53,7 +55,7 @@ export function createHearth(router) {
     const cur = M.startingLoadout(meta());
     const slots = M.bonuses(meta()).slots;
     const pool = M.startPool(meta());
-    const cards = pool.map((id) => `<button class="btn charm ${cur.includes(id) ? 'on' : ''}" data-slot="${id}" title="${esc(FIGHTER_MOVES[id].text)}" type="button">${FIGHTER_MOVES[id].name}</button>`).join('');
+    const cards = pool.map((id) => `<button class="btn charm ${cur.includes(id) ? 'on' : ''}" data-slot="${id}" title="${esc(/** @type {any} */ (playerMove(id)).text)}" type="button">${/** @type {any} */ (playerMove(id)).name}</button>`).join('');
     return `<h3>Starting loadout (${cur.length}/${slots})</h3><div class="menu-list">${cards}</div><button class="btn small" data-act="resetkit" type="button">Default kit</button>`;
   }
 
@@ -69,7 +71,19 @@ export function createHearth(router) {
       return `${loadoutEditor()}<h3>Moves for sale</h3><div class="scroll">${rows}</div>`;
     }
     if (open === 'shrine') {
-      return CHARACTERS.map((c) => `<div class="row"><div><b>${c.built ? c.name : '??? (masked)'}</b><div class="c-text">${esc(c.hint)}</div></div><span class="maxed">${c.built ? 'Unlocked' : 'Coming soon'}</span></div>`).join('');
+      const owned = meta().characters || ['fighter'];
+      const chars = CHARACTERS.map((c) => {
+        let right = '<span class="maxed">Coming soon</span>';
+        if (c.built && owned.includes(c.id)) right = M.classOf(meta()) === c.id ? '<span class="maxed">Playing</span>' : `<button class="btn small" data-play="${c.id}" type="button">Play as</button>`;
+        else if (c.built) right = `<button class="btn small" data-char="${c.id}" type="button" ${meta().embers < c.cost ? 'disabled' : ''}>Unlock ${c.cost}</button>`;
+        return `<div class="row"><div><b>${c.built ? c.name : '??? (masked)'}</b><div class="c-text">${esc(c.hint)}</div></div>${right}</div>`;
+      }).join('');
+      let more = '';
+      if (owned.includes('ascendant')) {
+        const have = meta().forms || [];
+        more = '<h3>Forms (The Ascendant)</h3>' + Object.entries(FORMS).map(([id, f]) => `<div class="row"><div><b>${f.name}</b><div class="c-text">${esc(/** @type {any} */ (playerMove(f.moveId)).text)}</div></div>${have.includes(id) ? '<span class="maxed">Unlocked</span>' : `<button class="btn small" data-form="${id}" type="button" ${meta().embers < f.cost ? 'disabled' : ''}>Unlock ${f.cost}</button>`}</div>`).join('') + upgradeRows('shrine');
+      }
+      return `${chars}${more}${loadoutEditor()}`;
     }
     if (open === 'chronicle') {
       const s = meta().stats;
@@ -137,6 +151,9 @@ export function createHearth(router) {
     msg = '';
     if (ds.b) { open = open === ds.b ? null : ds.b; confirmDelete = 0; }
     else if (ds.buy) { M.buyUpgrade(meta(), ds.buy); app.persist(); }
+    else if (ds.char) { M.buyCharacter(meta(), ds.char); app.persist(); }
+    else if (ds.play) { M.selectCharacter(meta(), ds.play); app.persist(); }
+    else if (ds.form) { M.buyForm(meta(), ds.form); app.persist(); }
     else if (ds.unlock) { M.unlockMove(meta(), ds.unlock); app.persist(); }
     else if (ds.slot) {
       const cur = [...M.startingLoadout(meta())];
@@ -152,7 +169,7 @@ export function createHearth(router) {
     else if (ds.act === 'close') open = null;
     else if (ds.act === 'settings') { open = open === 'settings' ? null : 'settings'; confirmDelete = 0; }
     else if (ds.act === 'practice') { router.show('menu'); return; }
-    else if (ds.act === 'resetkit') { meta().startLoadout = null; app.persist(); }
+    else if (ds.act === 'resetkit') { M.resetKit(meta()); app.persist(); }
     else if (ds.act === 'begin') { startRun(router, `${Date.now()}`); return; }
     else if (ds.act === 'continue') { resumeRun(router); return; }
     else if (ds.act === 'export') {

@@ -293,3 +293,9 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
   .move { min-height: 5.5cqw; flex: 1 1 14%; font-size: 1.6cqw; }
   .btn, .pbtn { min-height: 4.5cqw; }
 }
+
+/* ---- M10: Ki bar and form badge ---- */
+.pips.ki i { background: #2a2a44; }
+.pips.ki i.on { background: #6ad8ff; box-shadow: 0 0 0.4cqw #6ad8ff; }
+.pips.ki i.mark { outline: 1px solid #f5c542; }
+.form-badge { font-size: 0.95cqw; color: var(--molten-gold); margin-left: 0.5cqw; }

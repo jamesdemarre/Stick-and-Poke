@@ -5,18 +5,19 @@ import { LowResScreen } from './screen.js';
 import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
 import { buildBattleStage, renderBattleWorld } from './background.js';
-import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK } from './fighterDraw.js';
+import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK } from './fighterDraw.js';
 import { drawDangerCells, drawCellNumbers, drawHazards } from './telegraph.js';
 import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { hex } from './gfx3d.js';
 
 /** @typedef {import('./skeleton.js').Pose} Pose */
-/** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose }} FigureView */
+/** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose, ki?: number|null, form?: string|null }} FigureView */
 
 /** @type {Record<string, any>} */ const looks = {};
 const lookFor = (/** @type {string} */ defId) => {
   if (defId === 'fighter') return FIGHTER_LOOK;
+  if (defId === 'ascendant') return ASCENDANT_LOOK;
   if (defId === 'dummy' || !ENEMIES[defId]) return DUMMY_LOOK;
   const l = ENEMIES[defId].look;
   return (looks[defId] ||= { ...DUMMY_LOOK, skin: hex(l.skin), cloth: hex(l.cloth), trim: hex(l.cloth), hair: hex(l.cloth), scale: l.scale, faceId: defId });
@@ -38,7 +39,7 @@ export class ArenaView {
 
   /** Triangles of one figure, in world space. @param {FigureView} f @param {number} t */
   figure(f, t) {
-    return fighterTriangles(lookFor(f.defId), f.pose, { x: f.pos + 0.5, facing: f.facing, t });
+    return fighterTriangles(lookFor(f.defId), f.pose, { x: f.pos + 0.5, facing: f.facing, t, ki: f.ki, form: f.form });
   }
 
   /**
@@ -72,6 +73,20 @@ export class ArenaView {
     for (const f of v.figures) {
       const p = project(this.camHi, [f.pos + 0.5, 0, 0]);
       if (p) hero.shadow(p.x, p.y, 44, 44 * 0.28);
+      // The Ascendant's aura: a see-through glow behind the body that grows with Ki and takes its form's color.
+      if (p && f.ki !== undefined && f.ki !== null && (f.ki >= 3 || (f.form && f.form !== 'base'))) {
+        const col = /** @type {any} */ (FORM_LOOK)[f.form || 'base'].aura || [255, 235, 160];
+        const k = Math.min(10, f.ki) / 10, ctx = hero.ctx;
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          ctx.globalAlpha = 0.14 + (f.form && f.form !== 'base' ? 0.06 : 0);
+          ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 70, 34 + k * 26 + i * 9 + Math.sin(t * 5 + i) * 2, 82 + k * 30 + i * 10, 0, 0, 7);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
     const tris = v.figures.flatMap((f) => this.figure(f, t));
     hero.draw(sortBackToFront(projectTriangles(this.camHi, tris, { light: CLEAN_LIGHT, snap: false })));

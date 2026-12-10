@@ -2,7 +2,8 @@
 // The tick engine (spec 4.5). stepTick resolves one tick; runUntilHalt runs until somebody must choose.
 // The ghost preview calls these same functions on a clone (preview.js).
 import { TUNING } from '../data/tuning.js';
-import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex } from './moves.js';
+import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, moveBlocker } from './moves.js';
+import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -90,10 +91,11 @@ export function commitChoice(s, fighterId, moveId, params = {}) {
   if (f.queued) return { ok: false, reason: 'already queued' };
   const def = getMoveDef(f, moveId);
   if (!def || !ownsMove(f, moveId)) return { ok: false, reason: `no such move: ${moveId}` };
-  if (def.tags.includes('noRepeat') && f.lastMoveId === moveId) return { ok: false, reason: `${def.name} can't be used twice in a row` };
-  if (f.usesStamina && def.cost > f.stamina) return { ok: false, reason: `needs ${def.cost} stamina` };
+  const blocked = moveBlocker(f, def);
+  if (blocked) return { ok: false, reason: `${def.name}: ${blocked}` };
   const full = { ...defaultParams(def), ...params };
   if (f.usesStamina) f.stamina -= def.cost;
+  if (def.kiCost) f.classData.ki = /** @type {number} */ (f.classData.ki || 0) - def.kiCost;
   f.queued = { moveId, params: full };
   s.choiceLog.push({ turn: s.turn, fighterId, moveId, params: full });
   if (f.controller === 'human') { s.exchangeStart = s.tick + 1; s.turn += 1; }
@@ -136,6 +138,7 @@ function startAction(s, f) {
   f.lastMoveId = q.moveId;
   if (ex.airTicks) f.airTicks = ex.airTicks;
   if (ex.empower) f.statuses.empowered = ex.empower;
+  if (ex.form) { f.classData.form = ex.form; f.classData.drain = 0; }
   const dest = teleportDest(s, f, ex);
   if (dest !== null) f.pos = dest;
   if (ex.hazard) (s.hazards ||= []).push(makeHazard(s, f, ex.hazard));
@@ -206,7 +209,8 @@ export function collectHits(s) {
     if (a.action.hasHit && !ex.hit.multi) continue;
     const d = foeOf(s, a);
     const dx = (d.pos - a.pos) * a.facing;
-    if (dx < ex.hit.range[0] || dx > ex.hit.range[1]) continue;
+    const behind = /** @type {any} */ (ex.hit).behind && -dx >= ex.hit.range[0] && -dx <= ex.hit.range[1];
+    if (!behind && (dx < ex.hit.range[0] || dx > ex.hit.range[1])) continue;
     const dex = exOf(d);
     if (dex && d.action) {
       if (dex.invuln && dex.invuln.includes(d.action.tick)) continue;
@@ -311,6 +315,8 @@ function resolveHits(s, hits, events) {
       if (ex.kind === 'strike' && a.statuses.empowered) { base += a.statuses.empowered; delete a.statuses.empowered; }
       if (a.usesStamina) base += bonusDamage(a, d);
       let dmg = comboDamage(base, n);
+      { const dex2 = exOf(d); if (dex2 && dex2.tags.includes('vulnerable')) dmg += Math.max(1, Math.floor(dmg / 2)); }
+      if (a.classData.ki !== undefined && p.kind === 'hit') a.classData.ki = Math.min(KI_MAX, /** @type {number} */ (a.classData.ki) + 1);
       d.comboHitsTaken = n;
       d.ticksOutOfHitstun = 0;
       if (p.kind === 'armor') {
@@ -321,6 +327,7 @@ function resolveHits(s, hits, events) {
         continue;
       }
       let hs = comboHitstun(hit.hitstun, n);
+      if (hit.height === 'grab' && d.classData.tailWeak) hs += 2;
       if (ex.tags.includes('antiAir') && airborne) hs += TUNING.antiAirBonus;
       d.action = null;
       d.airTicks = 0;
@@ -491,7 +498,26 @@ function advanceTimers(s, events) {
 }
 
 /** Per-tick resource regen, free transitions and combo reset (spec 3.3: gained per tick, never per decision). @param {BattleState} s */
-function perTickBookkeeping(s) {
+/** Ki (class resource): passive gain, held-move gain, form drain and the revert. @param {BattleState} s @param {FighterState} f @param {BattleEvent[]} events */
+function kiTick(s, f, events) {
+  if (f.classData.ki === undefined) return;
+  let ki = /** @type {number} */ (f.classData.ki);
+  f.classData.kiTicks = /** @type {number} */ (f.classData.kiTicks || 0) + 1;
+  const form = /** @type {string|undefined} */ (f.classData.form);
+  if (f.classData.kiTicks >= 3) { f.classData.kiTicks = 0; if (!form || form === 'base') ki += 1; }   // forms drain instead of filling
+  if (form && form !== 'base') {
+    f.classData.drain = /** @type {number} */ (f.classData.drain || 0) + 1;
+    if (f.classData.drain >= (FORMS[form] || { every: 3 }).every) { f.classData.drain = 0; ki -= 1; }
+    if (ki <= 0) {
+      ki = 0; f.classData.form = 'base';
+      f.stamina = 0; f.guard = Math.max(0, f.guard - 2);
+      events.push({ type: 'revert', tick: s.tick, attacker: f.id });
+    }
+  }
+  f.classData.ki = Math.min(KI_MAX, ki);
+}
+
+function perTickBookkeeping(s, events) {
   for (const f of s.fighters) {
     if (f.usesStamina) {
       if (f.stamina < f.maxStamina) {
@@ -513,6 +539,7 @@ function perTickBookkeeping(s) {
       if (f.classData.calm >= 4) { f.hp = Math.min(f.maxHp, f.hp + regen); f.classData.calm = 0; }
       f.classData.lastHp = f.hp;
     }
+    kiTick(s, f, events);
     const free = isActionable(f);
     if (free && !f.wasFree) f.freeTick = s.tick + 1;
     f.wasFree = free;
@@ -546,7 +573,7 @@ function snapshot(s, events, during) {
       else if (ex && f.action) { phase = phaseOf(ex, f.action.tick); phaseTick = f.action.tick; }
       else if (f.airTicks > 0) phase = 'air';
       return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
-        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina };
+        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null };
     }),
     projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),
     hazards: (s.hazards || []).map((h) => ({ cells: h.cells, kind: h.kind, activeOnTick: h.activeOnTick, lasts: h.lasts })),
@@ -568,8 +595,9 @@ export function stepTick(s) {
   resolveHits(s, [...collectHits(s), ...moveProjectiles(s)], events);
   tickHazards(s, events);
   const during = duringTick(s);
+  for (const f of s.fighters) { const ex = exOf(f); if (ex && ex.kiPerTick && f.classData.ki !== undefined) f.classData.ki = Math.min(KI_MAX, /** @type {number} */ (f.classData.ki) + ex.kiPerTick); }
   advanceTimers(s, events);
-  perTickBookkeeping(s);
+  perTickBookkeeping(s, events);
   checkPhases(s, events);
   const [P, E] = s.fighters;
   const pKo = P.hp <= 0, eKo = E.hp <= 0;
