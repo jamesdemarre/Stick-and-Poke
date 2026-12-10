@@ -44,3 +44,31 @@ export function calloutFor(e) {
     default: return null;
   }
 }
+
+/** @typedef {{ x: number, y: number, age: number, life: number, power: number }} Burst */
+
+/** @param {Burst[]} list @param {number} dt */
+export function ageBursts(list, dt) {
+  for (const b of list) b.age += dt;
+  return list.filter((b) => b.age < b.life);
+}
+
+/** A comic-style impact star: a white flash ring and radiating spikes, so a connecting hit cannot be missed. @param {CanvasRenderingContext2D} ctx @param {Burst[]} list */
+export function drawBursts(ctx, list) {
+  for (const b of list) {
+    const k = b.age / b.life;
+    const r = (16 + b.power * 7) * (0.4 + k * 0.9);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.globalAlpha = 1 - k;
+    ctx.fillStyle = '#fff6c8'; ctx.strokeStyle = '#ff9a2a'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, rr = i % 2 ? r * 0.55 : r;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}

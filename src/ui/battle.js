@@ -15,7 +15,7 @@ import { ENEMIES } from '../data/enemies.act1.js';
 import { ArenaView } from '../render/arenaView.js';
 import { poseFor } from '../render/poses.js';
 import { lerpPose, ease } from '../render/skeleton.js';
-import { ageFloaters, calloutFor } from '../render/fx.js';
+import { ageFloaters, ageBursts, calloutFor } from '../render/fx.js';
 import { buildTimeline } from './timeline.js';
 
 const CORE = ['hold', 'step', 'guard'];
@@ -48,6 +48,10 @@ export function createBattleScreen(router, params) {
   /** @type {any} */ let anim = null;
   /** @type {import('../render/fx.js').Floater[]} */ let floaters = [];
   /** @type {{power:number, age:number, life:number}|null} */ let shake = null;
+  /** @type {import('../render/fx.js').Burst[]} */ let bursts = [];
+  const flashEl = document.createElement('div');
+  flashEl.className = 'hit-flash';
+  let flash = 0;
   let paused = false;
   /** @type {any[]} */ let runs = [];
   let puzzleDone = false;
@@ -78,6 +82,7 @@ export function createBattleScreen(router, params) {
     <div class="puzzle-bar window hidden" id="puzzle"></div>
     <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
+  el.appendChild(flashEl);
   /** @param {string} id */
   const $ = (id) => /** @type {HTMLElement} */ (el.querySelector('#' + id));
 
@@ -217,7 +222,8 @@ export function createBattleScreen(router, params) {
     else if (it.status === 'acting') lines.push(`Recovering: actionable in ${it.recoverTicks} tick${it.recoverTicks === 1 ? '' : 's'}`);
     else lines.push('Does not attack');
     for (const n of it.notes) lines.push(n);
-    box.innerHTML = `<div class="i-label">${enemyName()} ${it.status === 'acting' ? 'is doing' : 'intends'}</div><div class="i-title">${it.name}</div>${lines.map((l) => `<div class="i-line">${l}</div>`).join('')}`;
+    const warn = h && it.activeFromTick ? `<div class="i-warn">&#9888; Hits on tick ${it.activeFromTick}: stay out of the red cells or block ${h.height === 'low' ? 'low' : h.height === 'overhead' ? 'high' : 'standing'}</div>` : '';
+    box.innerHTML = `${warn}<div class="i-label">${enemyName()} ${it.status === 'acting' ? 'is doing' : 'intends'}</div><div class="i-title">${it.name}</div>${lines.map((l) => `<div class="i-line">${l}</div>`).join('')}`;
   }
 
   /** @param {any} snap the snapshot-like object being shown */
@@ -345,6 +351,8 @@ export function createBattleScreen(router, params) {
     lastTime = now;
     const t = now / 1000;
     floaters = ageFloaters(floaters, dt);
+    bursts = ageBursts(bursts, dt);
+    if (flash > 0) flash -= dt;
     if (push) { push.age += dt; if (push.age >= push.life) push = null; }
     if (shake) { shake.age += dt; if (shake.age >= shake.life) shake = null; }
     let figures, snapForHud;
@@ -369,9 +377,14 @@ export function createBattleScreen(router, params) {
             const hp = view.headPoint(cell);
             floaters.push({ text: c.text, x: hp.x, y: hp.y - 6, age: 0, life: 0.9, color: c.color, big: c.big });
           }
+          if (e.type === 'hit' || e.type === 'block') {
+            const hp = view.headPoint(fr.fighters[(e.defender || 'enemy') === 'player' ? 0 : 1].pos);
+            bursts.push({ x: hp.x, y: hp.y + 38, age: 0, life: e.type === 'hit' ? 0.4 : 0.25, power: e.type === 'hit' ? 2 + (e.damage || 1) : 1 });
+          }
           if (e.type === 'hit' && !reduceMotion) {
-            shake = { power: Math.min(6, 2 + Math.floor((e.damage || 0) / 2)), age: 0, life: 0.25 };
-            anim.hold = 0.12; // hit-stop
+            flash = 0.07;
+            shake = { power: Math.min(9, 4 + (e.damage || 0)), age: 0, life: 0.3 };
+            anim.hold = 0.18; // hit-stop
             if (anim.reel) push = { k: 0.16, age: 0, life: 0.6 };
           }
         }
@@ -397,8 +410,23 @@ export function createBattleScreen(router, params) {
     }
     const intent = anim || finished() ? [] : describeIntent(state).cells;
     const zoom = push ? { k: 1 + push.k * Math.sin(Math.PI * push.age / push.life), x: LOGICAL_W / 2, y: LOGICAL_H * 0.6 } : undefined;
-    view.draw({ figures, ghosts, dangerCells: intent, floaters, shake: shake || undefined, zoom, time: t });
+    if (!anim && !finished() && !paused) {
+      const ig = intentGhost(t);
+      if (ig) ghosts.push(ig);
+    }
+    view.draw({ figures, ghosts, dangerCells: intent, floaters, bursts, shake: shake || undefined, zoom, time: t });
+    flashEl.style.opacity = flash > 0 ? '0.55' : '0';
     raf = requestAnimationFrame(frame);
+  }
+
+  /** The enemy's queued attack, shown as a red ghost at its striking moment, so the threat is visible without hovering. @param {number} t */
+  function intentGhost(t) {
+    const f = enemy();
+    if (!f.queued || f.action) return null;
+    const it = describeIntent(state);
+    if (!it.hit) return null;
+    const fig = poseFor({ defId: f.defId, moveId: f.queued.moveId, params: f.queued.params, phase: 'active', phaseTick: 1, posture: 'stand', stunKind: null }, t);
+    return { figure: { defId: f.defId, pos: f.pos, facing: f.facing, pose: fig }, who: /** @type {'enemy'} */ ('enemy') };
   }
 
   // ---- input ---------------------------------------------------------------------------------------------------
@@ -440,7 +468,7 @@ export function createBattleScreen(router, params) {
     box.classList.remove('hidden');
     const c = puzzle.coach && coachI < puzzle.coach.length ? puzzle.coach[coachI] : null;
     if (c) { const t = el.querySelector('#' + c.target) || el.querySelector('.' + c.target); if (t) t.classList.add('coach-hl'); }
-    box.innerHTML = `<b>${puzzle.title}</b> &mdash; ${puzzle.text}
+    box.innerHTML = `<div class="p-text"><b>${puzzle.title}</b> &mdash; ${puzzle.text}</div>
       ${c ? `<div class="coach">${c.text} <button class="btn small" id="coach-next" type="button">${coachI + 1 < (puzzle.coach || []).length ? 'Next' : 'Got it'}</button></div>` : ''}
       <div class="p-actions"><button class="btn small" id="hint" type="button">Hint</button><button class="btn small" id="restart" type="button">Restart</button></div>
       ${hintShown ? `<div class="hint">${puzzle.hint}</div>` : ''}`;
@@ -448,6 +476,24 @@ export function createBattleScreen(router, params) {
     if (cn) cn.addEventListener('click', () => { coachI++; renderPuzzle(); });
     box.querySelector('#hint').addEventListener('click', () => { hintShown = true; renderPuzzle(); });
     box.querySelector('#restart').addEventListener('click', reset);
+    box.style.cursor = 'grab';
+  }
+
+  // The puzzle bar can be dragged out of the way (drag anywhere that is not a button).
+  {
+    const box = $('puzzle');
+    /** @type {{x:number,y:number,l:number,t:number}|null} */ let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (/** @type {HTMLElement} */ (e.target).closest('button')) return;
+      const r = box.getBoundingClientRect(), pr = el.getBoundingClientRect();
+      drag = { x: e.clientX, y: e.clientY, l: r.left - pr.left, t: r.top - pr.top };
+      box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      box.style.right = 'auto'; box.style.left = `${drag.l + e.clientX - drag.x}px`; box.style.top = `${drag.t + e.clientY - drag.y}px`;
+    });
+    box.addEventListener('pointerup', () => { drag = null; });
   }
 
   renderMoveBar(); renderIntent(); renderTimeline(); renderSummary(); refreshControls(); renderPuzzle();

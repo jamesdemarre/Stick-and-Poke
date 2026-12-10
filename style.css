@@ -204,3 +204,12 @@ body { display: grid; place-items: center; }
 .puzzle-bar .p-actions { position: absolute; right: 0.4cqw; top: 0.3cqw; margin: 0; flex-direction: row; }
 .puzzle-bar .btn.small { font-size: 0.9cqw; padding: 0.1cqw 0.5cqw; }
 .battle:has(.puzzle-bar:not(.hidden)) .hud-mid { display: none; }
+
+/* M3 feedback fixes */
+.puzzle-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3cqw 1cqw; user-select: none; }
+.puzzle-bar .p-text { flex: 1 1 100%; }
+.puzzle-bar .coach, .puzzle-bar .hint { flex: 1 1 auto; margin: 0; }
+.puzzle-bar .p-actions { position: static; flex: 0 0 auto; margin-left: auto; display: flex; gap: 0.5cqw; }
+.i-warn { color: #ff7a6a; font-size: 1.05cqw; margin-bottom: 0.3cqw; line-height: 1.2; }
+.hit-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
+.puzzle-bar { left: 29cqw; right: 29cqw; }

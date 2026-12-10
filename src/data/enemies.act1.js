@@ -70,7 +70,7 @@ export const ENEMIES = {
       { if: { dist: 1, turnMod: [2, 0] }, do: 'shiv' },
       { if: { dist: 1 }, do: 'ankleSlice' },
     ],
-    look: { skin: '#5f8a3a', cloth: '#4a2e22', scale: 0.8 },
+    look: { skin: '#5f8a3a', cloth: '#4a2e22', scale: 0.72 },
     embers: 2, gold: 3,
   },
 };

@@ -120,3 +120,12 @@ The owner approved these fixes after a review of `GAME_SPEC.md`:
   - The TypeScript check is optional and runs locally only.
 - **The tutorial is built once,** as the first puzzle chapter, in M3.
 - **Ember economy targets** were added to the M8 balance pass.
+
+## 2026-12-09 — Playtest feedback after M3
+
+- Intent: the intent panel now opens with a red warning line; the enemy's queued attack is drawn as a red ghost at its strike moment.
+- Puzzle bar no longer overlaps its own buttons and can be dragged.
+- Hits: impact star, white screen flash, bigger shake and a longer hit-stop. Blocks get a small spark.
+- Figures are stockier (broad chest, thicker limbs, bigger hands). Enemies use their own `look` (colors and scale); the goblin is 0.72 tall.
+- Open design notes from the owner (aerial combat, a parry in the starting kit, run items such as extra stamina) are already in
+  the spec at later milestones (Vault/`antiAir`/airborne enemies in Act 2, Riposte, Charms 7.6); see the owner's call on pulling them forward.

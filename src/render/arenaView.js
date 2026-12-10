@@ -7,12 +7,20 @@ import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, 
 import { buildBattleStage, renderBattleWorld } from './background.js';
 import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK } from './fighterDraw.js';
 import { drawDangerCells, drawCellNumbers } from './telegraph.js';
-import { drawFloaters, shakeOffset } from './fx.js';
+import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
+import { ENEMIES } from '../data/enemies.act1.js';
+import { hex } from './gfx3d.js';
 
 /** @typedef {import('./skeleton.js').Pose} Pose */
 /** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose }} FigureView */
 
-const lookFor = (/** @type {string} */ defId) => (defId === 'fighter' ? FIGHTER_LOOK : DUMMY_LOOK);
+/** @type {Record<string, any>} */ const looks = {};
+const lookFor = (/** @type {string} */ defId) => {
+  if (defId === 'fighter') return FIGHTER_LOOK;
+  if (defId === 'dummy' || !ENEMIES[defId]) return DUMMY_LOOK;
+  const l = ENEMIES[defId].look;
+  return (looks[defId] ||= { ...DUMMY_LOOK, skin: hex(l.skin), cloth: hex(l.cloth), trim: hex(l.cloth), hair: hex(l.cloth), scale: l.scale, faceId: defId });
+};
 const TINT = { player: [60, 190, 205], enemy: [230, 70, 70] };
 
 export class ArenaView {
@@ -40,6 +48,7 @@ export class ArenaView {
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
+   *   bursts?: import('./fx.js').Burst[],
    *   zoom?: {k: number, x: number, y: number},
    *   time?: number,
    * }} v
@@ -74,6 +83,7 @@ export class ArenaView {
       hero.ctx.globalAlpha = 1;
     }
     ctx.drawImage(hero.canvas, 0, 0);
+    if (v.bursts) drawBursts(ctx, v.bursts);
     if (v.floaters) drawFloaters(ctx, v.floaters);
     ctx.restore();
   }

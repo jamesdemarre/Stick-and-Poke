@@ -45,6 +45,15 @@ export function headTriangles(c, look, facing) {
   return rotateY(parts, c, yaw);
 }
 
+/** Scale a figure about its feet (enemy size, e.g. a short goblin). */
+function scaleTris(/** @type {Tri[]} */ tris, /** @type {any} */ look, /** @type {any} */ o, /** @type {Vec3} */ origin) {
+  const k = look.scale || 1;
+  if (k === 1) return tris;
+  const c = /** @type {Vec3} */ ([o.x, origin[1], o.z || 0]);
+  const m = (/** @type {Vec3} */ v) => /** @type {Vec3} */ ([c[0] + (v[0] - c[0]) * k, c[1] + (v[1] - c[1]) * k, c[2] + (v[2] - c[2]) * k]);
+  return tris.map((t) => ({ ...t, a: m(t.a), b: m(t.b), c: m(t.c) }));
+}
+
 /**
  * @param {typeof FIGHTER_LOOK} look
  * @param {Pose} pose
@@ -60,20 +69,20 @@ export function fighterTriangles(look, pose, o) {
   const t = o.t || 0;
   /** @type {Tri[]} */
   const out = [];
-  const R = 0.07;
+  const R = 0.1; // stocky limbs, Virtua Fighter style
   const bone = (/** @type {Vec3} */ a, /** @type {Vec3} */ b, /** @type {number} */ r, /** @type {Vec3} */ c) => out.push(...prism(at(a), at(b), r, r * 0.85, 5, c));
   // torso, legs, arms
-  bone(j.pelvis, j.neck, 0.13, look.cloth);
+  out.push(...prism(at(j.pelvis), at(j.neck), 0.17, 0.25, 6, look.cloth)); // broad chest, narrower waist
   bone(j.hipB, j.kneeB, R + 0.015, look.cloth); bone(j.kneeB, j.footB, R, look.boots);
   bone(j.shoulder, j.elbowB, R, look.skin); bone(j.elbowB, j.handB, R * 0.9, look.skin);
   bone(j.hipF, j.kneeF, R + 0.015, look.cloth); bone(j.kneeF, j.footF, R, look.boots);
   bone(j.shoulder, j.elbowF, R, look.skin); bone(j.elbowF, j.handF, R * 0.9, look.skin);
   out.push(...headTriangles(at(j.head), look, o.facing));
-  out.push(...box(at(j.handF), [0.14, 0.16, 0.12], look.skin), ...box(at(j.handB), [0.14, 0.16, 0.12], look.skin)); // mitten hands
+  out.push(...box(at(j.handF), [0.18, 0.2, 0.16], look.skin), ...box(at(j.handB), [0.18, 0.2, 0.16], look.skin)); // mitten hands
   // headband and two tails that sway
   const f = o.facing;
   const hb = j.head;
-  if (look.faceId === 'dummy') return out;
+  if (look.faceId !== 'fighter') return scaleTris(out, look, o, origin);
   for (const [i, zz] of [[0, 0.04], [1, -0.04]]) {
     const sway = Math.sin(t * 3 + i * 1.7) * 0.05;
     const base = /** @type {Vec3} */ ([hb[0] - f * 0.15, hb[1] + 0.05, hb[2] + zz]);
@@ -88,5 +97,5 @@ export function fighterTriangles(look, pose, o) {
   const a = /** @type {Vec3} */ ([h[0] - dx * half * 0.9, h[1] - dy * half * 0.9, h[2]]);
   const b = /** @type {Vec3} */ ([h[0] + dx * half * 1.1, h[1] + dy * half * 1.1, h[2]]);
   out.push(...prism(at(a), at(b), 0.04, 0.04, 4, look.staff));
-  return out;
+  return scaleTris(out, look, o, origin);
 }
