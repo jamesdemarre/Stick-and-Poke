@@ -94,6 +94,7 @@
  * @property {'stand'|'crouch'|'air'|'down'} posture
  * @property {ActionState|null} action
  * @property {StunState|null} stun
+ * @property {string[]} [charms]
  * @property {number} airTicks
  * @property {{moveId:string, params:Object}|null} queued
  * @property {number} comboHitsTaken

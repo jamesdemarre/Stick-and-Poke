@@ -213,3 +213,8 @@ body { display: grid; place-items: center; }
 .i-warn { color: #ff7a6a; font-size: 1.05cqw; margin-bottom: 0.3cqw; line-height: 1.2; }
 .hit-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
 .puzzle-bar { left: 29cqw; right: 29cqw; }
+.btn.charm { font-size: 1cqw; opacity: 0.6; }
+.btn.charm.on { opacity: 1; outline: 0.2cqw solid #f0d890; }
+.move { font-size: 0.95cqw; }
+.menu-box { max-height: 94%; overflow-y: auto; max-width: 80cqw; }
+.menu-list .btn { font-size: 1.2cqw; padding: 0.3cqw 0.8cqw; }

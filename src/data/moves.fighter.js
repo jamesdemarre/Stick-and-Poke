@@ -58,5 +58,5 @@ export const FIGHTER_MOVES = {
     paramKind: 'dir', params: [{ key: 'dir', options: ['fwd', 'back'] }] }),
 };
 
-/** The starting loadout (spec 4.9). */
-export const FIGHTER_START_LOADOUT = ['jab', 'poke', 'shinRake', 'skullTap', 'collarGrab', 'vault'];
+/** The starting loadout (spec 4.9, widened to 8 slots on 2026-12-09 so the parry and the anti-air are there from the first fight). */
+export const FIGHTER_START_LOADOUT = ['jab', 'poke', 'shinRake', 'skullTap', 'riposte', 'risingCrook', 'collarGrab', 'vault'];

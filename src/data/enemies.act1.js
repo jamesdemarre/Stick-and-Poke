@@ -54,6 +54,26 @@ export const ENEMIES = {
     look: { skin: '#7a8a5a', cloth: '#4a3a2a', scale: 1.3 },
     embers: 5, gold: 7,
   },
+  crow: {
+    id: 'crow', name: 'Carrion Crow', title: 'Crow', hp: 10, guard: 4, act: 1, tier: 'common',
+    flavor: 'It circles. It waits. It dives.',
+    moves: [
+      { id: 'flutter', name: 'Flutter', text: 'Hovers out of reach.', kind: 'movement', cost: 0, startup: 0, active: 0, recovery: 3, airTicks: 3, motion: [], posture: 'air', tags: [], rarity: 'common' },
+      { id: 'dive', name: 'Talon Dive', text: 'Airborne overhead.', kind: 'strike', cost: 0, startup: 2, active: 1, recovery: 3, airTicks: 3, motion: [1, 1], posture: 'air', tags: [], rarity: 'common',
+        hit: { range: [1, 1], height: 'overhead', damage: 3, guardDamage: 2, hitstun: 4, blockstun: 2, knockback: 1 } },
+      { id: 'peck', name: 'Peck', text: 'Quick jab.', kind: 'strike', cost: 0, startup: 2, active: 1, recovery: 3, motion: [], posture: 'stand', tags: [], rarity: 'common',
+        hit: { range: [1, 1], height: 'mid', damage: 2, guardDamage: 1, hitstun: 3, blockstun: 2, knockback: 0 } },
+    ],
+    behavior: [
+      { if: { distGte: 4 }, do: 'step', params: { dir: 'fwd' } },
+      { if: { dist: 3 }, do: 'dive' },
+      { if: { dist: 2 }, do: 'flutter' },
+      { if: { turnMod: [2, 0] }, do: 'peck' },
+      { do: 'dive' },
+    ],
+    look: { skin: '#2a2a34', cloth: '#33333f', scale: 0.8 },
+    embers: 2, gold: 3,
+  },
   goblin: {
     id: 'goblin', name: 'Goblin Cutpurse', title: 'Cutpurse', hp: 12, guard: 4, act: 1, tier: 'common',
     flavor: 'It wants your purse, your boots, and probably your teeth.',

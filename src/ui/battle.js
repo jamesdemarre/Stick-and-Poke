@@ -37,7 +37,7 @@ export function createBattleScreen(router, params) {
   let state = fresh();
   function fresh() {
     if (puzzle) return startPuzzle(puzzle);
-    return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter' }, enemy: { defId: P.enemy || 'dummy' } }, AI);
+    return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter', charms: P.charms || [] }, enemy: { defId: P.enemy || 'dummy' } }, AI);
   }
 
   /** @type {string|null} */ let selected = null;
@@ -89,7 +89,7 @@ export function createBattleScreen(router, params) {
   const player = () => state.fighters[0];
   const enemy = () => state.fighters[1];
   const enemyName = () => ENEMIES[enemy().defId].name;
-  const moveIds = () => [...CORE, ...player().loadout.slice(0, 6)];
+  const moveIds = () => [...CORE, ...player().loadout.slice(0, 8)];
   const activeMove = () => hovered || selected;
   const finished = () => state.result !== null || puzzleDone;
   const busy = () => anim !== null || finished() || paused;
@@ -446,7 +446,7 @@ export function createBattleScreen(router, params) {
     if (paused || finished()) return;
     if (k === 'f' || k === 'F') { fast = !fast; return; }
     if (anim) return;
-    if (/^[1-9]$/.test(k)) { const id = moveIds()[Number(k) - 1]; if (id) select(id); return; }
+    if (/^[0-9]$/.test(k)) { const id = moveIds()[(Number(k) + 9) % 10]; if (id) select(id); return; }
     const id = selected;
     if ((k === 'q' || k === 'Q') && id) cycle(id, 0, -1);
     else if ((k === 'e' || k === 'E') && id) cycle(id, 0, 1);

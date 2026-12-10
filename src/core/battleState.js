@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { isEnemyDef } from './moves.js';
+import { applyCharmStats } from '../data/charms.js';
 
 /** @typedef {import('./types.js').FighterState} FighterState */
 /** @typedef {import('./types.js').BattleState} BattleState */
@@ -18,26 +19,30 @@ import { isEnemyDef } from './moves.js';
  * @property {number} [hp]
  * @property {number} [pos]
  * @property {number} [stamina]
+ * @property {string[]} [charms]            starting-stat charms (data/charms.js)
  */
 
 /** @param {'player'|'enemy'} id @param {SideSetup} s @param {1|-1} facing @param {number} defaultPos @returns {FighterState} */
 function makeFighter(id, s, facing, defaultPos) {
   const enemy = isEnemyDef(s.defId);
   const def = enemy ? ENEMIES[s.defId] : null;
-  const maxHp = s.hp ?? (def ? def.hp : TUNING.player.maxHp);
-  const maxGuard = def ? def.guard : TUNING.player.maxGuard;
+  const usesStamina0 = !enemy;
+  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : TUNING.player.maxHp), maxGuard: def ? def.guard : TUNING.player.maxGuard, maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
+  const maxHp = c.maxHp;
+  const maxGuard = c.maxGuard;
   const controller = s.controller || (id === 'player' ? 'human' : 'ai');
   const usesStamina = !enemy;
   return {
     id, defId: s.defId, controller, usesStamina,
     pos: s.pos ?? defaultPos, facing,
     hp: maxHp, maxHp,
-    stamina: usesStamina ? (s.stamina ?? TUNING.player.startStamina) : 0,
-    maxStamina: usesStamina ? TUNING.player.maxStamina : 0,
+    stamina: c.stamina,
+    maxStamina: c.maxStamina,
     guard: maxGuard, maxGuard,
     posture: 'stand', action: null, stun: null, airTicks: 0, queued: null,
     comboHitsTaken: 0, ticksOutOfHitstun: 0, wallSplatUsed: false, staminaTicks: 0, guardTicks: 0,
     statuses: {}, classData: {},
+    charms: usesStamina ? [...(s.charms || [])] : [],
     loadout: enemy ? [] : [...(s.loadout || FIGHTER_START_LOADOUT)],
     upgrades: { ...(s.upgrades || {}) },
     lastMoveId: null, lastDir: facing, freeTick: 1, wasFree: true,

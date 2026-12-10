@@ -11,7 +11,7 @@ import { createRng, nextInt } from '../src/core/rng.js';
 import { buildReel } from '../src/core/reel.js';
 import { randomChoice } from './engine-helpers.js';
 
-const COMMONS = ['goblin', 'pikeman', 'troll'];
+const COMMONS = ['goblin', 'pikeman', 'troll', 'crow'];
 
 test('Act 1 commons exist with the spec numbers', () => {
   assert.equal(ENEMIES.goblin.hp, 12); assert.equal(ENEMIES.pikeman.hp, 16); assert.equal(ENEMIES.troll.hp, 24);
@@ -115,4 +115,35 @@ test('19. the Fight Reel is gapless: it starts at tick 1 and every frame is one 
   for (let i = 1; i < reel.length; i++) assert.equal(reel[i].tick, reel[i - 1].tick + 1);
   assert.equal(reel[reel.length - 1].tick, s.tick);
   assert.ok(reel[reel.length - 1].events.some((e) => e.type === 'ko'));
+});
+
+test('pulled-forward kit: the starting loadout has Riposte and Rising Crook, and Rising Crook hits an airborne crow harder', async () => {
+  const { FIGHTER_START_LOADOUT } = await import('../src/data/moves.fighter.js');
+  assert.ok(FIGHTER_START_LOADOUT.includes('riposte') && FIGHTER_START_LOADOUT.includes('risingCrook'));
+  assert.equal(FIGHTER_START_LOADOUT.length, 8);
+  const s = startBattle({ seed: 'c', player: { defId: 'fighter', pos: 4, stamina: 5 }, enemy: { defId: 'crow', pos: 7 } });
+  assert.equal(s.fighters[1].queued.moveId, 'dive');
+  takeTurn(s, 'risingCrook', {});
+  assert.ok(s.fighters[1].hp <= 5, `crow hp ${s.fighters[1].hp}`);
+});
+
+test('the crow spends turns airborne', () => {
+  const s = startBattle({ seed: 'c2', player: { defId: 'fighter', pos: 4 }, enemy: { defId: 'crow', pos: 6 } });
+  let air = false;
+  for (let i = 0; i < 6 && !s.result; i++) {
+    takeTurn(s, 'hold', { duration: 1 });
+    if (s.fighters[1].airTicks > 0 || s.fighters[1].posture === 'air') air = true;
+  }
+  assert.ok(air);
+});
+
+test('charms: stamina charms raise max stamina and start stamina; stat charms raise HP and guard', async () => {
+  const mk = (charms) => startBattle({ seed: 'ch', player: { defId: 'fighter', charms }, enemy: { defId: 'goblin' } }).fighters[0];
+  assert.equal(mk([]).maxStamina, 5);
+  assert.equal(mk(['satchel']).maxStamina, 6);
+  assert.equal(mk(['satchel', 'bandolier']).maxStamina, 8);
+  assert.equal(mk(['emberLantern']).stamina, 5);
+  assert.equal(mk(['satchel', 'emberLantern']).stamina, 6);
+  assert.equal(mk(['trollHide']).maxHp, 36);
+  assert.equal(mk(['ironGauntlet']).maxGuard, 8);
 });

@@ -129,3 +129,7 @@ The owner approved these fixes after a review of `GAME_SPEC.md`:
 - Figures are stockier (broad chest, thicker limbs, bigger hands). Enemies use their own `look` (colors and scale); the goblin is 0.72 tall.
 - Open design notes from the owner (aerial combat, a parry in the starting kit, run items such as extra stamina) are already in
   the spec at later milestones (Vault/`antiAir`/airborne enemies in Act 2, Riposte, Charms 7.6); see the owner's call on pulling them forward.
+
+## 2026-12-09 — Pulled forward: parry, anti-air, aerial enemy, stat charms
+
+See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 and 0). Charms are plain data applied when a battle is created (`applyCharmStats`).

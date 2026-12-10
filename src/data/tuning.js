@@ -2,7 +2,7 @@
 // Global numbers (spec 3.3). All starting points; balance lives here.
 
 export const TUNING = Object.freeze({
-  player: { maxHp: 30, maxStamina: 5, startStamina: 3, maxGuard: 6, loadoutSlots: 6 },
+  player: { maxHp: 30, maxStamina: 5, startStamina: 3, maxGuard: 6, loadoutSlots: 8 },
   staminaRegenEvery: 3,
   guardRegenEvery: 4,
   guardBreakStun: 5,

@@ -1676,3 +1676,14 @@ Once a battle is over, the player can **re-watch the whole fight at full speed**
 - **Tests:** the reel's frames, concatenated, start at the first tick of the fight and end at the KO tick with no gaps
   (each frame's tick is one more than the last).
 - **Milestone:** built in **M3**, together with the victory and defeat screens.
+
+
+## 20. Pulled forward after the first playtest (owner-approved 2026-12-09)
+
+- **Starting loadout is 8 moves** (loadout slots 6 -> 8): Jab, Poke, Shin Rake, Skull Tap, **Riposte** (parry), **Rising Crook**
+  (anti-air), Collar Grab, Vault. The parry and the anti-air are there from the first fight.
+- **Aerial enemies in Act 1:** the **Carrion Crow** (10 HP). It hovers (airborne Flutter) and dives with an airborne overhead
+  (Talon Dive); Rising Crook hits it hard. The Fen Harpy in Act 2 remains.
+- **Stat charms (first set):** Deep Satchel (+1 max stamina), Bandolier of Breaths (+2 max stamina), Ember Lantern (start
+  fights with full stamina), Troll-Hide Vest (+6 max HP), Iron Gauntlet (+2 max guard). They change starting stats only;
+  the event-hook charms of 7.6 come with the run system. Until the run exists, charms are toggled in the practice menu.

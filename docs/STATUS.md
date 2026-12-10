@@ -45,3 +45,7 @@
 - Tests: `npm test`. Node is not on PATH on the owner's Mac; Raycast bundles one (see memory note).
 - GitHub is paused: commits stay local.
 - Not built yet in the engine: projectiles and hazards (M4), `unparryable`/`crossup` are honored, but enemy AI scripts (M3).
+
+## Pulled forward (2026-12-09)
+Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), Carrion Crow (airborne Act 1 common), stat charms
+(`src/data/charms.js`, toggled in the practice menu) and the menu now scrolls. 45 tests pass. Event-hook charms and run rewards wait for the run system.
