@@ -1,21 +1,18 @@
-/* Stick and Poke: global styles, theme variables and DOM UI. See docs/GAME_SPEC.md, Section 10. */
-
+/* Stick and Poke: global styles. Palette from spec 10.2, mirrored in src/render/canvas.js. */
 @font-face {
-  font-family: 'Cinzel';
-  src: url('./assets/fonts/Cinzel.ttf') format('truetype');
+  font-family: "Cinzel";
+  src: url("./assets/fonts/Cinzel.ttf") format("truetype");
   font-weight: 400 900;
   font-display: swap;
 }
-
 @font-face {
-  font-family: 'Alegreya';
-  src: url('./assets/fonts/Alegreya.ttf') format('truetype');
+  font-family: "Alegreya";
+  src: url("./assets/fonts/Alegreya.ttf") format("truetype");
   font-weight: 400 900;
   font-display: swap;
 }
 
 :root {
-  /* Palette (Section 10.2), mirrored in src/render/canvas.js. */
   --night-violet: #1b0f2e;
   --dusk-purple: #3d1f5c;
   --wizard-teal: #1f6f78;
@@ -25,131 +22,87 @@
   --bone: #efe3c8;
   --blood-red: #b3202a;
   --moss: #5f8a3a;
-
-  --font-display: 'Cinzel', Georgia, serif;
-  --font-body: 'Alegreya', Georgia, serif;
+  --font-ui: "Pixelify Sans", "VT323", ui-monospace, Menlo, Consolas, monospace;
+  --font-logo: "Cinzel", Georgia, serif;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-
+* { box-sizing: border-box; }
 html, body {
   margin: 0;
   height: 100%;
-  background: #0b0614;
+  background: #000;
   color: var(--bone);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
   overflow: hidden;
 }
+body { display: grid; place-items: center; }
 
-body {
-  display: grid;
-  place-items: center;
-}
-
-/* The 16:9 stage (960×540 logical), letterboxed to fit the window.
-   Sizes inside use container units (cqw), so 1cqw = 1% of the stage width. */
+/* The 16:9 stage: sized by CSS so menus scale with the 960x540 arena without any resize code. */
 #stage {
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
   aspect-ratio: 16 / 9;
   container-type: inline-size;
-  overflow: hidden;
   background: var(--night-violet);
+  overflow: hidden;
 }
-
-#arena, #screens, .screen {
+#arena {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+#screen { position: absolute; inset: 0; }
+.screen { position: absolute; inset: 0; }
+
+/* PS1-era RPG window (spec 10.6) */
+.window {
+  background: linear-gradient(var(--dusk-purple), var(--night-violet));
+  border: 2px solid;
+  border-color: #f7dd8a #7a5a14 #7a5a14 #f7dd8a;
+  padding: 1.2cqw 2cqw;
+  box-shadow: 0 0 0 1px #000;
+}
+.btn {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 2.4cqw;
+  color: var(--bone);
+  background: transparent;
+  border: 0;
+  padding: 0.5cqw 1.5cqw 0.5cqw 3cqw;
+  text-align: left;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+  position: relative;
+}
+.btn:hover, .btn:focus-visible { color: var(--molten-gold); outline: none; }
+.btn:hover::before, .btn:focus-visible::before {
+  content: "\25B6";
+  position: absolute;
+  left: 0.6cqw;
+  animation: bob 0.8s steps(2) infinite;
+}
+@keyframes bob { 50% { transform: translateX(0.5cqw); } }
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover::before, .btn:focus-visible::before { animation: none; }
 }
 
 /* Title screen */
-.title-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Chrome-gold logo in the upper third of the title screen. */
+.title { display: flex; flex-direction: column; align-items: center; }
 .logo {
-  position: absolute;
-  top: 6%;
-  left: 0;
-  right: 0;
-  margin: 0;
-  text-align: center;
-  font-family: var(--font-display);
+  margin: 7cqw 0 0;
+  font-family: var(--font-logo);
   font-weight: 900;
-  font-size: 7.6cqw;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  background: linear-gradient(
-    180deg,
-    #fff6d0 0%,
-    var(--molten-gold) 38%,
-    #b8781c 52%,
-    #f7d774 64%,
-    #8a5a12 100%
-  );
+  font-size: 8cqw;
+  letter-spacing: 0.3cqw;
+  background: linear-gradient(#fff6c8 0%, var(--molten-gold) 45%, #8a5a10 50%, var(--molten-gold) 60%, #fff0a0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter:
-    drop-shadow(0 0.08cqw 0 #5a3008)
-    drop-shadow(0 0.22cqw 0 #2a1406)
-    drop-shadow(0 0.5cqw 0.8cqw rgba(27, 15, 46, 0.85));
-  user-select: none;
+  filter: drop-shadow(0.4cqw 0.4cqw 0 #1b0f2e);
 }
-
-.title-actions {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 9%;
-  display: flex;
-  justify-content: center;
-}
-
-/* Buttons look like engraved plaques (Section 10.5). */
-.plaque {
-  min-width: 16cqw;
-  padding: 0.9cqw 3cqw;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 2.1cqw;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--molten-gold);
-  background: linear-gradient(180deg, #2c1848 0%, var(--night-violet) 100%);
-  border: 3px double var(--molten-gold);
-  border-radius: 2px;
-  box-shadow:
-    inset 0 0 0 1px rgba(245, 197, 66, 0.25),
-    0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.6);
-  text-shadow: 0 2px 0 #000;
-  cursor: pointer;
-  transition: transform 80ms ease, box-shadow 120ms ease, color 120ms ease;
-}
-
-.plaque:hover,
-.plaque:focus-visible {
-  color: #fff3c4;
-  box-shadow:
-    inset 0 0 0 1px rgba(245, 197, 66, 0.5),
-    0 0 1.4cqw rgba(245, 197, 66, 0.45),
-    0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.6);
-  outline: none;
-}
-
-.plaque:active { transform: translateY(1px); }
-
-.noscript {
-  padding: 2rem;
-  font-size: 1.2rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plaque { transition: none; }
-}
+.title .window { position: absolute; bottom: 6cqw; width: 22cqw; }

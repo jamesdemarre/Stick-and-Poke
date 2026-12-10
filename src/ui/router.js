@@ -1,55 +1,34 @@
 // @ts-check
-/**
- * Screen router: shows one DOM screen at a time inside the stage.
- * See docs/GAME_SPEC.md, Section 1.2.
- */
+// Shows one screen at a time. A screen is a function (ctx) => { el: HTMLElement, destroy?: () => void }.
 
 /**
- * A screen builds its DOM when shown and may return a cleanup function.
- * @typedef {(root: HTMLElement, params: Record<string, unknown>) => (void | (() => void))} Screen
+ * @typedef {{ el: HTMLElement, destroy?: () => void }} ScreenInstance
+ * @typedef {(router: Router, params?: any) => ScreenInstance} ScreenFactory
  */
 
-/**
- * @param {HTMLElement} root The element screens are drawn into.
- */
-export function createRouter(root) {
-  /** @type {Map<string, Screen>} */
-  const screens = new Map();
-  /** @type {(() => void) | null} */
-  let cleanup = null;
-  /** @type {string | null} */
-  let current = null;
+export class Router {
+  /** @param {HTMLElement} root */
+  constructor(root) {
+    this.root = root;
+    /** @type {ScreenInstance|null} */
+    this.current = null;
+    /** @type {Record<string, ScreenFactory>} */
+    this.screens = {};
+  }
 
-  return {
-    /**
-     * @param {string} name
-     * @param {Screen} screen
-     */
-    register(name, screen) {
-      screens.set(name, screen);
-    },
+  /** @param {string} name @param {ScreenFactory} factory */
+  register(name, factory) {
+    this.screens[name] = factory;
+  }
 
-    /**
-     * Tears down the current screen and shows another.
-     * @param {string} name
-     * @param {Record<string, unknown>} [params]
-     */
-    show(name, params = {}) {
-      const screen = screens.get(name);
-      if (!screen) throw new Error(`Unknown screen "${name}"`);
-      if (cleanup) cleanup();
-      cleanup = null;
-      root.replaceChildren();
-      root.dataset.screen = name;
-      current = name;
-      cleanup = screen(root, params) || null;
-    },
-
-    /** @returns {string | null} */
-    get current() {
-      return current;
-    },
-  };
+  /** @param {string} name @param {any} [params] */
+  show(name, params) {
+    const factory = this.screens[name];
+    if (!factory) throw new Error(`Unknown screen: ${name}`);
+    if (this.current && this.current.destroy) this.current.destroy();
+    this.root.replaceChildren();
+    this.current = factory(this, params);
+    this.current.el.classList.add('screen');
+    this.root.appendChild(this.current.el);
+  }
 }
-
-/** @typedef {ReturnType<typeof createRouter>} Router */

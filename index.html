@@ -4,17 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stick and Poke</title>
-  <meta name="description" content="A turn-based stick-figure fighting game with roguelite runs.">
-  <link rel="preload" href="./assets/fonts/Cinzel.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-  <main id="stage" aria-live="polite">
-    <!-- The battle arena; unused until M2. -->
-    <canvas id="arena" width="960" height="540" hidden></canvas>
-    <div id="screens"></div>
-  </main>
-  <noscript><p class="noscript">Stick and Poke needs JavaScript to run.</p></noscript>
+  <div id="stage">
+    <canvas id="arena" width="960" height="540"></canvas>
+    <div id="screen"></div>
+  </div>
+  <noscript>Stick and Poke needs JavaScript.</noscript>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

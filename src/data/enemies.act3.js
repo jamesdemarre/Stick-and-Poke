@@ -1,7 +1,4 @@
 // @ts-check
-/**
- * Act 3 enemies.
- * Not built yet: planned for milestone M7. See docs/GAME_SPEC.md, Section 6.4.
- */
+// Act 3 enemies (M7)
 
 export {};

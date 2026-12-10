@@ -1,8 +1,7 @@
 name: Test and deploy to GitHub Pages
 
-# Tests run on every push to main. Deploying runs only when started by hand from the
-# Actions tab ("Run workflow"), while the repository is private and Pages is off.
-# See docs/DECISIONS.md (2026-12-09, manual deploys).
+# Tests run on every push to main. Deploying runs only when started by hand from the Actions tab
+# ("Run workflow"), while the repository is private. See docs/DECISIONS.md.
 on:
   push:
     branches: [main]
@@ -19,8 +18,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
@@ -37,12 +36,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Stage the site (without tests, docs and CI files)
+      - uses: actions/checkout@v4
+      - name: Stage the site (only what the game needs)
         run: |
           mkdir -p _site
-          rsync -a --exclude '.git' --exclude '.github' --exclude 'tests' --exclude 'docs' \
-            --exclude '_site' --exclude 'package.json' --exclude 'CLAUDE.md' ./ _site/
+          cp index.html style.css _site/
+          cp -R src assets _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

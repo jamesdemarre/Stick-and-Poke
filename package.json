@@ -1,11 +1,10 @@
 {
   "name": "stick-and-poke",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "A turn-based 2D stick-figure fighting game with roguelite runs, for the browser.",
+  "description": "A turn-based 2D fighting roguelite for the browser, in a pseudo-PS1 style drawn in code.",
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/**/*.test.js\""
-  },
-  "license": "UNLICENSED"
+  }
 }
