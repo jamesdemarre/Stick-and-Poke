@@ -32,6 +32,7 @@ export const CHARMS = {
   emberHeart: { id: 'emberHeart', name: 'Ember Heart', text: '+4 max HP and +1 max guard.', rarity: 'uncommon', price: 130, stats: { maxHp: 4, maxGuard: 1 } },
   ashenCloak: { id: 'ashenCloak', name: 'Ashen Cloak', text: 'Hazard cells deal 1 less damage to you.', rarity: 'uncommon', price: 110, hooks: ['hazard'] },
   bloodstone: { id: 'bloodstone', name: 'Bloodstone', text: 'Heal 1 HP each time you knock a foe down.', rarity: 'uncommon', price: 120, hooks: ['knockdown'] },
+  grapplingHook: { id: 'grapplingHook', name: 'Grappling Hook', text: 'Once per fight, a ring-out leaves you on the last cell at 1 HP instead.', rarity: 'rare', price: 130, hooks: ['ringOut'] },
   ironBoots: { id: 'ironBoots', name: 'Iron-Shod Boots', text: 'Wall splats do not deal you extra damage.', rarity: 'common', price: 80, hooks: ['wallSplat'] },
   tallowCandle: { id: 'tallowCandle', name: 'Tallow Candle', text: 'Guard recovers twice as fast.', rarity: 'rare', price: 140, hooks: ['tick'] },
   gildedPurse: { id: 'gildedPurse', name: 'Gilded Purse', text: '+25% gold from fights.', rarity: 'common', price: 90, hooks: ['gold'] },

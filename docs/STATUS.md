@@ -180,3 +180,7 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 ## M16 — Daily Challenge: done (built after M17, since its modifier is a Heat level)
 - `core/daily.js` (seed `daily-YYYY-MM-DD`, character and modifier from the seed, base stats, one scored attempt, +5 Embers once, streak, share text, day arithmetic without `Date`), `platform/clock.js` (the UTC date and countdown), `ui/daily.js` (reached from the Hearth's Daily button), run end screen with Copy result. Tests: `tests/m16.test.js`.
 - Not done: no leaderboard (needs a server; recorded in DECISIONS.md).
+
+## M18 — Interactive stages and ring-outs: done
+- `data/stages.js` (10 stages: Forest Clearing, Ravine Ledge, Old Mill, Rotten Bridge (width 8), Sunken Graveyard, Volcano Rim, Castle Gate, three boss stages), `core/stages.js` (cliff ring-out = instant KO, bosses heavy below 25% HP, breakable walls with 3 HP that become cliffs, pits for 3 damage and knockdown), Grappling Hook charm, AI keeps off cliff edges (`foeNearCliff`/`selfNearCliff` conditions; `reckless` enemies ignore), map nodes show a stage glyph and tooltip, crisp overlay for cliffs, pits, wall cracks and the red edge glow. Tests: `tests/m18.test.js`.
+- Not done: the preview does not yet print a separate RING-OUT banner (the result shows as a normal KO in the preview).

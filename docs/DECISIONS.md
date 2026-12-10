@@ -209,3 +209,7 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - Heat levels are cumulative in a normal run but the Daily uses one level on its own (`heatModsFor([n])`), as the spec says "one daily modifier".
 - Daily runs do not bank normal Embers or stats; they pay only the one-time +5 and update the daily streak.
 - A leaderboard would need a backend; it is deliberately not built (no server).
+
+## M18 decisions
+- A heavy (boss) fighter above 25% HP splats against a cliff like a wall rather than going over.
+- Stage choice is stored on the map node when the map is generated, so it is deterministic from the run seed.

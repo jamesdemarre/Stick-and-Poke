@@ -44,7 +44,7 @@ export function createBattleScreen(router, params) {
   const AI = puzzle ? { ai: scriptAi(puzzle) } : AI_OPTS;
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('arena'));
   const stageId = (P.setup && P.setup.stage && P.setup.stage.id) || (P.resume && P.resume.stage && P.resume.stage.id) || `act${(ENEMIES[P.enemy] && ENEMIES[P.enemy].act) || 1}`;
-  const view = new ArenaView(canvas, 12, stageId);
+  const view = new ArenaView(canvas, (P.setup && P.setup.stage && P.setup.stage.width) || (P.resume && P.resume.stage && P.resume.stage.width) || 12, stageId);
   const tutorial = !!(P.tutorial && puzzle);
   const reduceMotion = reduceMotionSetting();
 
@@ -548,7 +548,7 @@ export function createBattleScreen(router, params) {
     else if (pv && pv.frames.length) ents = pv.frames[Math.min(scrub, pv.frames.length - 1)].entities || [];
     else ents = snapshotState(state).entities || [];
     ents = ents.map((e) => ({ ...e, label: e.kind === 'crate' && e.contents ? contentById(e.contents).name : undefined }));
-    view.draw({ figures, ghosts, dangerCells: intent, hazards: hz, entities: ents, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
+    view.draw({ stage: state.stage, figures, ghosts, dangerCells: intent, hazards: hz, entities: ents, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
     flashEl.style.opacity = flash > 0 ? '0.55' : '0';
     raf = requestAnimationFrame(frame);
   }

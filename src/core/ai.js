@@ -4,6 +4,7 @@
 import { ENEMIES } from '../data/enemies.act1.js';
 import { nextFloat } from './rng.js';
 import { getMoveDef, phaseIndex, phasesOf } from './moves.js';
+import { cliffDir } from './stages.js';
 
 /** Turns before a move guarded by `cooldownReady` can be chosen again. */
 const COOLDOWN_TURNS = 3;
@@ -29,6 +30,8 @@ function holds(c, s, f) {
   if (c.foeGuardLte !== undefined && foe.guard > c.foeGuardLte) return false;
   const w = s.stage.width;
   const corner = (/** @type {FighterState} */ x) => x.pos <= 1 || x.pos >= w - 2;
+  if (c.foeNearCliff !== undefined && (cliffDir(s, foe) !== 0) !== c.foeNearCliff) return false;
+  if (c.selfNearCliff !== undefined && (cliffDir(s, f) !== 0) !== c.selfNearCliff) return false;
   if (c.foeInCorner !== undefined && corner(foe) !== c.foeInCorner) return false;
   if (c.selfInCorner !== undefined && corner(f) !== c.selfInCorner) return false;
   if (c.turnMod !== undefined && s.turn % c.turnMod[0] !== c.turnMod[1]) return false;
@@ -53,6 +56,11 @@ function holds(c, s, f) {
 export function chooseIntent(s, f) {
   const def = ENEMIES[f.defId];
   if (!def) return { moveId: 'hold', params: { duration: 1 } };
+  // most enemies keep away from a cliff edge; reckless ones do not (spec 18.6)
+  const away = cliffDir(s, f);
+  if (away !== 0 && !(/** @type {any} */ (def).reckless) && !(f.stun) && getMoveDef(f, 'step')) {
+    return { moveId: 'step', params: { dir: -away === f.facing ? 'fwd' : 'back' } };
+  }
   const ph = phaseIndex(def, f);
   // the newest phase that defines a behaviour (a Heat third phase without its own keeps the second phase's)
   let script = /** @type {any[]} */ (def.behavior);

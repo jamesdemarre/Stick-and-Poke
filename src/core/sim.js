@@ -6,6 +6,7 @@ import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, p
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import * as Contestant from './contestant.js';
 import * as Rogue from './rogue.js';
+import * as Stages from './stages.js';
 import * as Duelist from './duelist.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
@@ -357,7 +358,10 @@ function resolveHits(s, hits, events) {
       } else if (hit.knockback > 0) {
         const r = knock(s, d, a.pos, hit.knockback);
         const edge = r.dir > 0 ? s.stage.edges.right : s.stage.edges.left;
-        if (r.left > 0 && edge === 'wall' && !d.wallSplatUsed) {
+        const heavy = !!(ENEMIES[d.defId] && ENEMIES[d.defId].tier === 'boss');
+        const edgeResult = r.left > 0 && edge !== 'wall' ? Stages.edgeHit(s, d, r.dir, heavy, events, T) : null;
+        if (edgeResult === 'ringout') dmg = 0;
+        if (r.left > 0 && (edge === 'wall' || edgeResult === 'wall' || edgeResult === 'broke') && !d.wallSplatUsed) {
           d.wallSplatUsed = true;
           const bounce = ex.tags.includes('wallBounce');
           if (d.stun.kind === 'hit') d.stun.ticksLeft += bounce ? TUNING.wallBounceHitstun : TUNING.wallSplatHitstun;
@@ -615,6 +619,7 @@ export function stepTick(s) {
   spawnProjectiles(s);
   resolveHits(s, [...collectHits(s, events), ...moveProjectiles(s, events)], events);
   tickHazards(s, events);
+  Stages.tickPits(s, events);
   Contestant.tickEntities(s, events);
   Duelist.tickEntities(s, events);
   const during = duringTick(s);

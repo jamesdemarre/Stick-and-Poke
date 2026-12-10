@@ -6,7 +6,7 @@ import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
 import { buildBattleStage, renderBattleWorld } from './background.js';
 import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK, CONTESTANT_LOOK, DUELIST_LOOK, ROGUE_LOOK } from './fighterDraw.js';
-import { drawDangerCells, drawCellNumbers, drawHazards, drawEntities } from './telegraph.js';
+import { drawDangerCells, drawCellNumbers, drawHazards, drawEntities, drawStageOverlay } from './telegraph.js';
 import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { hex } from './gfx3d.js';
@@ -68,6 +68,7 @@ export class ArenaView {
     if (v.zoom) { ctx.translate(v.zoom.x, v.zoom.y); ctx.scale(v.zoom.k, v.zoom.k); ctx.translate(-v.zoom.x, -v.zoom.y); }
     if (v.shake) { const o = shakeOffset(v.shake.power, v.shake.age, v.shake.life); ctx.translate(o.x, o.y); }
     this.world.present(ctx, LOGICAL_W, LOGICAL_H);
+    if (v.stage) drawStageOverlay(ctx, this.cellQuad, v.stage, (v.figures || []).map((/** @type {any} */ f) => Math.round(f.pos)), t);
     if (v.dangerCells && v.dangerCells.length) drawDangerCells(ctx, this.cellQuad, v.dangerCells);
     if (v.hazards && v.hazards.length) drawHazards(ctx, this.cellQuad, v.hazards, t);
     if (v.entities && v.entities.length) drawEntities(ctx, this.cellQuad, v.entities, t);

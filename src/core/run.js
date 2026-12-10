@@ -15,9 +15,11 @@ import { EVENTS } from '../data/events.js';
 import { TUNING } from '../data/tuning.js';
 import { bonuses, startingLoadout, createMeta, classOf, cardPool } from './meta.js';
 import { heatMods, heatModsFor, runMods, runPrice, biggestMove } from './heat.js';
+import { makeStage } from './stages.js';
+import { STAGES, stagesOfAct, bossStageOfAct } from '../data/stages.js';
 
 /** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
-/** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[]}} MapNode */
+/** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[], stage?: string}} MapNode */
 
 export const ACT1 = { name: 'The Stone Maze', commons: ['goblin', 'pikeman', 'troll', 'crow'], elites: ['captain'], boss: 'warden', floors: 7 };
 export const ACT2 = { name: 'The Drowned Fens', commons: ['harpy', 'hexAcolyte', 'bogMummy'], elites: ['wisp'], boss: 'witchQueen', floors: 7 };
@@ -88,6 +90,7 @@ export function generateMap(seed, act = 1, heat = 0) {
     for (const [t, w] of opts) { r -= w; if (r < 0) { node.type = t; break; } }
   }
   const all = floors.flat();
+  for (const n of all) if (n.type === 'fight' || n.type === 'elite' || n.type === 'boss') n.stage = n.type === 'boss' ? bossStageOfAct(act) : pick(rng, stagesOfAct(act));
   if (!all.some((n) => n.type === 'shop')) {
     const cand = all.filter((n) => n.floor >= 3 && n.floor < ACT1.floors && (n.type === 'fight' || n.type === 'event'));
     pick(rng, cand).type = 'shop';
@@ -292,6 +295,13 @@ function shopStock(run) {
   return { moves, charms, offers, upgradeSold: false, healSold: false, forgetSold: false };
 }
 
+/** The stage of the current node (spec 18.6); older saves without one use the plain act stage. @param {Run} run */
+function nodeStage(run) {
+  const n = run.nodeId ? nodeById(run, run.nodeId) : null;
+  const id = n && /** @type {any} */ (n).stage;
+  return id && STAGES[id] ? makeStage(id) : { ...TUNING.defaultStage, id: `act${run.act || 1}` };
+}
+
 /** The enemy side of a battle, with Heat applied (more HP, +1 strike damage, armor on an elite's biggest move). @param {Run} run @param {NonNullable<Run['current']>} cur */
 function enemySetup(run, cur) {
   const hm = runMods(run);
@@ -313,7 +323,7 @@ export function battleSetup(run) {
     seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
     player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, sponsor: run.sponsor, startItems: [...(run.sponsorBag || [])], deck: run.classId === 'duelist' ? [...(run.deck || [])] : undefined, hp: run.base.hp, stamina: run.base.stamina, maxStamina: Math.max(2, TUNING.player.maxStamina - runMods(run).staminaPenalty), maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
     enemy: enemySetup(run, cur),
-    stage: { ...TUNING.defaultStage, id: `act${run.act || 1}` },
+    stage: nodeStage(run),
   };
 }
 

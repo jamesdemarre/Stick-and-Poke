@@ -40,6 +40,9 @@ export function summarize(s, run) {
       case 'guardBreak': out.push(`${your(d)} guard breaks on tick ${e.tick}!`); break;
       case 'parry': out.push(`${d} parr${d === 'You' ? 'y' : 'ies'} ${your(a)} ${mv}; ${a} ${a === 'You' ? 'are' : 'is'} stunned.`); break;
       case 'wallSplat': out.push('Wall splat!'); break;
+      case 'ringOut': out.push('RING-OUT!'); break;
+      case 'pitFall': out.push('Falls in a pit!'); break;
+      case 'wallBreak': out.push('The wall breaks!'); break;
       case 'knockdown': out.push(`${d} ${d === 'You' ? 'are' : 'is'} knocked down.`); break;
       case 'tech': out.push('The grabs tech: both pushed apart.'); break;
       case 'whiffStun': out.push(`${your(d)} ${mv} whiffs and ${d === 'You' ? 'leave you' : 'leaves it'} stunned.`); break;

@@ -82,6 +82,10 @@ function topBar(r) {
 import { tipHtml, bindTips } from './guide.js';
 import { finishDaily, dailyConfig, dailyMeta, resultOf, shareText } from '../core/daily.js';
 import { runPrice } from '../core/heat.js';
+import { STAGES } from '../data/stages.js';
+
+/** A short note on what a stage changes. @param {string} id */
+const stageNote = (id) => { const d = STAGES[id]; const bits = []; if (d.edges.left === 'cliff' || d.edges.right === 'cliff') bits.push('cliff: knockback can ring you out'); if (d.edges.left === 'breakable' || d.edges.right === 'breakable') bits.push('breakable wall'); if (d.pits.length) bits.push('pits'); if (d.width < 12) bits.push('narrow'); return bits.length ? ` (${bits.join(', ')})` : ''; };
 export function createMap(router) {
   const r = /** @type {R.Run} */ (run);
   const el = document.createElement('div');
@@ -96,7 +100,7 @@ export function createMap(router) {
   const nodes = rows.flat().map((n) => {
     const p = pos(n);
     const here = r.nodeId === n.id;
-    return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${NODE_LABEL[n.type]}${n.type === 'fight' ? ': ' + R.ACT1.commons.map((c) => ENEMIES[c].name).join(', ') : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${NODE_GLYPH[n.type]}</button>`;
+    return `<button class="mnode t-${n.type} ${avail.has(n.id) ? 'avail' : ''} ${here ? 'here' : ''}" data-id="${n.id}" style="left:${p.x}%;top:${p.y}%" title="${NODE_LABEL[n.type]}${n.stage && STAGES[n.stage] ? ' on ' + STAGES[n.stage].name + stageNote(n.stage) : ''}" ${avail.has(n.id) ? '' : 'disabled'}>${NODE_GLYPH[n.type]}${n.stage && STAGES[n.stage] ? `<i class="sg" aria-hidden="true">${STAGES[n.stage].glyph}</i>` : ''}</button>`;
   }).join('');
   el.innerHTML = `${topBar(r)}${tipHtml('map')}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
     <div class="map-paper"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="map-lines">${lines}</svg>${nodes}</div>

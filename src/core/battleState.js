@@ -71,6 +71,7 @@ function makeFighter(id, s, facing, defaultPos) {
  */
 export function createBattle(setup) {
   const stage = structuredClone(setup.stage || TUNING.defaultStage);
+  if (stage.stageId && !stage.wallHp) stage.wallHp = { left: 3, right: 3 };
   const st = {
     setup: JSON.parse(JSON.stringify(setup)),   // kept so any battle can be turned into a replay (spec 18.3)
     tick: 0, turn: 0, mode: setup.mode || 'single', rng: createRng(setup.seed), stage,

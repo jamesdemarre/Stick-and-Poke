@@ -205,3 +205,50 @@ export function drawEntities(ctx, cellQuad, list, t) {
     ctx.restore();
   }
 }
+
+/**
+ * Stage edges and pits (spec 18.6), in the crisp overlay: cliffs are dark voids with a red rim, pits are dark holes,
+ * breakable walls show a crack meter, and a fighter on the last cell before a cliff gets a pulsing red warning glow.
+ * @param {CanvasRenderingContext2D} ctx @param {(c:number)=>any} cellQuad
+ * @param {{width:number, edges:{left:string,right:string}, wallHp?:{left:number,right:number}, features?:any[]}} stage @param {number[]} fighterCells @param {number} t
+ */
+export function drawStageOverlay(ctx, cellQuad, stage, fighterCells, t) {
+  const poly = (/** @type {any} */ q, /** @type {string} */ fill, /** @type {string|null} */ stroke) => {
+    ctx.beginPath(); q.quad.forEach((/** @type {any} */ p, /** @type {number} */ i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+  const label = (/** @type {any} */ q, /** @type {string} */ text, /** @type {string} */ color) => {
+    ctx.fillStyle = color; ctx.font = 'bold 12px "Pixelify Sans", monospace'; ctx.textAlign = 'center';
+    ctx.fillText(text, q.center.x, q.center.y - 4);
+  };
+  ctx.save();
+  for (const side of /** @type {const} */ (['left', 'right'])) {
+    const kind = stage.edges[side];
+    const out = side === 'left' ? -1 : stage.width;
+    const edgeCell = side === 'left' ? 0 : stage.width - 1;
+    if (kind === 'cliff') {
+      for (const k of [0, 1]) { const q = cellQuad(side === 'left' ? out - k : out + k); if (q) poly(q, 'rgba(4,2,10,0.92)', k === 0 ? '#ff4a3a' : null); }
+      const q = cellQuad(out); if (q) label(q, 'CLIFF', '#ff8a7a');
+    } else if (kind === 'breakable') {
+      const q = cellQuad(edgeCell);
+      const hp = (stage.wallHp && stage.wallHp[side]) ?? 3;
+      if (q) {
+        for (let i = 0; i < 3; i++) { ctx.fillStyle = i < hp ? '#e0b080' : '#4a3a2a'; ctx.fillRect(q.center.x - 22 + i * 16, q.center.y - 70, 12, 6); }
+        label({ center: { x: q.center.x, y: q.center.y - 60 } }, 'WALL', '#e0b080');
+      }
+    }
+  }
+  for (const f of stage.features || []) {
+    if (f.kind !== 'pit') continue;
+    const q = cellQuad(f.cell);
+    if (q) { poly(q, 'rgba(10,4,2,0.88)', '#c0603a'); label(q, 'PIT', '#e0a070'); }
+  }
+  for (const c of fighterCells) {
+    const edge = (stage.edges.left === 'cliff' && c === 0) || (stage.edges.right === 'cliff' && c === stage.width - 1);
+    if (!edge) continue;
+    const q = cellQuad(c);
+    if (q) poly(q, `rgba(255,40,30,${0.18 + 0.14 * Math.sin(t * 7)})`, '#ff3a2a');
+  }
+  ctx.restore();
+}

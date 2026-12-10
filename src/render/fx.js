@@ -37,6 +37,10 @@ export function calloutFor(e) {
     case 'armor': return { text: `ARMOR -${e.damage}`, color: '#f5c542' };
     case 'block': return { text: 'BLOCK', color: '#7ad0ff' };
     case 'parry': return { text: 'PARRY!', color: '#f5c542', big: true };
+    case 'ringOut': return { text: 'RING-OUT!', color: '#ff3030', big: true };
+    case 'hook': return { text: 'GRAPPLED!', color: '#7ad0ff', big: true };
+    case 'pitFall': return { text: `PIT -${e.damage}`, color: '#c08040' };
+    case 'wallCrack': return { text: e.left > 0 ? `CRACK ${e.left}` : 'WALL BREAKS!', color: '#e0b080', big: e.left <= 0 };
     case 'wallSplat': return { text: 'WALL SPLAT!', color: '#f0803c', big: true };
     case 'tech': return { text: 'TECH', color: '#efe3c8' };
     case 'guardBreak': return { text: 'GUARD BREAK', color: '#f0803c', big: true };
