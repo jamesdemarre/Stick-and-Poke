@@ -82,6 +82,7 @@ export const ACT2_ENEMIES = {
       { if: { dist: 2 }, do: [{ move: 'queensRake', w: 1 }, { move: 'glide', w: 1 }] },
       { do: 'queenBolt' },
     ],
+    heatPhase: { atHpPct: 25, banner: 'THE WITCH-QUEEN SHRIEKS', moveOverrides: { queenBolt: { startup: 2 }, warpStrike: { startup: 2 } } },   // the third phase at Heat 7 (spec 18.5)
     phases: [{
       atHpPct: 50, banner: 'THE FEN RISES',
       moveOverrides: { poisonPools: { hazard: { kind: 'poison', damage: 2, delay: 5, lasts: 4, cells: { base: 'foe', offsets: [-2, -1, 0, 1, 2] } } }, warpStrike: { startup: 2 } },

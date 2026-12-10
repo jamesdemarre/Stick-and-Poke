@@ -99,6 +99,7 @@ export const ACT3_ENEMIES = {
       { if: { dist: 2 }, do: [{ move: 'tailSweep', w: 1 }, { move: 'wyrmClaw', w: 1 }] },
       { do: 'crawl' },
     ],
+    heatPhase: { atHpPct: 25, banner: 'THE WYRM ROARS', moveOverrides: { fireBreath: { startup: 1 }, wyrmClaw: { startup: 2 } } },   // the third phase at Heat 7 (spec 18.5)
     phases: [{
       atHpPct: 50, banner: 'THE WYRM ROARS',
       moveOverrides: { fireBreath: { hazard: { kind: 'fire', damage: 4, delay: 5, lasts: 2, cells: { all: true, safe: { base: 'foe', offsets: [-1, 3] } } } }, wingGust: { startup: 2 } },

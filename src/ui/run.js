@@ -19,8 +19,8 @@ let run = null;
 export const currentRun = () => run;
 
 /** Begin a new run. @param {import('./router.js').Router} router @param {string|number} seed */
-export function startRun(router, seed) {
-  run = R.createRun(seed, app.save.meta);
+export function startRun(router, seed, opts = {}) {
+  run = R.createRun(seed, app.save.meta, opts);
   sync();
   router.show(run.current ? 'node' : 'map');
 }
@@ -67,11 +67,12 @@ function charmCard(id, extra = '') {
 /** @param {R.Run} r */
 function topBar(r) {
   const charms = r.charms.map((id) => `<span class="chip" title="${esc(CHARMS[id].text)}">${CHARMS[id].name}</span>`).join('');
-  return `<div class="run-top window"><span>HP ${r.hp}/${R.maxHp(r)}</span><span>Gold ${r.gold}</span><span class="chips-row">${charms || 'No charms yet'}</span></div>`;
+  return `<div class="run-top window"><span>HP ${r.hp}/${R.maxHp(r)}</span><span>Gold ${r.gold}</span>${r.heat ? `<span title="Heat makes the run harder and pays more Embers">Heat ${r.heat}</span>` : ''}<span class="chips-row">${charms || 'No charms yet'}</span></div>`;
 }
 
 /** @type {import('./router.js').ScreenFactory} */
 import { tipHtml, bindTips } from './guide.js';
+import { shopPrice } from '../core/heat.js';
 export function createMap(router) {
   const r = /** @type {R.Run} */ (run);
   const el = document.createElement('div');
@@ -187,8 +188,8 @@ export function createNode(router) {
 
   function shopBody() {
     const d = cur.data;
-    if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (60 gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
-    if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (50 gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
+    if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (${shopPrice(r.heat || 0, 60)} gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
+    if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (${shopPrice(r.heat || 0, 50)} gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
     const item = (/** @type {'move'|'charm'|'offer'} */ kind, /** @type {any} */ it) => {
       const btn = it.sold ? '<span class="sold">Sold</span>' : `<button class="btn small" data-buy="${kind}:${it.id}" type="button" ${r.gold >= it.price ? '' : 'disabled'}>Buy ${it.price}</button>`;
       if (kind === 'offer') { const c = contentById(it.id); return `<div class="card"><span class="c-name">${c.name}</span><span class="c-text">${c.kind === 'weapon' ? 'A temporary weapon move for the next fight.' : c.kind === 'potion' ? 'Heals at the start of the next fight.' : c.kind === 'firecrackers' ? 'Damages the foe at the start of the next fight.' : 'Drops a bomb on the foe at the start of the next fight.'}</span>${btn}</div>`; }
@@ -199,7 +200,7 @@ export function createNode(router) {
     return `<div class="panel-box window"><h2>The Shop</h2><p class="c-text">Everything here costs gold. Buy what helps and leave when you are done; nothing is required.</p><h3>${r.classId === 'duelist' ? 'Cards for sale' : 'Moves for sale (added to your kit)'}</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
       <h3>Charms (passive bonuses)</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
       ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
-      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', 60, !!d.packSold, 'pack') : svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', 50, d.forgetSold, 'forget')}</div>
+      <h3>Services</h3><div class="alt-row">${r.classId === 'duelist' ? svc('Booster Pack (keep 2 of 5)', shopPrice(r.heat || 0, 60), !!d.packSold, 'pack') : svc('Upgrade a move', shopPrice(r.heat || 0, 60), d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', shopPrice(r.heat || 0, 30), d.healSold, 'heal')}${svc(r.classId === 'duelist' ? 'Remove a card' : 'Remove a move from your kit', shopPrice(r.heat || 0, 50), d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }
 

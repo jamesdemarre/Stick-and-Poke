@@ -2,7 +2,7 @@
 // The tick engine (spec 4.5). stepTick resolves one tick; runUntilHalt runs until somebody must choose.
 // The ghost preview calls these same functions on a clone (preview.js).
 import { TUNING } from '../data/tuning.js';
-import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, moveBlocker } from './moves.js';
+import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, phasesOf, moveBlocker } from './moves.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
 import * as Contestant from './contestant.js';
 import * as Rogue from './rogue.js';
@@ -457,7 +457,7 @@ function checkPhases(s, events) {
     const idx = phaseIndex(def, f);
     if ((f.classData.phase || 0) !== idx) {
       f.classData.phase = idx;
-      events.push({ type: 'phase', tick: s.tick, defender: f.id, text: def.phases[idx - 1].banner });
+      events.push({ type: 'phase', tick: s.tick, defender: f.id, text: phasesOf(def, f)[idx - 1].banner });
     }
   }
 }

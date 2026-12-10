@@ -139,6 +139,7 @@ export const ENEMIES = {
       { if: { dist: 3 }, do: 'step', params: { dir: 'fwd' } },
       { do: 'axeFall' },
     ],
+    heatPhase: { atHpPct: 25, banner: 'THE WARDEN FRENZIES', moveOverrides: { mazeCharge: { startup: 2 }, axeFall: { startup: 3 } } },   // the third phase at Heat 7 (spec 18.5)
     phases: [{
       atHpPct: 50, banner: 'THE WARDEN BELLOWS',
       moveOverrides: { axeFall: { startup: 4 } },

@@ -3,7 +3,7 @@
 // (used by the training dummy); M3 adds cooldowns and the full test suite (6.5).
 import { ENEMIES } from '../data/enemies.act1.js';
 import { nextFloat } from './rng.js';
-import { getMoveDef, phaseIndex } from './moves.js';
+import { getMoveDef, phaseIndex, phasesOf } from './moves.js';
 
 /** Turns before a move guarded by `cooldownReady` can be chosen again. */
 const COOLDOWN_TURNS = 3;
@@ -54,7 +54,10 @@ export function chooseIntent(s, f) {
   const def = ENEMIES[f.defId];
   if (!def) return { moveId: 'hold', params: { duration: 1 } };
   const ph = phaseIndex(def, f);
-  const script = /** @type {any[]} */ ((ph > 0 && def.phases[ph - 1].behavior) || def.behavior);
+  // the newest phase that defines a behaviour (a Heat third phase without its own keeps the second phase's)
+  let script = /** @type {any[]} */ (def.behavior);
+  const phs = phasesOf(def, f);
+  for (let k = ph; k > 0; k--) if (phs[k - 1].behavior) { script = phs[k - 1].behavior; break; }
   for (const rule of script) {
     if (rule.cycle) {
       const i = /** @type {number} */ (f.classData.cycleIndex || 0);

@@ -7,6 +7,7 @@ import { LOW_RES } from '../render/canvas.js';
 import { buildHearth, renderHearth, hitBoxes, BUILDING_ORDER } from '../render/hearth.js';
 import { UPGRADES, BUILDINGS, CHARACTERS, SMITH_MOVES } from '../data/hearth.js';
 import * as M from '../core/meta.js';
+import { HEAT_LEVELS, HEAT_MAX } from '../data/heat.js';
 import { tipHtml, bindTips } from './guide.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { playerMove } from '../core/moves.js';
@@ -116,7 +117,7 @@ export function createHearth(router) {
         return `<div class="row"><div><b>${d.name}</b> <span class="tier">HP ${d.hp}</span><div class="c-text">${esc(d.flavor || '')}</div><div class="c-text">${esc(mv)}</div></div><span class="tier">met ${e.seen} / beaten ${e.killed}</span></div>`;
       }).join('') : '<p class="c-text">No enemies recorded yet. Win a fight to fill the bestiary.</p>';
       const hist = meta().history.length ? meta().history.map((h) => `<li>${h.won ? 'Victory' : 'Fell'}: floor ${h.floors}, +${h.embers} Embers</li>`).join('') : '<li>No runs yet.</li>';
-      return `<p>Runs ${s.runs} &middot; Wins ${s.wins} &middot; Falls ${s.deaths} &middot; Fights ${s.fights} &middot; Best floor ${s.bestFloor} &middot; Embers earned ${s.embersEarned}</p><h3>Achievements</h3><ul class="stats">${Object.entries(ACHIEVEMENTS).map(([id, a]) => `<li><b>${a.name}</b>: ${a.text} ${(meta().achievements || {})[id] ? `(earned ${(meta().achievements || {})[id]}x)` : '(not yet)'}</li>`).join('')}</ul><h3>Bestiary</h3><div class="scroll">${beasts}</div><h3>Recent runs</h3><ul class="stats">${hist}</ul>`;
+      return `<p>Runs ${s.runs} &middot; Wins ${s.wins} &middot; Falls ${s.deaths} &middot; Fights ${s.fights} &middot; Best floor ${s.bestFloor} &middot; ${meta().bestHeat ? 'Best Heat cleared ' + Object.entries(meta().bestHeat).map(([c, h]) => c + ' ' + h).join(', ') + ' &middot; ' : ''} Embers earned ${s.embersEarned}</p><h3>Achievements</h3><ul class="stats">${Object.entries(ACHIEVEMENTS).map(([id, a]) => `<li><b>${a.name}</b>: ${a.text} ${(meta().achievements || {})[id] ? `(earned ${(meta().achievements || {})[id]}x)` : '(not yet)'}</li>`).join('')}</ul><h3>Bestiary</h3><div class="scroll">${beasts}</div><h3>Recent runs</h3><ul class="stats">${hist}</ul>`;
     }
     if (open === 'settings') {
       const st = app.save.settings;
@@ -136,6 +137,15 @@ export function createHearth(router) {
     return '';
   }
 
+  /** The Heat selector, shown after the first full victory (spec 18.5). */
+  function heatUi() {
+    const m = meta();
+    if (!(m.stats.wins >= 1 || (m.intro && m.intro.all)) || hasRunInProgress()) return '';
+    const h = m.heatChoice || 0;
+    const best = (m.bestHeat || {})[M.classOf(m)];
+    return `<div class="heat-box window"><b>Heat ${h}</b> <button class="btn small" data-heat="-1" type="button">&minus;</button><button class="btn small" data-heat="1" type="button">+</button><div class="c-text">${h ? esc(HEAT_LEVELS[h - 1].text) + ` Embers +${h * 10}%.` : 'No extra challenge.'}${best !== undefined ? ` Best cleared: ${best}.` : ''}</div></div>`;
+  }
+
   function draw() {
     const e = meta().embers;
     const title = open === 'settings' ? 'Settings' : open ? BUILDINGS[open].name : '';
@@ -146,7 +156,7 @@ export function createHearth(router) {
         <span><button class="btn small" data-act="settings" type="button">Settings</button>${opened() ? '<button class="btn small" data-act="replays" type="button">Replays</button><button class="btn small" data-act="practice" type="button">Practice</button>' : ''}</span></div>
       ${opened() ? tipHtml('hearth') : '<div class="hearth-msg window">Welcome. Begin a run: fight, pick up a new move after each win, and bank Embers. Finish one run and the Hearth opens its doors.</div>'}
       ${msg ? `<div class="hearth-msg window">${esc(msg)}</div>` : ''}
-      <div class="hearth-gate"><button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
+      <div class="hearth-gate">${heatUi()}<button class="btn big" data-act="${resume ? 'continue' : 'begin'}" type="button">${resume ? 'Continue run' : 'Begin a Run'}</button>${resume ? '<button class="btn" data-act="begin" type="button">Abandon and begin anew</button>' : ''}</div>
       ${open ? `<div class="hearth-panel panel-box window"><div class="row head"><h2>${title}</h2><button class="btn small" data-act="close" type="button">Close</button></div><p class="c-text">${esc(blurb)}</p><div class="body">${panel()}</div></div>` : ''}`;
   }
   draw();
@@ -174,6 +184,7 @@ export function createHearth(router) {
     if (!t) return;
     const ds = t.dataset;
     msg = '';
+    if (ds.heat) { const m = meta(); m.heatChoice = Math.max(0, Math.min(HEAT_MAX, (m.heatChoice || 0) + Number(ds.heat))); app.persist(); draw(); return; }
     if (ds.b) { open = open === ds.b ? null : ds.b; confirmDelete = 0; }
     else if (ds.buy) { M.buyUpgrade(meta(), ds.buy); app.persist(); }
     else if (ds.char) { M.buyCharacter(meta(), ds.char); app.persist(); }
@@ -200,7 +211,7 @@ export function createHearth(router) {
     else if (ds.act === 'copydebug') { copyDebug(); return; }
     else if (ds.act === 'practice') { router.show('menu'); return; }
     else if (ds.act === 'resetkit') { M.resetKit(meta()); app.persist(); }
-    else if (ds.act === 'begin') { startRun(router, `${Date.now()}`); return; }
+    else if (ds.act === 'begin') { startRun(router, `${Date.now()}`, { heat: meta().heatChoice || 0 }); return; }
     else if (ds.act === 'continue') { resumeRun(router); return; }
     else if (ds.act === 'export') {
       const url = URL.createObjectURL(new Blob([serialize(app.save)], { type: 'application/json' }));

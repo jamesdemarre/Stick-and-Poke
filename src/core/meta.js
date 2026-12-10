@@ -214,7 +214,10 @@ export function bankRun(m, run) {
     e.killed += 1;
   }
   for (const id of new Set(run.seen || [])) { const e = m.bestiary[id] || (m.bestiary[id] = { seen: 0, killed: 0 }); e.seen += 1; }
+  const hm = Math.max(0, Math.min(10, /** @type {any} */ (run).heat || 0));
+  gain = Math.round(gain * (1 + 0.1 * hm));   // Heat: +10% Embers per level (spec 18.5)
   m.embers += gain;
+  if (run.over.won) { const c = /** @type {any} */ (run).classId || 'fighter'; m.bestHeat = m.bestHeat || {}; m.bestHeat[c] = Math.max(m.bestHeat[c] ?? -1, hm); }
   for (const a of /** @type {any} */ (run).achievements || []) { m.achievements = m.achievements || {}; m.achievements[a] = (m.achievements[a] || 0) + 1; }
   m.stats.runs += 1;
   m.stats.embersEarned += gain;

@@ -14,6 +14,7 @@ import { CHARMS, applyCharmStats } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
 import { TUNING } from '../data/tuning.js';
 import { bonuses, startingLoadout, createMeta, classOf, cardPool } from './meta.js';
+import { heatMods, shopPrice, biggestMove } from './heat.js';
 
 /** @typedef {'fight'|'elite'|'event'|'shop'|'rest'|'treasure'|'boss'} NodeType */
 /** @typedef {{id: string, floor: number, index: number, type: NodeType, next: string[]}} MapNode */
@@ -64,7 +65,7 @@ function links(n, m, rng) {
 }
 
 /** @param {number|string} seed @param {number} [act] 1-3 */
-export function generateMap(seed, act = 1) {
+export function generateMap(seed, act = 1, heat = 0) {
   const rng = createRng(act === 1 ? `map:${seed}` : `map:${seed}:act${act}`);
   const total = ACT1.floors + 1;
   const counts = Array.from({ length: total }, (_, f) => (f === total - 1 ? 1 : 2 + nextInt(rng, 3)));
@@ -80,7 +81,8 @@ export function generateMap(seed, act = 1) {
     if (node.floor === 1) { node.type = 'fight'; continue; }
     if (node.floor === ACT1.floors) { node.type = 'rest'; continue; }
     const noElite = node.floor <= 2 || parents(node).some((p) => p.type === 'elite');
-    const opts = WEIGHTS.filter(([t]) => !(noElite && t === 'elite'));
+    const eliteW = heatMods(heat).eliteWeight;
+    const opts = WEIGHTS.filter(([t]) => !(noElite && t === 'elite')).map(([t, w]) => /** @type {[NodeType, number]} */ ([t, t === 'elite' ? eliteW : w]));
     let r = nextFloat(rng) * opts.reduce((a, [, w]) => a + w, 0);
     node.type = opts[opts.length - 1][0];
     for (const [t, w] of opts) { r -= w; if (r < 0) { node.type = t; break; } }
@@ -130,15 +132,17 @@ export function generateMap(seed, act = 1) {
  */
 
 /** @param {number|string} seed @param {import('./meta.js').Meta} [meta] the save's Hearth progress (defaults to a fresh one) @returns {Run} */
-export function createRun(seed, meta = createMeta()) {
+export function createRun(seed, meta = createMeta(), opts = /** @type {{heat?: number}} */ ({})) {
   const b = bonuses(meta);
+  const heat = Math.max(0, Math.min(10, opts.heat || 0));
+  const hm = heatMods(heat);
   const start = startingLoadout(meta);
   /** @type {Run} */
   const run = {
-    seed: String(seed), rng: createRng(`run:${seed}`), map: generateMap(seed), nodeId: null, current: null,
-    hp: b.hp, gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
+    seed: String(seed), rng: createRng(`run:${seed}`), map: generateMap(seed, 1, heat), nodeId: null, current: null, heat,
+    hp: Math.max(1, Math.round(b.hp * hm.startHpPct)), gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
     bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
-    base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: b.restPct, extraOption: b.extraOption },
+    base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: Math.max(0.1, b.restPct - hm.restPenalty), extraOption: b.extraOption },
     locked: b.locked, killed: [], seen: [], act: 1, classId: classOf(meta), cardPool: classOf(meta) === 'duelist' ? cardPool(meta) : [], deck: classOf(meta) === 'duelist' ? [...(/** @type {any} */ (STARTER_DECKS))[meta.deckChoice || 'aggressive'].cards] : undefined, tailTraining: b.tailTraining, sponsor: b.sponsor, achievements: [], sponsorBag: [],
   };
   if (run.classId === 'duelist') { run.collection = /** @type {string[]} */ (run.deck); run.loadout = [...DUELIST_LOADOUT]; }
@@ -260,7 +264,7 @@ export function enterNode(run, id) {
   let data = {};
   let stage = 'node';
   switch (node.type) {
-    case 'fight': data = { enemy: nextCommon(run) }; stage = 'battle'; break;
+    case 'fight': data = { enemy: (run.act === 3 && heatMods(run.heat || 0).act3Elites) ? pick(run.rng, actOf(run).elites) : nextCommon(run) }; stage = 'battle'; if (data.enemy && actOf(run).elites.includes(data.enemy)) data.asElite = true; break;
     case 'elite': data = { enemy: pick(run.rng, actOf(run).elites) }; stage = 'battle'; break;
     case 'boss': data = { enemy: actOf(run).boss }; stage = 'battle'; break;
     case 'treasure': data = { charms: rollCharms(run, 2) }; stage = 'reward'; break;
@@ -276,15 +280,29 @@ export function enterNode(run, id) {
 
 /** @param {Run} run */
 function shopStock(run) {
-  const moves = rollMoves(run, 3, { common: 50, uncommon: 35, rare: 15 }).map((id) => ({ id, price: MOVE_PRICE[/** @type {'common'} */ (rarityOf(id))], sold: false }));
-  const charms = rollCharms(run, 2).map((id) => ({ id, price: CHARMS[id].price, sold: false }));
+  const hp = (/** @type {number} */ n) => shopPrice(run.heat || 0, n);
+  const moves = rollMoves(run, 3, { common: 50, uncommon: 35, rare: 15 }).map((id) => ({ id, price: hp(MOVE_PRICE[/** @type {'common'} */ (rarityOf(id))]), sold: false }));
+  const charms = rollCharms(run, 2).map((id) => ({ id, price: hp(CHARMS[id].price), sold: false }));
   /** @type {any[]} */
   const offers = [];
   if (run.classId === 'contestant') {
     const pool = CONTENTS.slice();
-    for (let i = 0; i < 2; i++) { const c = pool.splice(nextInt(run.rng, pool.length), 1)[0]; offers.push({ id: c.id, price: c.kind === 'weapon' ? 20 : 15, sold: false }); }
+    for (let i = 0; i < 2; i++) { const c = pool.splice(nextInt(run.rng, pool.length), 1)[0]; offers.push({ id: c.id, price: hp(c.kind === 'weapon' ? 20 : 15), sold: false }); }
   }
   return { moves, charms, offers, upgradeSold: false, healSold: false, forgetSold: false };
+}
+
+/** The enemy side of a battle, with Heat applied (more HP, +1 strike damage, armor on an elite's biggest move). @param {Run} run @param {NonNullable<Run['current']>} cur */
+function enemySetup(run, cur) {
+  const hm = heatMods(run.heat || 0);
+  const def = ENEMIES[cur.data.enemy];
+  /** @type {any} */
+  const e = { defId: cur.data.enemy };
+  if (!hm.level || !def) return e;
+  e.hp = Math.round(def.hp * hm.enemyHpMult);
+  const elite = cur.type === 'elite' || cur.data.asElite;
+  e.heat = { strike: hm.strikeBonus, thirdPhase: hm.thirdPhase, armorMove: hm.eliteArmor && elite ? biggestMove(def) : null };
+  return e;
 }
 
 /** The battle setup for the current node. @param {Run} run */
@@ -293,8 +311,8 @@ export function battleSetup(run) {
   const slots = Object.fromEntries(run.loadout.filter((id) => run.upgrades[id]).map((id) => [id, run.upgrades[id]]));
   return {
     seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
-    player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, sponsor: run.sponsor, startItems: [...(run.sponsorBag || [])], deck: run.classId === 'duelist' ? [...(run.deck || [])] : undefined, hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
-    enemy: { defId: cur.data.enemy },
+    player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, sponsor: run.sponsor, startItems: [...(run.sponsorBag || [])], deck: run.classId === 'duelist' ? [...(run.deck || [])] : undefined, hp: run.base.hp, stamina: run.base.stamina, maxStamina: Math.max(2, TUNING.player.maxStamina - heatMods(run.heat || 0).staminaPenalty), maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
+    enemy: enemySetup(run, cur),
     stage: { ...TUNING.defaultStage, id: `act${run.act || 1}` },
   };
 }
@@ -329,7 +347,7 @@ export function finishBattle(run, result) {
   const goldK = 1 + 0.35 * ((run.act || 1) - 1);
   run.stats.embers += embers;
   if (cur.data.fromEvent) { if (cur.data.winGold) rollGold(run, cur.data.winGold, cur.data.winGold); cur.stage = 'done'; return; }
-  const n = 3 + run.base.extraOption;
+  const n = heatMods(run.heat || 0).rewardChoices + run.base.extraOption;
   if (type === 'fight') cur.data = { ...cur.data, gold: rollGold(run, Math.round(8 * goldK), Math.round(14 * goldK)), moves: rollMoves(run, n, { common: 60, uncommon: 32, rare: 8 }) };
   else if (type === 'elite') cur.data = { ...cur.data, gold: rollGold(run, Math.round(20 * goldK), Math.round(30 * goldK)), charms: rollCharms(run, 2), moves: rollMoves(run, n, { common: 10, uncommon: 60, rare: 30 }) };
   else {
@@ -370,7 +388,7 @@ export function leaveNode(run) {
     if ((run.act || 1) < ACTS.length) {
       run.actCleared = run.act || 1;
       run.act = (run.act || 1) + 1;
-      run.map = generateMap(run.seed, run.act);
+      run.map = generateMap(run.seed, run.act, run.heat || 0);
       run.nodeId = null;
       run.bag = [];
     } else run.over = { won: true, embers: run.stats.embers };
@@ -394,8 +412,8 @@ export function buy(run, kind, id) {
 /** Booster Pack (60 gold): open 5 cards and keep 2. @param {Run} run */
 export function buyPack(run) {
   const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
-  if (run.classId !== 'duelist' || cur.data.packSold || run.gold < 60) return false;
-  run.gold -= 60; cur.data.packSold = true;
+  if (run.classId !== 'duelist' || cur.data.packSold || run.gold < shopPrice(run.heat || 0, 60)) return false;
+  run.gold -= shopPrice(run.heat || 0, 60); cur.data.packSold = true;
   cur.data.pack = { cards: rollMoves(run, 5, { common: 50, uncommon: 35, rare: 15 }), kept: 0 };
   return true;
 }
@@ -417,10 +435,11 @@ export function packPick(run, id) {
 export function buyService(run, service, id) {
   const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
   const d = cur.data;
-  if (service === 'upgrade') { if (d.upgradeSold || run.gold < 60 || !id || !upgradeMove(run, id)) return false; run.gold -= 60; d.upgradeSold = true; return true; }
-  if (service === 'heal') { if (d.healSold || run.gold < 30) return false; run.gold -= 30; d.healSold = true; heal(run, 8); return true; }
-  if (d.forgetSold || run.gold < 50 || !id || !forgetMove(run, id)) return false;
-  run.gold -= 50; d.forgetSold = true;
+  const P = (/** @type {number} */ n) => shopPrice(run.heat || 0, n);
+  if (service === 'upgrade') { if (d.upgradeSold || run.gold < P(60) || !id || !upgradeMove(run, id)) return false; run.gold -= P(60); d.upgradeSold = true; return true; }
+  if (service === 'heal') { if (d.healSold || run.gold < P(30)) return false; run.gold -= P(30); d.healSold = true; heal(run, 8); return true; }
+  if (d.forgetSold || run.gold < P(50) || !id || !forgetMove(run, id)) return false;
+  run.gold -= P(50); d.forgetSold = true;
   return true;
 }
 

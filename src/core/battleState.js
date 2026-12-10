@@ -41,7 +41,7 @@ function makeFighter(id, s, facing, defaultPos) {
   const enemy = isEnemyDef(s.defId);
   const def = enemy ? ENEMIES[s.defId] : null;
   const usesStamina0 = !enemy;
-  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxGuard), maxStamina: usesStamina0 ? TUNING.player.maxStamina : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
+  const c = applyCharmStats({ maxHp: s.hp ?? (def ? def.hp : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxHp), maxGuard: s.maxGuard ?? (def ? def.guard : (CLASS_BASE[s.defId] || (s.defId === 'duelist' ? DUELIST_BASE : TUNING.player)).maxGuard), maxStamina: usesStamina0 ? (s.maxStamina ?? TUNING.player.maxStamina) : 0, stamina: usesStamina0 ? (s.stamina ?? TUNING.player.startStamina) : 0 }, usesStamina0 ? s.charms : []);
   const maxHp = c.maxHp;
   const curHp = Math.min(maxHp, s.curHp ?? maxHp);
   const maxGuard = c.maxGuard;
@@ -80,6 +80,7 @@ export function createBattle(setup) {
   if (setup.player.defId === 'rogue') setupDice(st, st.fighters[0]);
   if (setup.player.defId === 'duelist') setupDeck(st, st.fighters[0], setup.player.deck || STARTER_DECKS.aggressive.cards);
   if (def_wary(setup.enemy.defId)) st.fighters[1].classData.wary = true;
+  if (setup.enemy.heat) st.fighters[1].classData.heat = { ...setup.enemy.heat };
   for (const id of setup.player.startItems || []) applyContents(st, st.fighters[0], id, []);   // Sponsor Offers bought in the last shop
   return st;
 }

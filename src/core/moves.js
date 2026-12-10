@@ -35,9 +35,16 @@ export function applyUpgrades(def, level) {
 }
 
 /** Which boss phase an enemy is in (0 = the first): the number of `phases` whose HP threshold it has reached. @param {any} def @param {FighterState} f */
+/** An enemy's phases, plus its Heat 7 `heatPhase` when that modifier is on. @param {any} def @param {FighterState} f @returns {any[]} */
+export function phasesOf(def, f) {
+  const base = def.phases || [];
+  const heat = f.classData && /** @type {any} */ (f.classData).heat;
+  return heat && heat.thirdPhase && def.heatPhase ? [...base, def.heatPhase] : base;
+}
+
 export function phaseIndex(def, f) {
   let idx = 0;
-  (def.phases || []).forEach((/** @type {any} */ p, /** @type {number} */ i) => { if (f.hp * 100 <= p.atHpPct * f.maxHp) idx = i + 1; });
+  phasesOf(def, f).forEach((/** @type {any} */ p, /** @type {number} */ i) => { if (f.hp * 100 <= p.atHpPct * f.maxHp) idx = i + 1; });
   return idx;
 }
 
@@ -49,8 +56,14 @@ export function getMoveDef(f, moveId) {
     const m = d.moves.find((x) => x.id === moveId);
     if (!m) return null;
     const idx = phaseIndex(d, f);
-    const ov = idx > 0 ? d.phases[idx - 1].moveOverrides : null;
-    return ov && ov[moveId] ? { ...m, ...ov[moveId] } : m;
+    const ov = idx > 0 ? phasesOf(d, f)[idx - 1].moveOverrides : null;
+    let out = ov && ov[moveId] ? { ...m, ...ov[moveId] } : m;
+    const heat = f.classData && /** @type {any} */ (f.classData).heat;
+    if (heat) {
+      if (heat.strike && out.hit) out = { ...out, hit: { ...out.hit, damage: out.hit.damage + heat.strike } };
+      if (heat.armorMove === moveId) out = { ...out, armor: Math.max(1, out.armor || 0) };
+    }
+    return out;
   }
   if (moveId.startsWith('card:')) return CARDS[moveId.slice(5)] ? /** @type {any} */ (cardMove(moveId.slice(5))) : null;
   const m = playerMove(moveId);
