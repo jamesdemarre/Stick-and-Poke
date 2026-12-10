@@ -133,3 +133,12 @@ The owner approved these fixes after a review of `GAME_SPEC.md`:
 ## 2026-12-09 — Pulled forward: parry, anti-air, aerial enemy, stat charms
 
 See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 and 0). Charms are plain data applied when a battle is created (`applyCharmStats`).
+
+## 2026-12-09 — M4 choices
+
+- Warden phase 1 and 2 add `dist 3 -> step forward`; without it the Warden whiffed Axe Fall from 3 cells forever against a passive player.
+- A projectile parried by the target is destroyed and the caster is not stunned (the parry window is a defence, not a punish).
+- `cooldownReady` means: not used in the previous 3 turns.
+- The Hex Acolyte (an Act 2 enemy in the spec) lives in `enemies.act1.js` for now so projectiles can be played before Act 2 exists.
+- Boss phase changes are announced with a `phase` event (banner text) and a callout.
+- Upgrade diffs for every pool move are first drafts, in `moves.fighter.js`; tuning is a later pass.

@@ -48,6 +48,7 @@ export class ArenaView {
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
+   *   projectiles?: {pos: number, dir: number}[],
    *   bursts?: import('./fx.js').Burst[],
    *   zoom?: {k: number, x: number, y: number},
    *   time?: number,
@@ -83,6 +84,15 @@ export class ArenaView {
       hero.ctx.globalAlpha = 1;
     }
     ctx.drawImage(hero.canvas, 0, 0);
+    for (const p of v.projectiles || []) {
+      const q = project(this.camHi, [p.pos + 0.5, 0.95, 0]);
+      if (!q) continue;
+      const pulse = 1 + Math.sin(t * 14) * 0.15;
+      ctx.save(); ctx.translate(q.x, q.y);
+      ctx.fillStyle = 'rgba(190,120,255,0.35)'; ctx.beginPath(); ctx.arc(0, 0, 26 * pulse, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d9a8ff'; ctx.strokeStyle = '#3a1a5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 14 * pulse, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     if (v.bursts) drawBursts(ctx, v.bursts);
     if (v.floaters) drawFloaters(ctx, v.floaters);
     ctx.restore();

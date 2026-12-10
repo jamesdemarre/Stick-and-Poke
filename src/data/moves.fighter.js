@@ -60,3 +60,30 @@ export const FIGHTER_MOVES = {
 
 /** The starting loadout (spec 4.9, widened to 8 slots on 2026-12-09 so the parry and the anti-air are there from the first fight). */
 export const FIGHTER_START_LOADOUT = ['jab', 'poke', 'shinRake', 'skullTap', 'riposte', 'risingCrook', 'collarGrab', 'vault'];
+
+/**
+ * Two upgrade levels for every pool move (spec 4.9: small diffs, shown as + and ++). Moves that already list their own
+ * upgrades above keep them.
+ * @type {Record<string, object[]>}
+ */
+const UPGRADES = {
+  shinRake: [{ hit: { damage: 3 } }, { startup: 2, recovery: 3 }],
+  skullTap: [{ hit: { damage: 5 } }, { startup: 3 }],
+  collarGrab: [{ hit: { damage: 4 } }, { recovery: 3 }],
+  vault: [{ recovery: 4 }, { recovery: 3 }],
+  lunge: [{ hit: { damage: 5 } }, { cost: 1 }],
+  riposte: [{ recovery: 2 }, { cost: 1 }],
+  risingCrook: [{ hit: { damage: 4 } }, { cost: 1 }],
+  shoulderRam: [{ armor: 2 }, { hit: { damage: 4 } }],
+  haymaker: [{ hit: { damage: 8 } }, { startup: 4 }],
+  hookAndHaul: [{ hit: { damage: 2 } }, { hit: { range: [2, 4] } }],
+  backStepPoke: [{ hit: { damage: 3 } }, { startup: 1 }],
+  stomp: [{ hit: { damage: 4 } }, { recovery: 3 }],
+  whirlingStaff: [{ hit: { damage: 2 } }, { cost: 1 }],
+  leapingCleave: [{ hit: { damage: 5 } }, { cost: 1 }],
+  battleCry: [{ empower: 3 }, { cost: 0 }],
+  secondWind: [{ restoreStamina: 4 }, { recovery: 2 }],
+  pommelBash: [{ hit: { guardDamage: 4 } }, { startup: 1 }],
+  dash: [{ recovery: 0 }, { startup: 1 }],
+};
+for (const [id, ups] of Object.entries(UPGRADES)) if (FIGHTER_MOVES[id] && !FIGHTER_MOVES[id].upgrades) FIGHTER_MOVES[id].upgrades = /** @type {any} */ (ups);

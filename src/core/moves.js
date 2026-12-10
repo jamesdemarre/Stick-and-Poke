@@ -22,12 +22,23 @@ export function applyUpgrades(def, level) {
   return out;
 }
 
+/** Which boss phase an enemy is in (0 = the first): the number of `phases` whose HP threshold it has reached. @param {any} def @param {FighterState} f */
+export function phaseIndex(def, f) {
+  let idx = 0;
+  (def.phases || []).forEach((/** @type {any} */ p, /** @type {number} */ i) => { if (f.hp * 100 <= p.atHpPct * f.maxHp) idx = i + 1; });
+  return idx;
+}
+
 /** The move definition a fighter uses for `moveId`, or null if it has no such move. @param {FighterState} f @param {string} moveId @returns {MoveDef|null} */
 export function getMoveDef(f, moveId) {
   if (CORE_MOVES[moveId]) return CORE_MOVES[moveId];
   if (isEnemyDef(f.defId)) {
-    const m = ENEMIES[f.defId].moves.find((x) => x.id === moveId);
-    return m || null;
+    const d = ENEMIES[f.defId];
+    const m = d.moves.find((x) => x.id === moveId);
+    if (!m) return null;
+    const idx = phaseIndex(d, f);
+    const ov = idx > 0 ? d.phases[idx - 1].moveOverrides : null;
+    return ov && ov[moveId] ? { ...m, ...ov[moveId] } : m;
   }
   const m = FIGHTER_MOVES[moveId];
   if (!m) return null;

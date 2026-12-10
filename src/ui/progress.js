@@ -16,6 +16,18 @@ export function markSolved(id) {
   } catch { /* ignore */ }
 }
 
+const KIT_KEY = 'stick-and-poke.kit';
+
+/** The practice loadout (move ids, up to 8) and the upgrade level given to each. @returns {{loadout: string[], level: number}} */
+export function practiceKit() {
+  try { const k = JSON.parse(localStorage.getItem(KIT_KEY) || '{}'); return { loadout: k.loadout || [], level: k.level || 0 }; } catch { return { loadout: [], level: 0 }; }
+}
+
+/** @param {{loadout: string[], level: number}} k */
+export function savePracticeKit(k) {
+  try { localStorage.setItem(KIT_KEY, JSON.stringify(k)); } catch { /* ignore */ }
+}
+
 const CHARM_KEY = 'stick-and-poke.charms';
 
 /** Charms the player has switched on for practice fights. @returns {string[]} */

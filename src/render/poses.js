@@ -42,6 +42,41 @@ export const MOVE_POSES = {
   },
 };
 
+Object.assign(MOVE_POSES, {
+  vault: { windup: P({ lean: 0.2, legF: [0.8, 0.9], legB: [-0.5, -0.4] }), strike: GENERIC_AIR() },
+  lunge: {
+    windup: P({ lean: 0.1, armF: [0.3, 0.6], legF: [0.3, 0.1], legB: [-0.5, -0.2], staff: -0.6 }),
+    strike: P({ lean: 0.4, armF: [1.5, 1.5], armB: [1.3, 1.4], legF: [1.0, 0.2], legB: [-0.9, -0.4], staff: 1.5 }),
+  },
+  riposte: { windup: P({ armF: [0.9, 1.4], armB: [0.7, 1.2], staff: 0.4 }), strike: P({ lean: 0.0, armF: [1.3, 1.6], armB: [1.1, 1.5], staff: 0.9 }) },
+  risingCrook: {
+    windup: P({ lean: 0.1, armF: [0.2, 0.2], staff: -1.4 }),
+    strike: P({ lean: -0.05, armF: [2.6, 2.4], armB: [2.4, 2.2], legF: [0.3, 0.1], staff: 0.1 }),
+  },
+  shoulderRam: { windup: P({ lean: 0.35, armF: [0.2, 0.2], armB: [0.2, 0.2] }), strike: P({ lean: 0.6, armF: [0.8, 0.8], armB: [0.8, 0.8], legF: [0.7, 0.2], legB: [-0.8, -0.3] }) },
+  haymaker: {
+    windup: P({ lean: -0.35, armF: [-1.1, -0.6], staff: -2.2 }),
+    strike: P({ lean: 0.5, armF: [1.7, 1.4], armB: [1.4, 1.2], legF: [0.8, 0.1], legB: [-0.8, -0.4], staff: 1.9 }),
+  },
+  hookAndHaul: {
+    windup: P({ armF: [1.3, 1.5], staff: 0.9 }),
+    strike: P({ lean: -0.15, armF: [1.0, 1.1], armB: [0.8, 0.9], legF: [0.2, 0.0], legB: [-0.5, -0.3], staff: 1.2 }),
+  },
+  backStepPoke: { windup: P({ lean: -0.1, armF: [0.3, 0.9], staff: -0.5 }), strike: P({ lean: 0.1, armF: [1.4, 1.5], armB: [1.1, 1.3], legF: [0.2, 0.0], legB: [-0.6, -0.3], staff: 1.5 }) },
+  stomp: {
+    windup: P({ lean: -0.1, legF: [1.3, 1.1], staff: -0.3 }),
+    strike: P({ lean: 0.1, legF: [0.4, 0.0], legB: [-0.2, -0.1], staff: -0.2 }),
+  },
+  whirlingStaff: { windup: P({ armF: [1.2, 1.5], armB: [1.2, 1.5], staff: 0.4 }), strike: P({ lean: 0.1, armF: [1.5, 1.5], armB: [1.4, 1.4], staff: 3.0 }) },
+  leapingCleave: { windup: P({ lean: 0.2, armF: [2.4, 2.6], staff: -0.3 }), strike: P({ lean: 0.5, armF: [1.8, 1.4], armB: [1.6, 1.4], legF: [0.9, -0.3], legB: [0.4, -0.7], staff: 2.0 }) },
+  battleCry: { windup: P({ lean: -0.15, head: -0.3, armF: [2.6, 2.6], armB: [2.6, 2.6], staff: 0.4 }), strike: P({ lean: -0.2, head: -0.4, armF: [2.8, 2.6], armB: [2.8, 2.6], staff: 0.4 }) },
+  secondWind: { windup: P({ lean: 0.3, armF: [0.3, 0.5], armB: [0.3, 0.5], legF: [0.3, 0.1] }), strike: P({ lean: 0.4, armF: [0.2, 0.4], armB: [0.2, 0.4] }) },
+  pommelBash: { windup: P({ armF: [0.5, 1.0], staff: -1.2 }), strike: P({ lean: 0.3, armF: [1.6, 1.5], armB: [1.4, 1.4], staff: -1.0 }) },
+  dash: { windup: P({ lean: 0.3, legF: [0.6, 0.1], legB: [-0.6, -0.3] }), strike: P({ lean: 0.4, legF: [0.8, 0.2], legB: [-0.8, -0.3] }) },
+});
+/** The arms-and-legs-tucked jump pose. */
+function GENERIC_AIR() { return GENERIC.air; }
+
 /** Which keyframes a move without its own set borrows. @param {string} kind */
 const FALLBACK = { strike: 'poke', grab: 'collarGrab' };
 
@@ -60,7 +95,7 @@ export function poseFor(f, t = 0) {
   if (!def) return STAND;
   const ex = expandMove(def, f.params || {});
   if (ex.kind === 'guard') return ex.posture === 'crouch' ? GENERIC.guardCrouch : GENERIC.guardStand;
-  if (ex.kind === 'parry') return GENERIC.guardStand;
+  if (ex.kind === 'parry' && !MOVE_POSES[ex.id]) return GENERIC.guardStand;
   if (ex.airTicks) {
     const arc = Math.sin((Math.PI * Math.min(f.phaseTick, ex.airTicks)) / (ex.airTicks + 1)) * 1.1;
     return { ...GENERIC.air, lift: arc };

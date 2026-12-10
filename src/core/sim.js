@@ -2,7 +2,7 @@
 // The tick engine (spec 4.5). stepTick resolves one tick; runUntilHalt runs until somebody must choose.
 // The ghost preview calls these same functions on a clone (preview.js).
 import { TUNING } from '../data/tuning.js';
-import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams } from './moves.js';
+import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex } from './moves.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -158,6 +158,7 @@ function movement(s) {
 
 /**
  * @typedef {Object} Connect
+ * @property {any} [projectile]
  * @property {FighterState} a attacker
  * @property {FighterState} d defender
  * @property {import('./moves.js').ExpandedMove} ex
@@ -170,7 +171,7 @@ export function collectHits(s) {
   const out = [];
   for (const a of s.fighters) {
     const ex = exOf(a);
-    if (!ex || !a.action || !ex.hit) continue;
+    if (!ex || !a.action || !ex.hit || ex.tags.includes('projectile')) continue;
     if (phaseOf(ex, a.action.tick) !== 'active') continue;
     if (a.action.hasHit && !ex.hit.multi) continue;
     const d = foeOf(s, a);
@@ -243,10 +244,10 @@ function resolveHits(s, hits, events) {
   });
   for (const p of plans) {
     const { a, d, ex, hit } = p.h;
-    const mark = () => { if (a.action) { a.action.hasHit = true; a.action.hitsLanded += 1; } };
+    const proj = /** @type {any} */ (p.h).projectile;
+    const mark = () => { if (a.action && !proj) { a.action.hasHit = true; a.action.hitsLanded += 1; } };
     if (p.kind === 'parry') {
-      a.action = null;
-      a.stun = { kind: 'parried', ticksLeft: TUNING.parriedStun, fresh: true };
+      if (!proj) { a.action = null; a.stun = { kind: 'parried', ticksLeft: TUNING.parriedStun, fresh: true }; }
       d.action = null;
       refreshPosture(a); refreshPosture(d);
       events.push({ type: 'parry', tick: T, attacker: a.id, defender: d.id, moveId: ex.id });
@@ -310,6 +311,11 @@ function resolveHits(s, hits, events) {
           events.push({ type: 'wallSplat', tick: T, attacker: a.id, defender: d.id, moveId: ex.id });
         }
       }
+      if (a.defId === 'fighter' && a.usesStamina && (d.classData.momentumGiven || 0) < TUNING.momentumMax) {
+        d.classData.momentumGiven = (d.classData.momentumGiven || 0) + 1;
+        a.stamina = Math.min(a.maxStamina, a.stamina + 1);
+        events.push({ type: 'momentum', tick: T, attacker: a.id });
+      }
       d.hp -= dmg;
       s.stats[d.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
       events.push({ type: 'hit', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, damage: dmg });
@@ -317,6 +323,64 @@ function resolveHits(s, hits, events) {
     }
   }
   for (const f of s.fighters) f.facing = facingToward(f.pos, foeOf(s, f).pos, f.facing);
+}
+
+/** A projectile move spawns its projectile on its first active tick (spec 4.7). @param {BattleState} s */
+function spawnProjectiles(s) {
+  for (const f of s.fighters) {
+    const ex = exOf(f);
+    if (!ex || !f.action || !ex.hit || !ex.tags.includes('projectile') || f.stun) continue;
+    if (f.action.tick !== ex.startup + 1) continue;
+    const pr = /** @type {any} */ (ex).projectile || { speed: 2, life: 5 };
+    s.projectiles.push({ ownerId: f.id, moveId: ex.id, pos: f.pos, dir: f.facing, speed: pr.speed, ticksLeft: pr.life, hit: { ...ex.hit } });
+  }
+}
+
+/**
+ * Move every projectile `speed` cells in single-cell sub-steps; each cell checks the opposing fighter. Two projectiles
+ * that meet cancel each other. Returns the hits that connected (the projectile is removed when it hits or expires).
+ * @param {BattleState} s @returns {Connect[]}
+ */
+function moveProjectiles(s) {
+  /** @type {Connect[]} */
+  const out = [];
+  const gone = new Set();
+  const list = s.projectiles;
+  for (let st = 0; st < 8; st++) {
+    let moved = false;
+    for (const p of list) {
+      if (gone.has(p) || p.speed <= st) continue;
+      p.pos += p.dir; moved = true;
+      if (p.pos < 0 || p.pos > s.stage.width - 1) { gone.add(p); continue; }
+      const other = list.find((q) => q !== p && !gone.has(q) && q.ownerId !== p.ownerId && q.pos === p.pos);
+      if (other) { gone.add(p); gone.add(other); continue; }
+      const owner = /** @type {FighterState} */ (s.fighters.find((f) => f.id === p.ownerId));
+      const d = foeOf(s, owner);
+      if (d.pos === p.pos && heightConnects(p.hit.height, d.posture, false)) {
+        const base = getMoveDef(owner, p.moveId);
+        if (!base) { gone.add(p); continue; }
+        out.push({ a: owner, d, ex: expandMove(base, {}), hit: p.hit, projectile: p });
+        gone.add(p);
+      }
+    }
+    if (!moved) break;
+  }
+  for (const p of list) { p.ticksLeft -= 1; if (p.ticksLeft <= 0) gone.add(p); }
+  s.projectiles = list.filter((p) => !gone.has(p));
+  return out;
+}
+
+/** Announce an enemy's phase change when its HP crosses a threshold (spec 6.3 bosses). @param {BattleState} s @param {BattleEvent[]} events */
+function checkPhases(s, events) {
+  for (const f of s.fighters) {
+    const def = ENEMIES[f.defId];
+    if (!def || !def.phases || f.hp <= 0) continue;
+    const idx = phaseIndex(def, f);
+    if ((f.classData.phase || 0) !== idx) {
+      f.classData.phase = idx;
+      events.push({ type: 'phase', tick: s.tick, defender: f.id, text: def.phases[idx - 1].banner });
+    }
+  }
 }
 
 /** Step 5: advance timers. @param {BattleState} s @param {BattleEvent[]} events */
@@ -398,7 +462,7 @@ function perTickBookkeeping(s) {
     if (inHitstun) f.ticksOutOfHitstun = 0;
     else {
       f.ticksOutOfHitstun += 1;
-      if (f.ticksOutOfHitstun >= TUNING.comboEndTicks) { f.comboHitsTaken = 0; f.wallSplatUsed = false; }
+      if (f.ticksOutOfHitstun >= TUNING.comboEndTicks) { f.comboHitsTaken = 0; f.wallSplatUsed = false; f.classData.momentumGiven = 0; }
     }
   }
 }
@@ -426,7 +490,7 @@ function snapshot(s, events, during) {
       return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
         stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina };
     }),
-    projectiles: [],
+    projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),
     events,
   };
 }
@@ -441,10 +505,12 @@ export function stepTick(s) {
   const events = [];
   for (const f of s.fighters) if (f.queued && isActionable(f)) startAction(s, f);
   movement(s);
-  resolveHits(s, collectHits(s), events);
+  spawnProjectiles(s);
+  resolveHits(s, [...collectHits(s), ...moveProjectiles(s)], events);
   const during = duringTick(s);
   advanceTimers(s, events);
   perTickBookkeeping(s);
+  checkPhases(s, events);
   const [P, E] = s.fighters;
   const pKo = P.hp <= 0, eKo = E.hp <= 0;
   if (pKo || eKo) {

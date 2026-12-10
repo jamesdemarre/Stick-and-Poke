@@ -5,6 +5,12 @@ import { FIGHTER_MOVES } from './moves.fighter.js';
 
 /** @typedef {import('../core/types.js').EnemyDef} EnemyDef */
 
+
+/** Fill in the defaults of an enemy move. @param {Object} m */
+const em = (m) => ({ kind: 'strike', cost: 0, startup: 1, active: 1, recovery: 1, motion: [], posture: 'stand', tags: [], rarity: 'common', text: '', ...m });
+/** @param {number[]} range @param {string} height @param {number} damage @param {number} guardDamage @param {number} hitstun @param {number} blockstun @param {number} knockback @param {Object} [x] */
+const hit = (range, height, damage, guardDamage, hitstun, blockstun, knockback, x = {}) => ({ range, height, damage, guardDamage, hitstun, blockstun, knockback, ...x });
+
 /** @type {Record<string, EnemyDef>} */
 export const ENEMIES = {
   dummy: {
@@ -73,6 +79,77 @@ export const ENEMIES = {
     ],
     look: { skin: '#2a2a34', cloth: '#33333f', scale: 0.8 },
     embers: 2, gold: 3,
+  },
+  hexAcolyte: {
+    id: 'hexAcolyte', name: 'Hex Acolyte', title: 'Acolyte', hp: 14, guard: 4, act: 2, tier: 'common',
+    flavor: 'It prefers to hurt you from across the room.',
+    moves: [
+      em({ id: 'hexBolt', name: 'Hex Bolt', text: 'A slow bolt. Block it, parry it, or step aside.', startup: 3, active: 1, recovery: 4, tags: ['projectile'], projectile: { speed: 2, life: 5 },
+        hit: hit([1, 10], 'mid', 3, 1, 3, 2, 0) }),
+      em({ id: 'retreat', name: 'Retreat', text: 'Backs off 1 cell.', kind: 'movement', startup: 1, active: 0, recovery: 1, motion: [-1] }),
+      em({ id: 'jinx', name: 'Jinx', text: 'A short stab.', startup: 2, active: 1, recovery: 3, hit: hit([1, 1], 'mid', 2, 1, 3, 2, 1) }),
+    ],
+    behavior: [
+      { if: { dist: 1 }, do: 'jinx' },
+      { if: { distLte: 2 }, do: 'retreat' },
+      { do: 'hexBolt' },
+    ],
+    look: { skin: '#9a8aa8', cloth: '#3a2a5a', scale: 1 },
+    embers: 3, gold: 5,
+  },
+  captain: {
+    id: 'captain', name: 'Brigand Captain', title: 'Captain', hp: 28, guard: 8, act: 1, tier: 'elite',
+    flavor: 'Wears a cape stolen from a dead prince. Fights like he earned it.',
+    moves: [
+      em({ id: 'saberCut', name: 'Saber Cut', startup: 2, active: 1, recovery: 3, hit: hit([1, 2], 'mid', 3, 2, 4, 2, 1) }),
+      em({ id: 'lungingCut', name: 'Lunging Cut', text: 'Cannot be parried.', startup: 4, active: 1, recovery: 3, tags: ['unparryable'], hit: hit([1, 3], 'mid', 4, 2, 4, 2, 1) }),
+      em({ id: 'lowSweep', name: 'Low Sweep', startup: 3, active: 1, recovery: 4, tags: ['knockdown'], hit: hit([1, 2], 'low', 2, 2, 5, 2, 0) }),
+      em({ id: 'hiltThrow', name: 'Hilt Throw', text: 'Grab. Unblockable.', startup: 2, active: 1, recovery: 4, hit: hit([1, 1], 'grab', 4, 0, 0, 0, 1) }),
+      em({ id: 'counterStance', name: 'Counter Stance', text: 'Parries your strike.', kind: 'parry', startup: 1, active: 2, recovery: 3 }),
+      em({ id: 'feintStep', name: 'Feint Step', kind: 'movement', startup: 1, active: 0, recovery: 1, motion: [-1] }),
+    ],
+    behavior: [
+      { if: { foeLastKind: 'strike', cooldownReady: 'counterStance' }, do: 'counterStance' },
+      { if: { dist: 1, foePosture: 'stand' }, do: [{ move: 'hiltThrow', w: 2 }, { move: 'saberCut', w: 1 }] },
+      { if: { dist: 1 }, do: 'lowSweep' },
+      { if: { dist: 2 }, do: 'saberCut' },
+      { if: { dist: 3 }, do: 'lungingCut' },
+      { do: 'step', params: { dir: 'fwd' } },
+    ],
+    look: { skin: '#c89a6a', cloth: '#7a1e2e', scale: 1.1 },
+    embers: 5, gold: 18,
+  },
+  warden: {
+    id: 'warden', name: 'The Horned Warden', title: 'Warden', hp: 45, guard: 10, act: 1, tier: 'boss', startPos: 9,
+    flavor: 'Keeper of the stone maze. Its axe is older than the maze.',
+    moves: [
+      em({ id: 'mazeCharge', name: 'Maze Charge', text: 'Rams forward, hitting each tick. Stuns itself if it whiffs.', startup: 3, active: 4, recovery: 2, motion: [0, 0, 0, 1, 1, 1, 1], tags: ['selfStunOnWhiff'], selfStunOnWhiff: 4,
+        hit: hit([1, 1], 'mid', 5, 2, 4, 2, 3, { multi: true }) }),
+      em({ id: 'axeFall', name: 'Axe Fall', text: 'Overhead. Cannot be parried.', startup: 5, active: 2, recovery: 4, tags: ['unparryable'], hit: hit([1, 2], 'overhead', 7, 3, 5, 3, 1) }),
+      em({ id: 'gore', name: 'Gore', text: 'Grab. Knocks down.', startup: 2, active: 1, recovery: 4, tags: ['knockdown'], hit: hit([1, 1], 'grab', 5, 0, 0, 0, 1) }),
+      em({ id: 'snort', name: 'Snort', text: 'Its next strike deals +2.', kind: 'utility', startup: 0, active: 0, recovery: 2, empower: 2, tags: ['empower'] }),
+    ],
+    behavior: [
+      { if: { distGte: 4 }, do: 'mazeCharge' },
+      { if: { dist: 1 }, do: [{ move: 'gore', w: 1 }, { move: 'axeFall', w: 1 }] },
+      { if: { turnMod: [4, 3] }, do: 'snort' },
+      { if: { dist: 3 }, do: 'step', params: { dir: 'fwd' } },
+      { do: 'axeFall' },
+    ],
+    phases: [{
+      atHpPct: 50, banner: 'THE WARDEN BELLOWS',
+      moveOverrides: { axeFall: { startup: 4 } },
+      behavior: [
+        { if: { foeInCorner: true }, do: 'mazeCharge' },
+        { if: { distGte: 4 }, do: 'mazeCharge' },
+        { if: { dist: 1 }, do: [{ move: 'gore', w: 1 }, { move: 'axeFall', w: 1 }] },
+        { if: { turnMod: [4, 3] }, do: 'snort' },
+        { if: { dist: 3 }, do: 'step', params: { dir: 'fwd' } },
+        { do: 'axeFall' },
+      ],
+    }],
+    look: { skin: '#8a6a5a', cloth: '#3a2a2a', scale: 1.25 },
+    embers: 15, gold: 40,
   },
   goblin: {
     id: 'goblin', name: 'Goblin Cutpurse', title: 'Cutpurse', hp: 12, guard: 4, act: 1, tier: 'common',

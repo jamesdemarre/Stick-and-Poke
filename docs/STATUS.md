@@ -49,3 +49,16 @@
 ## Pulled forward (2026-12-09)
 Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), Carrion Crow (airborne Act 1 common), stat charms
 (`src/data/charms.js`, toggled in the practice menu) and the menu now scrolls. 45 tests pass. Event-hook charms and run rewards wait for the run system.
+
+## M4 — Full Fighter kit and mechanics: done
+- Engine: projectiles (spawn on the first active tick, 2 cells a tick, block/parry/armor apply, parry destroys the bolt without stunning
+  the caster, opposing bolts cancel), Momentum (+1 stamina per clean hit, 2 per combo), boss phases (HP threshold, banner,
+  move overrides, new behavior), AI conditions `cooldownReady` and `foeLastKind`.
+- Data: all 20 pool moves have a tooltip, 2 upgrade levels and a pose set. Enemies: Brigand Captain (elite), Horned Warden (boss, 2 phases),
+  Hex Acolyte (projectile caster, an Act 2 enemy added early to exercise projectiles).
+- Practice menu: choose any 8 pool moves, upgrade level (none, +, ++), charms, any enemy.
+- Tests (69 in total): one per mechanic tag, projectiles, phases, cooldowns, upgrades, poses, fuzz and AI legality for the new
+  enemies, and a lookahead bot that beats the Captain and the Warden.
+- Not done: danger-cell timing for projectiles is approximate (the whole path is shown, labeled with the spawn tick); the bosses
+  have no portraits or special stage; balance is untuned (the lookahead bot wins without taking damage, so the elite and boss will
+  need a difficulty pass when runs exist).

@@ -34,7 +34,7 @@ function makeFighter(id, s, facing, defaultPos) {
   const usesStamina = !enemy;
   return {
     id, defId: s.defId, controller, usesStamina,
-    pos: s.pos ?? defaultPos, facing,
+    pos: s.pos ?? (def && /** @type {any} */ (def).startPos) ?? defaultPos, facing,
     hp: maxHp, maxHp,
     stamina: c.stamina,
     maxStamina: c.maxStamina,

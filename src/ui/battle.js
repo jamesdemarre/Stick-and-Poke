@@ -37,7 +37,7 @@ export function createBattleScreen(router, params) {
   let state = fresh();
   function fresh() {
     if (puzzle) return startPuzzle(puzzle);
-    return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter', charms: P.charms || [] }, enemy: { defId: P.enemy || 'dummy' } }, AI);
+    return startBattle({ seed: P.seed || 'practice', player: { defId: 'fighter', charms: P.charms || [], ...(P.loadout && P.loadout.length ? { loadout: P.loadout } : {}), upgrades: P.upgrades || {} }, enemy: { defId: P.enemy || 'dummy' } }, AI);
   }
 
   /** @type {string|null} */ let selected = null;
@@ -160,7 +160,7 @@ export function createBattleScreen(router, params) {
       b.type = 'button';
       b.className = `move${selected === id ? ' sel' : ''}${lg.ok ? '' : ' off'}${i < 3 ? ' core' : ''}`;
       b.title = lg.ok ? def.text : `${def.name}: ${lg.reason}`;
-      b.innerHTML = `<span class="key">${i + 1}</span><span class="mname">${def.name}</span><span class="pips mini">${'<i></i>'.repeat(def.cost)}</span>`;
+      b.innerHTML = `<span class="key">${i + 1}</span><span class="mname">${def.name}${'+'.repeat((player().upgrades[id] || 0))}</span><span class="pips mini">${'<i></i>'.repeat(def.cost)}</span>`;
       b.addEventListener('mouseenter', () => { hovered = id; refreshPreview(); });
       b.addEventListener('mouseleave', () => { if (hovered === id) { hovered = null; refreshPreview(); } });
       b.addEventListener('click', () => select(id));
@@ -414,7 +414,8 @@ export function createBattleScreen(router, params) {
       const ig = intentGhost(t);
       if (ig) ghosts.push(ig);
     }
-    view.draw({ figures, ghosts, dangerCells: intent, floaters, bursts, shake: shake || undefined, zoom, time: t });
+    const projs = anim ? (anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)].projectiles || []) : (pv && pv.frames.length ? pv.frames[Math.min(scrub, pv.frames.length - 1)].projectiles : snapshotState(state).projectiles);
+    view.draw({ figures, ghosts, dangerCells: intent, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
     flashEl.style.opacity = flash > 0 ? '0.55' : '0';
     raf = requestAnimationFrame(frame);
   }

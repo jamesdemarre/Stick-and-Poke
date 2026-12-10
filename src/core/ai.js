@@ -3,6 +3,10 @@
 // (used by the training dummy); M3 adds cooldowns and the full test suite (6.5).
 import { ENEMIES } from '../data/enemies.act1.js';
 import { nextFloat } from './rng.js';
+import { getMoveDef, phaseIndex } from './moves.js';
+
+/** Turns before a move guarded by `cooldownReady` can be chosen again. */
+const COOLDOWN_TURNS = 3;
 
 /** @typedef {import('./types.js').BattleState} BattleState */
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -30,6 +34,14 @@ function holds(c, s, f) {
   if (c.lastMoveWas !== undefined && f.lastMoveId !== c.lastMoveWas) return false;
   if (c.lastMoveWasNot !== undefined && f.lastMoveId === c.lastMoveWasNot) return false;
   if (c.foeLastMoveWas !== undefined && foe.lastMoveId !== c.foeLastMoveWas) return false;
+  if (c.foeLastKind !== undefined) {
+    const fd = foe.lastMoveId ? getMoveDef(foe, foe.lastMoveId) : null;
+    if (!fd || fd.kind !== c.foeLastKind) return false;
+  }
+  if (c.cooldownReady !== undefined) {
+    const used = /** @type {Record<string, number>} */ (f.classData.used || {})[c.cooldownReady];
+    if (used !== undefined && s.turn - used < COOLDOWN_TURNS) return false;
+  }
   return true;
 }
 
@@ -40,7 +52,9 @@ function holds(c, s, f) {
 export function chooseIntent(s, f) {
   const def = ENEMIES[f.defId];
   if (!def) return { moveId: 'hold', params: { duration: 1 } };
-  for (const rule of /** @type {any[]} */ (def.behavior)) {
+  const ph = phaseIndex(def, f);
+  const script = /** @type {any[]} */ ((ph > 0 && def.phases[ph - 1].behavior) || def.behavior);
+  for (const rule of script) {
     if (rule.cycle) {
       const i = /** @type {number} */ (f.classData.cycleIndex || 0);
       f.classData.cycleIndex = (i + 1) % rule.cycle.length;
@@ -55,6 +69,7 @@ export function chooseIntent(s, f) {
       moveId = moveId[moveId.length - 1].move;
       for (const p of rule.do) { r -= p.w || 1; if (r < 0) { moveId = p.move; break; } }
     }
+    (f.classData.used ||= {})[moveId] = s.turn;
     return { moveId, params: rule.params || {} };
   }
   return { moveId: 'hold', params: { duration: 1 } };
