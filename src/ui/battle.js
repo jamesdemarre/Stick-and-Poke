@@ -20,6 +20,7 @@ import { ageFloaters, ageBursts, calloutFor } from '../render/fx.js';
 import { playSfx, sfxForEvent } from '../platform/audio.js';
 import { buildTimeline } from './timeline.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
+import { HYPE_MAX, contentById } from '../data/moves.contestant.js';
 
 const CORE = ['hold', 'step', 'guard'];
 const TICKS_PER_SEC = 8;
@@ -73,6 +74,8 @@ export function createBattleScreen(router, params) {
       <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><div class="bar-fill hp" id="p-hp"></div></div><span class="bar-num" id="p-hp-n"></span></div>
       <div class="bar"><span class="bar-label">STA</span><div class="pips" id="p-sta"></div></div>
       <div class="bar"><span class="bar-label">GRD</span><div class="pips guard" id="p-grd"></div></div>
+      <div class="bar hidden" id="p-hype-row"><span class="bar-label">HYPE</span><div class="pips hype" id="p-hype"></div></div>
+      <div class="c-text hidden" id="p-hype-note"></div>
       <div class="bar hidden" id="p-ki-row"><span class="bar-label">KI</span><div class="pips ki" id="p-ki"></div><span class="form-badge" id="p-form"></span></div></div>
     <div class="hud hud-mid window" id="turn"></div>
     <div class="hud hud-right window"><div class="hud-name" id="e-name"></div>
@@ -96,7 +99,7 @@ export function createBattleScreen(router, params) {
   const player = () => state.fighters[0];
   const enemy = () => state.fighters[1];
   const enemyName = () => ENEMIES[enemy().defId].name;
-  const moveIds = () => [...CORE, ...player().loadout.slice(0, 8)];
+  const moveIds = () => [...CORE, ...player().loadout.slice(0, 8), ...(player().classData.weapon ? [/** @type {any} */ (player().classData.weapon).id] : [])];
   const activeMove = () => hovered || selected;
   const finished = () => state.result !== null || puzzleDone;
   const busy = () => anim !== null || finished() || paused;
@@ -151,6 +154,7 @@ export function createBattleScreen(router, params) {
       add(names[i], 'HP', pv.before[i].hp, pv.after[i].hp);
       if (i === 0) add(names[i], 'Stamina', pv.before[i].stamina, pv.after[i].stamina);
       if (i === 0 && pv.before[i].ki !== null) add(names[i], 'Ki', pv.before[i].ki, pv.after[i].ki);
+      if (i === 0 && pv.before[i].hype !== null) add(names[i], 'Hype', pv.before[i].hype, pv.after[i].hype);
       add(names[i], 'Guard', pv.before[i].guard, pv.after[i].guard);
     }
     if (pv.advantage !== null && pv.advantage !== undefined) out.push(`<span class="chip adv">Adv ${advText(pv.advantage)}</span>`);
@@ -250,6 +254,17 @@ export function createBattleScreen(router, params) {
     $('p-sta').innerHTML = Array.from({ length: player().maxStamina }, (_, i) => `<i class="${i < p.stamina ? 'on' : ''}"></i>`).join('');
     $('p-grd').innerHTML = Array.from({ length: player().maxGuard }, (_, i) => `<i class="${i < p.guard ? 'on' : ''}"></i>`).join('');
     $('turn').textContent = `Turn ${state.turn + 1}`;
+    const hasHype = p.hype !== null && p.hype !== undefined;
+    $('p-hype-row').classList.toggle('hidden', !hasHype);
+    $('p-hype-note').classList.toggle('hidden', !hasHype);
+    if (hasHype) {
+      const marks = player().classData.fourth ? [5, 10, 15, 20] : [5, 10, 15];
+      $('p-hype').innerHTML = Array.from({ length: HYPE_MAX }, (_, i) => `<i class="${i < p.hype ? 'on' : ''}${marks.includes(i + 1) ? ' mark' : ''}"></i>`).join('');
+      const w = p.weapon;
+      const crates = (snap.entities || []).filter((/** @type {any} */ e) => e.kind === 'crate').map((/** @type {any} */ e) => `Crate: ${contentById(e.contents).name} at cell ${e.pos}${e.landed ? '' : ` in ${e.in}`}`);
+      const next = marks.find((m) => m > p.hype);
+      $('p-hype-note').textContent = [w ? `Weapon: ${/** @type {any} */ (getMoveDef(player(), w.id)).name} (${w.dur} left)` : '', ...crates, next ? `Next crate at ${next} Hype` : ''].filter(Boolean).join(' | ');
+    }
     const hasKi = p.ki !== null && p.ki !== undefined;
     $('p-ki-row').classList.toggle('hidden', !hasKi);
     if (hasKi) {
@@ -353,13 +368,13 @@ export function createBattleScreen(router, params) {
 
   // ---- drawing -------------------------------------------------------------------------------------------------
   /** @param {any} f a snapshot fighter @param {number} t */
-  const figureOf = (f, t) => ({ defId: f.defId, pos: f.pos, facing: f.facing, pose: poseFor(f, t), ki: f.ki, form: f.form });
+  const figureOf = (f, t) => ({ defId: f.defId, pos: f.pos, facing: f.facing, pose: poseFor(f, t), ki: f.ki, form: f.form, hype: f.hype });
 
   /** @param {any} a @param {any} b @param {number} u @param {number} t */
   function lerpFigure(a, b, u, t) {
     const k = ease(u);
     return {
-      defId: b.defId, pos: a.pos + (b.pos - a.pos) * k, facing: b.facing, ki: b.ki, form: b.form,
+      defId: b.defId, pos: a.pos + (b.pos - a.pos) * k, facing: b.facing, ki: b.ki, form: b.form, hype: b.hype,
       pose: lerpPose(poseFor(a, t), poseFor(b, t), k),
     };
   }
@@ -455,7 +470,13 @@ export function createBattleScreen(router, params) {
       addHz(state.hazards || [], state.tick);
       for (const h of describeIntent(state).hazards) for (const c of h.cells) hz.push({ cell: c, kind: h.kind, in: h.activeIn, planned: true });
     }
-    view.draw({ figures, ghosts, dangerCells: intent, hazards: hz, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
+    /** @type {any[]} */
+    let ents = [];
+    if (anim) ents = anim.frames[Math.min(anim.i + 1, anim.frames.length - 1)].entities || [];
+    else if (pv && pv.frames.length) ents = pv.frames[Math.min(scrub, pv.frames.length - 1)].entities || [];
+    else ents = snapshotState(state).entities || [];
+    ents = ents.map((e) => ({ ...e, label: e.kind === 'crate' && e.contents ? contentById(e.contents).name : undefined }));
+    view.draw({ figures, ghosts, dangerCells: intent, hazards: hz, entities: ents, floaters, bursts, projectiles: projs, shake: shake || undefined, zoom, time: t });
     flashEl.style.opacity = flash > 0 ? '0.55' : '0';
     raf = requestAnimationFrame(frame);
   }

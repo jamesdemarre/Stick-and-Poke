@@ -3,9 +3,10 @@
 import { CORE_MOVES } from '../data/moves.core.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { ASCENDANT_MOVES, applyForm } from '../data/moves.ascendant.js';
+import { CONTESTANT_MOVES, WEAPONS } from '../data/moves.contestant.js';
 
 /** A player-class move by id (ids are unique across classes). Looked up live so tests may add moves. @param {string} id @returns {MoveDef|undefined} */
-export const playerMove = (id) => FIGHTER_MOVES[id] || ASCENDANT_MOVES[id];
+export const playerMove = (id) => FIGHTER_MOVES[id] || ASCENDANT_MOVES[id] || CONTESTANT_MOVES[id] || /** @type {any} */ (WEAPONS)[id];
 import { ENEMIES } from '../data/enemies.act1.js';
 
 /** @typedef {import('./types.js').MoveDef} MoveDef */
@@ -53,7 +54,7 @@ export function getMoveDef(f, moveId) {
 export function ownsMove(f, moveId) {
   if (CORE_MOVES[moveId]) return true;
   if (isEnemyDef(f.defId)) return ENEMIES[f.defId].moves.some((x) => x.id === moveId);
-  return f.loadout.includes(moveId);
+  return f.loadout.includes(moveId) || !!(f.classData && /** @type {any} */ (f.classData).weapon && /** @type {any} */ (f.classData).weapon.id === moveId);
 }
 
 /** Default value for each param of a move. @param {MoveDef} def */
@@ -80,6 +81,7 @@ export function expandMove(def, params = {}) {
     case 'vault': motion = p.cells >= 2 ? [1, 1] : p.cells === 1 ? [1] : []; break;
     case 'throw': break;
     case 'charge': startup = p.charge; break;
+    case 'cells2': break;
     default: break;
   }
   let hit = def.hit;

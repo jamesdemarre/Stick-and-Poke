@@ -4,6 +4,7 @@
 import * as R from '../core/run.js';
 import { battleResult } from '../core/turn.js';
 import { playerMove } from '../core/moves.js';
+import { contentById, ACHIEVEMENTS } from '../data/moves.contestant.js';
 const FIGHTER_MOVES = new Proxy({}, { get: (_, id) => playerMove(/** @type {string} */ (id)) });
 import { CHARMS } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
@@ -111,7 +112,7 @@ function fight(router) {
     onEnd: (/** @type {any} */ state) => {
       const res = battleResult(state);
       r.battle = null;
-      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0 });
+      R.finishBattle(r, { won: !!res && res.won, hpLeft: res ? res.hpLeft : 0, achieved: state.achieved || [] });
       sync();
       if (r.over) router.show('runEnd'); else router.show('node');
     },
@@ -149,7 +150,8 @@ export function createNode(router) {
   }
 
   function body() {
-    const bar = topBar(r);
+    const ach = (r.newAchievements || []).map((id) => `<div class="banner">ACHIEVEMENT: ${/** @type {any} */ (ACHIEVEMENTS)[id].name} (+${/** @type {any} */ (ACHIEVEMENTS)[id].gold} gold)</div>`).join('');
+    const bar = topBar(r) + ach;
     if (cur.stage === 'reward') return bar + rewardBody();
     if (cur.stage === 'done') return `${bar}<div class="panel-box window"><h2>Victory</h2><button class="btn" data-act="leave" type="button">Continue</button></div>`;
     if (cur.type === 'shop') return bar + shopBody();
@@ -183,13 +185,15 @@ export function createNode(router) {
     const d = cur.data;
     if (picking === 'svc-upgrade') return `<div class="panel-box window"><h2>Upgrade which move? (60 gold)</h2>${chooser(R.upgradable(r), 'Upgrade')}</div>`;
     if (picking === 'svc-forget') return `<div class="panel-box window"><h2>Forget which move? (50 gold)</h2>${chooser(r.collection, 'Forget')}</div>`;
-    const item = (/** @type {'move'|'charm'} */ kind, /** @type {any} */ it) => {
+    const item = (/** @type {'move'|'charm'|'offer'} */ kind, /** @type {any} */ it) => {
       const btn = it.sold ? '<span class="sold">Sold</span>' : `<button class="btn small" data-buy="${kind}:${it.id}" type="button" ${r.gold >= it.price ? '' : 'disabled'}>Buy ${it.price}</button>`;
+      if (kind === 'offer') { const c = contentById(it.id); return `<div class="card"><span class="c-name">${c.name}</span><span class="c-text">${c.kind === 'weapon' ? 'A temporary weapon move for the next fight.' : c.kind === 'potion' ? 'Heals at the start of the next fight.' : c.kind === 'firecrackers' ? 'Damages the foe at the start of the next fight.' : 'Drops a bomb on the foe at the start of the next fight.'}</span>${btn}</div>`; }
       return kind === 'move' ? moveCard(it.id, 0, btn) : charmCard(it.id, btn);
     };
     const svc = (/** @type {string} */ label, /** @type {number} */ price, /** @type {boolean} */ sold, /** @type {string} */ act) => `<button class="btn small" data-svc="${act}" type="button" ${sold || r.gold < price ? 'disabled' : ''}>${label} (${price})${sold ? ' sold' : ''}</button>`;
     return `<div class="panel-box window"><h2>The Shop</h2><h3>Moves</h3><div class="cards">${d.moves.map((/** @type {any} */ m) => item('move', m)).join('')}</div>
       <h3>Charms</h3><div class="cards">${d.charms.map((/** @type {any} */ c) => item('charm', c)).join('')}</div>
+      ${(d.offers || []).length ? `<h3>Sponsor Offers</h3><div class="cards">${d.offers.map((/** @type {any} */ o) => item('offer', o)).join('')}</div>` : ''}
       <h3>Services</h3><div class="alt-row">${svc('Upgrade a move', 60, d.upgradeSold, 'upgrade')}${svc('Heal 8 HP', 30, d.healSold, 'heal')}${svc('Forget a move', 50, d.forgetSold, 'forget')}</div>
       ${loadoutEditor()}<button class="btn" data-act="leave" type="button">Leave the shop</button></div>`;
   }

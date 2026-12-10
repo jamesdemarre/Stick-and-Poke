@@ -299,3 +299,13 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 .pips.ki i.on { background: #6ad8ff; box-shadow: 0 0 0.4cqw #6ad8ff; }
 .pips.ki i.mark { outline: 1px solid #f5c542; }
 .form-badge { font-size: 0.95cqw; color: var(--molten-gold); margin-left: 0.5cqw; }
+
+/* ---- M11: Hype bar ---- */
+.pips.hype i { background: #2a2a44; }
+.pips.hype i.on { background: #ff7ad0; box-shadow: 0 0 0.4cqw #ff7ad0; }
+.pips.hype i.mark { outline: 1px solid #f5c542; }
+.c-text.hidden, .bar.hidden { display: none; }
+#p-hype-note { font-size: 0.85cqw; color: var(--molten-gold); }
+.banner { margin: 0.4cqw 0; padding: 0.4cqw 1cqw; background: #f5c542; color: #1b0f2e; font-size: 1.3cqw; text-align: center; border: 2px solid #7a5a14; }
+.pips.hype i { width: 0.7cqw; margin-right: 0.12cqw; }
+.pips.ki i { width: 1.1cqw; }

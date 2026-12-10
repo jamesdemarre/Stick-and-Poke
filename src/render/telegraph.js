@@ -145,3 +145,48 @@ export function drawHazards(ctx, cellQuad, list, t) {
     ctx.fillText(label, center.x, center.y + 6);
   }
 }
+
+/**
+ * Board entities (spec 9.8): crates with their countdown and contents, bombs with a fuse number and their blast cells,
+ * tripwires as a thin line. Shape and letter, never color alone. @param {CanvasRenderingContext2D} ctx @param {(c:number)=>any} cellQuad
+ * @param {{kind:string, pos:number, in:number, landed?: boolean, contents?: string|null, label?: string}[]} list @param {number} t
+ */
+export function drawEntities(ctx, cellQuad, list, t) {
+  for (const e of list) {
+    const { quad, center } = cellQuad(e.pos);
+    ctx.save();
+    if (e.kind === 'bomb') {
+      // blast zone: this cell and both neighbors, outlined
+      for (const d of [-1, 0, 1]) {
+        const q = cellQuad(e.pos + d);
+        if (!q) continue;
+        ctx.beginPath(); q.quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
+        ctx.fillStyle = `rgba(255,90,40,${0.12 + 0.1 * Math.sin(t * 8)})`; ctx.fill();
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ff7a3a'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(center.x, center.y - 10, 11, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(center.x + 5, center.y - 20); ctx.lineTo(center.x + 11, center.y - 28); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Pixelify Sans", monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`B${e.in}`, center.x, center.y - 6);
+    } else if (e.kind === 'crate') {
+      const y = e.landed ? center.y - 10 : center.y - 10 - e.in * 14;
+      ctx.globalAlpha = e.landed ? 1 : 0.55;
+      ctx.fillStyle = '#b8863a'; ctx.fillRect(center.x - 13, y - 13, 26, 26);
+      ctx.strokeStyle = '#5a3a12'; ctx.lineWidth = 3; ctx.strokeRect(center.x - 13, y - 13, 26, 26);
+      ctx.beginPath(); ctx.moveTo(center.x - 13, y - 13); ctx.lineTo(center.x + 13, y + 13); ctx.moveTo(center.x + 13, y - 13); ctx.lineTo(center.x - 13, y + 13); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (!e.landed) {
+        ctx.beginPath(); quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText(`C${e.in}`, center.x, center.y + 6);
+      }
+      if (e.label) { ctx.fillStyle = '#f5c542'; ctx.font = '12px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText(e.label, center.x, y - 20); }
+    } else if (e.kind === 'tripwire') {
+      ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(center.x - 30, center.y - 4); ctx.lineTo(center.x + 30, center.y - 4); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#d8d8d8'; ctx.font = '11px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText('WIRE', center.x, center.y - 10);
+    }
+    ctx.restore();
+  }
+}

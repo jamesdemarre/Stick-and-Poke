@@ -28,6 +28,12 @@ export const FORM_LOOK = {
   ascended: { aura: [255, 220, 120], skin: hex('#d8d0c0'), cloth: hex('#f0d890') },
 };
 
+/** The Contestant (spec 9.6): battered jacket, boxer shorts with a hot-dog print, work boots, a floating camera orb. */
+export const CONTESTANT_LOOK = {
+  skin: hex('#d9a67a'), cloth: hex('#5a3a2a'), trim: hex('#e8e0d0'), band: hex('#e8e0d0'), staff: hex('#e8e0d0'), boots: hex('#6a5a3a'),
+  hair: hex('#3a2a20'), staffLen: 0, faceId: 'contestant', kind: 'contestant',
+};
+
 export const FIGHTER_LOOK = {
   skin: hex('#e0b58a'), cloth: hex('#2f8f8a'), trim: hex('#c2306e'), band: hex('#b3202a'), staff: hex('#8a5a2a'), boots: hex('#3a3a46'),
   hair: hex('#4a3020'), staffLen: 2.0, faceId: 'fighter',
@@ -70,7 +76,7 @@ function scaleTris(/** @type {Tri[]} */ tris, /** @type {any} */ look, /** @type
 /**
  * @param {typeof FIGHTER_LOOK} look
  * @param {Pose} pose
- * @param {{ x: number, z?: number, y?: number, facing: 1|-1, t?: number, ki?: number|null, form?: string|null }} o  x is the world position of the fighter's feet
+ * @param {{ x: number, z?: number, y?: number, facing: 1|-1, t?: number, ki?: number|null, form?: string|null, hype?: number|null }} o  x is the world position of the fighter's feet
  * @returns {Tri[]}
  */
 export function fighterTriangles(look0, pose, o) {
@@ -112,6 +118,18 @@ export function fighterTriangles(look0, pose, o) {
     }
     // gold belt and wristbands
     out.push(...prism(at(j.pelvis), [at(j.pelvis)[0], at(j.pelvis)[1] + 0.12, at(j.pelvis)[2]], 0.19, 0.19, 6, look.trim));
+    return scaleTris(out, look, o, origin);
+  }
+  if (look.kind === 'contestant') {
+    // loud boxer shorts over the upper legs, a popped jacket collar, and the camera orb bobbing above him
+    const hip = at(j.pelvis);
+    out.push(...prism([hip[0], hip[1] - 0.02, hip[2]], [hip[0], hip[1] - 0.3, hip[2]], 0.22, 0.2, 6, hex('#e8e0d0')));
+    out.push(...prism([hip[0], hip[1] - 0.08, hip[2] + 0.2], [hip[0], hip[1] - 0.28, hip[2] + 0.2], 0.05, 0.05, 4, hex('#c2306e')));   // the hot-dog print
+    const nk = at(j.neck);
+    out.push(...box([nk[0] - f * 0.04, nk[1] + 0.02, nk[2]], [0.34, 0.16, 0.3], look.cloth));   // popped collar
+    const orb = /** @type {Vec3} */ ([at(j.head)[0] - f * 0.15, at(j.head)[1] + 0.5 + Math.sin(t * 2.5) * 0.04, at(j.head)[2] + 0.2]);
+    out.push(...ball(orb, 0.1, hex('#3a3a46'), 5));
+    out.push(...ball([orb[0] + f * 0.08, orb[1], orb[2] + 0.03], 0.045, hex((o.hype || 0) >= 10 ? '#ffe070' : '#ff4a4a'), 4));
     return scaleTris(out, look, o, origin);
   }
   if (look.faceId !== 'fighter') return scaleTris(out, look, o, origin);

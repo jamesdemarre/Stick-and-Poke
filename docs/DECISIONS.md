@@ -177,3 +177,8 @@ See spec Section 20. The move bar now shows up to 8 loadout moves (hotkeys 1-9 a
 - Dawnbreaker damage is 2 per charge tick (base 4 in the move table is only the minimum shown before params apply).
 - Aura is a 2D translucent glow behind the figure rather than see-through 3D shells, because the software renderer has no alpha triangles.
 - Moves are looked up across classes with `playerMove(id)` (ids are unique) instead of a per-class table, so tests that inject moves still work.
+
+## M11 decisions
+- A bomb's 3-tick fuse starts when the placing move ends, otherwise "place it, then Punt it" cannot work (Lit Bomb takes 3 ticks and Punt has startup 2).
+- A crate smashed by the enemy stepping on it gives nothing; opening needs Hank on the cell.
+- Entity ids come from `state.nextEntityId`, so they are stable across saves and previews.

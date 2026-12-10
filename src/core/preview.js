@@ -10,7 +10,7 @@ import { commitChoice, runUntilHalt } from './sim.js';
 export function preview(state, choice) {
   const clone = cloneState(state);
   const id = choice.fighterId || 'player';
-  const snap = (/** @type {any} */ f) => ({ hp: f.hp, stamina: f.stamina, guard: f.guard, ki: f.classData.ki ?? null, form: f.classData.form ?? null });
+  const snap = (/** @type {any} */ f) => ({ hp: f.hp, stamina: f.stamina, guard: f.guard, ki: f.classData.ki ?? null, form: f.classData.form ?? null, hype: f.classData.hype ?? null });
   const before = clone.fighters.map(snap);
   const r = commitChoice(clone, id, choice.moveId, choice.params || {});
   if (!r.ok) return { ok: false, reason: r.reason };

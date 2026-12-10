@@ -6,6 +6,7 @@ import { ENEMIES } from '../data/enemies.act1.js';
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { ASCENDANT_MOVES, ASCENDANT_START_LOADOUT, FORM_ONLY } from '../data/moves.ascendant.js';
 import { playerMove } from './moves.js';
+import { CONTESTANT_MOVES, CONTESTANT_START_LOADOUT, CONTESTANT_NO_REWARD, CONTENTS, ACHIEVEMENTS } from '../data/moves.contestant.js';
 import { CHARMS, applyCharmStats } from '../data/charms.js';
 import { EVENTS } from '../data/events.js';
 import { TUNING } from '../data/tuning.js';
@@ -26,7 +27,7 @@ const WEIGHTS = /** @type {[NodeType, number][]} */ ([['fight', 45], ['elite', 1
 export const lockedMoves = /** @type {Set<string>} */ (new Set());
 export const REWARD_POOL = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'longStun' && !FIGHTER_START_LOADOUT.includes(id));
 /** Reward moves for a character. @param {string} [cls] */
-export const rewardPoolFor = (cls) => (cls === 'ascendant' ? Object.keys(ASCENDANT_MOVES).filter((id) => !ASCENDANT_START_LOADOUT.includes(id) && !FORM_ONLY.includes(id)) : REWARD_POOL);
+export const rewardPoolFor = (cls) => (cls === 'contestant' ? Object.keys(CONTESTANT_MOVES).filter((id) => !CONTESTANT_START_LOADOUT.includes(id) && !CONTESTANT_NO_REWARD.includes(id)) : cls === 'ascendant' ? Object.keys(ASCENDANT_MOVES).filter((id) => !ASCENDANT_START_LOADOUT.includes(id) && !FORM_ONLY.includes(id)) : REWARD_POOL);
 
 // ---- map ---------------------------------------------------------------------------------------------------------
 
@@ -115,6 +116,10 @@ export function generateMap(seed, act = 1) {
  * @property {number} act            1-3
  * @property {string} [classId]      the character playing this run
  * @property {boolean} [tailTraining] Ascendant grab weakness removed
+ * @property {{quality: number, fourth: boolean}} [sponsor] Sponsor Deals
+ * @property {string[]} [achievements] achievements earned this run (each once)
+ * @property {string[]} [newAchievements] earned by the last fight (for the banner)
+ * @property {string[]} [sponsorBag]   Sponsor Offers bought, used at the start of the next fight
  * @property {number} [actCleared]   set for one map screen after a boss falls and the next act begins
  * @property {any} [battle]           the battle in progress, saved at each decision point
  */
@@ -129,7 +134,7 @@ export function createRun(seed, meta = createMeta()) {
     hp: b.hp, gold: b.startGold, collection: [...start], loadout: [...start], upgrades: {}, charms: [],
     bag: [], stats: { fights: 0, floors: 0, embers: 0, goldEarned: 0 }, over: null,
     base: { hp: b.hp, stamina: b.stamina, guard: b.guard, slots: b.slots, restPct: b.restPct, extraOption: b.extraOption },
-    locked: b.locked, killed: [], seen: [], act: 1, classId: classOf(meta), tailTraining: b.tailTraining,
+    locked: b.locked, killed: [], seen: [], act: 1, classId: classOf(meta), tailTraining: b.tailTraining, sponsor: b.sponsor, achievements: [], sponsorBag: [],
   };
   if (b.startCharm) {
     const commons = Object.keys(CHARMS).filter((id) => CHARMS[id].rarity === 'common');
@@ -266,7 +271,13 @@ export function enterNode(run, id) {
 function shopStock(run) {
   const moves = rollMoves(run, 3, { common: 50, uncommon: 35, rare: 15 }).map((id) => ({ id, price: MOVE_PRICE[/** @type {'common'} */ (rarityOf(id))], sold: false }));
   const charms = rollCharms(run, 2).map((id) => ({ id, price: CHARMS[id].price, sold: false }));
-  return { moves, charms, upgradeSold: false, healSold: false, forgetSold: false };
+  /** @type {any[]} */
+  const offers = [];
+  if (run.classId === 'contestant') {
+    const pool = CONTENTS.slice();
+    for (let i = 0; i < 2; i++) { const c = pool.splice(nextInt(run.rng, pool.length), 1)[0]; offers.push({ id: c.id, price: c.kind === 'weapon' ? 20 : 15, sold: false }); }
+  }
+  return { moves, charms, offers, upgradeSold: false, healSold: false, forgetSold: false };
 }
 
 /** The battle setup for the current node. @param {Run} run */
@@ -275,7 +286,7 @@ export function battleSetup(run) {
   const slots = Object.fromEntries(run.loadout.filter((id) => run.upgrades[id]).map((id) => [id, run.upgrades[id]]));
   return {
     seed: `${run.seed}:${run.nodeId}:${run.stats.fights}`,
-    player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
+    player: { defId: run.classId || 'fighter', tailTraining: !!run.tailTraining, sponsor: run.sponsor, startItems: [...(run.sponsorBag || [])], hp: run.base.hp, stamina: run.base.stamina, maxGuard: run.base.guard, loadout: [...run.loadout], upgrades: slots, charms: [...run.charms], curHp: run.hp },
     enemy: { defId: cur.data.enemy },
     stage: { ...TUNING.defaultStage, id: `act${run.act || 1}` },
   };
@@ -283,11 +294,21 @@ export function battleSetup(run) {
 
 /**
  * Record a finished battle: carry HP over, then either end the run or produce the reward.
- * @param {Run} run @param {{won: boolean, hpLeft: number}} result
+ * @param {Run} run @param {{won: boolean, hpLeft: number, achieved?: string[]}} result
  */
 export function finishBattle(run, result) {
   const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
   run.hp = Math.max(0, result.hpLeft);
+  run.sponsorBag = [];
+  /** @type {string[]} */
+  const fresh = [];
+  for (const id of result.achieved || []) {
+    if (!run.achievements) run.achievements = [];
+    if (run.achievements.includes(id) || !(/** @type {any} */ (ACHIEVEMENTS))[id]) continue;
+    run.achievements.push(id); fresh.push(id);
+    run.gold += /** @type {any} */ (ACHIEVEMENTS)[id].gold; run.stats.goldEarned += /** @type {any} */ (ACHIEVEMENTS)[id].gold;
+  }
+  run.newAchievements = fresh;
   if (!result.won) {
     run.over = { won: false, embers: run.stats.embers + run.stats.floors };
     run.stats.embers = run.over.embers;
@@ -355,11 +376,11 @@ export function leaveNode(run) {
 /** @param {Run} run @param {'move'|'charm'} kind @param {string} id */
 export function buy(run, kind, id) {
   const cur = /** @type {NonNullable<Run['current']>} */ (run.current);
-  const list = kind === 'move' ? cur.data.moves : cur.data.charms;
-  const item = list.find((/** @type {any} */ x) => x.id === id);
+  const list = kind === 'move' ? cur.data.moves : kind === 'offer' ? cur.data.offers : cur.data.charms;
+  const item = (list || []).find((/** @type {any} */ x) => x.id === id);
   if (!item || item.sold || run.gold < item.price) return false;
   run.gold -= item.price; item.sold = true;
-  if (kind === 'move') gainMove(run, id); else gainCharm(run, id);
+  if (kind === 'move') gainMove(run, id); else if (kind === 'offer') (run.sponsorBag ||= []).push(id); else gainCharm(run, id);
   return true;
 }
 

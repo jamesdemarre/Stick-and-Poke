@@ -46,6 +46,10 @@
  * @property {number} [kiPerTick]    Ki gained each tick the move is held
  * @property {string} [form]         entering this form when the move starts
  * @property {string} [requiresForm] only usable while in this form
+ * @property {{kind: 'bomb'|'tripwire', offset: number}} [place]  puts an entity on the cell in front when the move starts
+ * @property {boolean} [punt]        kicks an adjacent bomb or crate forward (param cells)
+ * @property {Object<string, number>} [gain]  class-resource gain when the move starts ({hype: 3})
+ * @property {boolean} [weapon]      an improvised weapon move (needs the weapon equipped)
  * @property {number} [perCharge]    damage per tick of charge (chargeable moves)
  */
 
@@ -129,6 +133,9 @@
  * @property {FighterState[]} fighters   [player, enemy]
  * @property {any[]} projectiles
  * @property {Hazard[]} hazards
+ * @property {any[]} [entities]     board entities: bombs, crates, tripwires (spec 9.8)
+ * @property {string[]} [achieved] achievement ids earned this battle
+ * @property {number} [nextEntityId]
  * @property {{turn:number,fighterId:string,moveId:string,params:Object}[]} choiceLog
  * @property {{damageDealt:number, damageTaken:number}} stats
  * @property {number} exchangeStart

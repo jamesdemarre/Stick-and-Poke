@@ -5,19 +5,20 @@ import { LowResScreen } from './screen.js';
 import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
 import { buildBattleStage, renderBattleWorld } from './background.js';
-import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK } from './fighterDraw.js';
-import { drawDangerCells, drawCellNumbers, drawHazards } from './telegraph.js';
+import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK, ASCENDANT_LOOK, FORM_LOOK, CONTESTANT_LOOK } from './fighterDraw.js';
+import { drawDangerCells, drawCellNumbers, drawHazards, drawEntities } from './telegraph.js';
 import { drawFloaters, shakeOffset, drawBursts } from './fx.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { hex } from './gfx3d.js';
 
 /** @typedef {import('./skeleton.js').Pose} Pose */
-/** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose, ki?: number|null, form?: string|null }} FigureView */
+/** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose, ki?: number|null, form?: string|null, hype?: number|null }} FigureView */
 
 /** @type {Record<string, any>} */ const looks = {};
 const lookFor = (/** @type {string} */ defId) => {
   if (defId === 'fighter') return FIGHTER_LOOK;
   if (defId === 'ascendant') return ASCENDANT_LOOK;
+  if (defId === 'contestant') return CONTESTANT_LOOK;
   if (defId === 'dummy' || !ENEMIES[defId]) return DUMMY_LOOK;
   const l = ENEMIES[defId].look;
   return (looks[defId] ||= { ...DUMMY_LOOK, skin: hex(l.skin), cloth: hex(l.cloth), trim: hex(l.cloth), hair: hex(l.cloth), scale: l.scale, faceId: defId });
@@ -39,7 +40,7 @@ export class ArenaView {
 
   /** Triangles of one figure, in world space. @param {FigureView} f @param {number} t */
   figure(f, t) {
-    return fighterTriangles(lookFor(f.defId), f.pose, { x: f.pos + 0.5, facing: f.facing, t, ki: f.ki, form: f.form });
+    return fighterTriangles(lookFor(f.defId), f.pose, { x: f.pos + 0.5, facing: f.facing, t, ki: f.ki, form: f.form, hype: f.hype });
   }
 
   /**
@@ -48,6 +49,7 @@ export class ArenaView {
    *   ghosts?: {figure: FigureView, who: 'player'|'enemy'}[],
    *   dangerCells?: {cell:number, ticks:number[], height:string}[],
    *   hazards?: {cell:number, kind:string, in:number, planned?: boolean}[],
+   *   entities?: {kind:string, pos:number, in:number, landed?: boolean, contents?: string|null, label?: string}[],
    *   floaters?: import('./fx.js').Floater[],
    *   shake?: {power: number, age: number, life: number},
    *   projectiles?: {pos: number, dir: number}[],
@@ -66,6 +68,7 @@ export class ArenaView {
     this.world.present(ctx, LOGICAL_W, LOGICAL_H);
     if (v.dangerCells && v.dangerCells.length) drawDangerCells(ctx, this.cellQuad, v.dangerCells);
     if (v.hazards && v.hazards.length) drawHazards(ctx, this.cellQuad, v.hazards, t);
+    if (v.entities && v.entities.length) drawEntities(ctx, this.cellQuad, v.entities, t);
     drawCellNumbers(ctx, this.cellQuad, this.width);
 
     const hero = this.hero;
@@ -74,7 +77,7 @@ export class ArenaView {
       const p = project(this.camHi, [f.pos + 0.5, 0, 0]);
       if (p) hero.shadow(p.x, p.y, 44, 44 * 0.28);
       // The Ascendant's aura: a see-through glow behind the body that grows with Ki and takes its form's color.
-      if (p && f.ki !== undefined && f.ki !== null && (f.ki >= 3 || (f.form && f.form !== 'base'))) {
+      if (p && f.defId === 'ascendant' && f.ki !== undefined && f.ki !== null && (f.ki >= 3 || (f.form && f.form !== 'base'))) {
         const col = /** @type {any} */ (FORM_LOOK)[f.form || 'base'].aura || [255, 235, 160];
         const k = Math.min(10, f.ki) / 10, ctx = hero.ctx;
         ctx.save();

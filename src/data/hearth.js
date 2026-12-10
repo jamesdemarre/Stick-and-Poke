@@ -13,7 +13,9 @@ import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from './moves.fighter.js';
 
 /** @type {Upgrade[]} */
 export const UPGRADES = [
-  { id: 'tailTraining', building: 'shrine', name: 'Tail Training', text: 'The Ascendant: enemy grabs no longer deal extra stun.', costs: [30] },
+  { id: 'sponsorQuality', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Quality', text: 'The Contestant: crate contents are better (longer-lasting weapons, stronger items).', costs: [30, 60] },
+  { id: 'sponsorFourth', building: 'shrine', cls: 'contestant', name: 'Sponsor Deals: Fourth Crate', text: 'The Contestant: a fourth sponsor crate at 20 Hype.', costs: [50] },
+  { id: 'tailTraining', building: 'shrine', cls: 'ascendant', name: 'Tail Training', text: 'The Ascendant: enemy grabs no longer deal extra stun.', costs: [30] },
   { id: 'yardHp', building: 'yard', name: 'Iron Constitution', text: '+3 max HP per tier.', costs: [10, 20, 35, 55, 80] },
   { id: 'yardStamina', building: 'yard', name: 'Second Wind', text: '+1 starting stamina per tier.', costs: [25, 60] },
   { id: 'yardGuard', building: 'yard', name: 'Stout Stance', text: '+1 max guard per tier.', costs: [15, 35, 60] },
@@ -47,7 +49,7 @@ export const SMITH_MOVES = Object.keys(FIGHTER_MOVES).filter((id) => id !== 'lon
 export const CHARACTERS = [
   { id: 'fighter', name: 'The Fighter', hint: 'A wanderer with a stick and a grudge.', cost: 0, built: true },
   { id: 'ascendant', name: 'The Ascendant', hint: 'Cheerful, always hungry. Something glows in the palms.', cost: 120, built: true },
-  { id: 'contestant', name: 'The Contestant', hint: 'Sarcastic, in a leather jacket, very much not here by choice.', cost: 160, built: false },
+  { id: 'contestant', name: 'The Contestant', hint: 'Sarcastic, in a leather jacket, very much not here by choice.', cost: 160, built: true },
   { id: 'duelist', name: 'The Duelist', hint: 'Lanky, jeweled, and very sure the cards will answer.', cost: 200, built: false },
   { id: 'rogue', name: 'The Rogue', hint: 'The dice are always warm.', cost: 120, built: false },
 ];

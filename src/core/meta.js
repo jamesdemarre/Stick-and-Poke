@@ -5,6 +5,7 @@ import { UPGRADES, MOVE_UNLOCK_COST, STARTER_UNLOCKS, SMITH_MOVES } from '../dat
 import { FIGHTER_MOVES, FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { ASCENDANT_START_LOADOUT, CLASS_BASE, FORMS } from '../data/moves.ascendant.js';
 import { CHARACTERS } from '../data/hearth.js';
+import { CONTESTANT_START_LOADOUT } from '../data/moves.contestant.js';
 import { TUNING } from '../data/tuning.js';
 
 /**
@@ -18,6 +19,7 @@ import { TUNING } from '../data/tuning.js';
  * @property {string[]|null} startLoadout            the Fighter's chosen starting loadout, or null for the default
  * @property {string[]} [characters]                 unlocked characters (the Fighter always)
  * @property {string} [character]                    who the next run plays
+ * @property {Record<string, number>} [achievements]    silly achievements earned, with counts
  * @property {string[]} [forms]                      unlocked Ascendant forms
  * @property {Record<string, string[]>} [kits]       chosen starting loadouts for other characters
  */
@@ -67,7 +69,7 @@ export function unlockMove(m, id) {
 export const classOf = (m) => (m.characters || ['fighter']).includes(m.character || 'fighter') ? (m.character || 'fighter') : 'fighter';
 
 /** A character's starting kit. @param {string} cls */
-export const classKit = (cls) => (cls === 'ascendant' ? ASCENDANT_START_LOADOUT : FIGHTER_START_LOADOUT);
+export const classKit = (cls) => (cls === 'ascendant' ? ASCENDANT_START_LOADOUT : cls === 'contestant' ? CONTESTANT_START_LOADOUT : FIGHTER_START_LOADOUT);
 
 /** Moves the player may put in a starting loadout: the character's kit plus what is unlocked for them. @param {Meta} m @param {string} [cls] */
 export function startPool(m, cls = classOf(m)) {
@@ -75,6 +77,7 @@ export function startPool(m, cls = classOf(m)) {
     const forms = (m.forms || []).map((f) => FORMS[f].moveId);
     return [...ASCENDANT_START_LOADOUT, ...forms, ...((m.forms || []).includes('tempest') ? ['thunderPalm'] : [])];
   }
+  if (cls === 'contestant') return [...CONTESTANT_START_LOADOUT, 'lowBlow', 'bearHug', 'chairShove'];
   return [...FIGHTER_START_LOADOUT, ...m.unlockedMoves];
 }
 
@@ -139,6 +142,7 @@ export function bonuses(m) {
     slots: TUNING.player.loadoutSlots + tierOf(m, 'slots'),
     restPct: 0.3 + 0.1 * tierOf(m, 'restHeal') + (cls === 'ascendant' ? 0.1 : 0),   // he eats everything at camp
     tailTraining: tierOf(m, 'tailTraining') > 0,
+    sponsor: { quality: tierOf(m, 'sponsorQuality'), fourth: tierOf(m, 'sponsorFourth') > 0 },
     extraOption: tierOf(m, 'extraOption'),
     startCharm: tierOf(m, 'qmCharm') > 0,
     startGold: tierOf(m, 'qmGold') > 0 ? 25 : 0,
@@ -161,6 +165,7 @@ export function bankRun(m, run) {
   }
   for (const id of new Set(run.seen || [])) { const e = m.bestiary[id] || (m.bestiary[id] = { seen: 0, killed: 0 }); e.seen += 1; }
   m.embers += gain;
+  for (const a of /** @type {any} */ (run).achievements || []) { m.achievements = m.achievements || {}; m.achievements[a] = (m.achievements[a] || 0) + 1; }
   m.stats.runs += 1;
   m.stats.embersEarned += gain;
   m.stats.fights += run.stats.fights;

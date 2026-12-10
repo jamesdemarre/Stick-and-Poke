@@ -4,6 +4,7 @@
 import { TUNING } from '../data/tuning.js';
 import { getMoveDef, expandMove, phaseOf, ownsMove, defaultParams, phaseIndex, moveBlocker } from './moves.js';
 import { KI_MAX, FORMS } from '../data/moves.ascendant.js';
+import * as Contestant from './contestant.js';
 import { heightConnects, stanceBlocks, comboDamage, comboHitstun, facingToward } from './rules.js';
 import { nextInt } from './rng.js';
 import { ENEMIES } from '../data/enemies.act1.js';
@@ -129,7 +130,7 @@ export function makeHazard(s, f, spec) {
 }
 
 /** @param {BattleState} s @param {FighterState} f */
-function startAction(s, f) {
+function startAction(s, f, events) {
   const q = /** @type {NonNullable<FighterState['queued']>} */ (f.queued);
   const def = /** @type {import('./types.js').MoveDef} */ (getMoveDef(f, q.moveId));
   const ex = expandMove(def, q.params);
@@ -142,6 +143,7 @@ function startAction(s, f) {
   const dest = teleportDest(s, f, ex);
   if (dest !== null) f.pos = dest;
   if (ex.hazard) (s.hazards ||= []).push(makeHazard(s, f, ex.hazard));
+  Contestant.onMoveStart(s, f, ex, events);
   refreshPosture(f);
 }
 
@@ -287,6 +289,7 @@ function resolveHits(s, hits, events) {
       events.push({ type: 'parry', tick: T, attacker: a.id, defender: d.id, moveId: ex.id });
     } else if (p.kind === 'block') {
       mark();
+      Contestant.onBlocked(s, d, events);
       const gd = hit.guardDamage * (ex.tags.includes('guardCrush') ? 2 : 1);
       d.guard -= gd;
       d.guardTicks = 0;
@@ -362,6 +365,7 @@ function resolveHits(s, hits, events) {
       d.hp -= dmg;
       s.stats[d.id === 'enemy' ? 'damageDealt' : 'damageTaken'] += dmg;
       events.push({ type: 'hit', tick: T, attacker: a.id, defender: d.id, moveId: ex.id, damage: dmg });
+      Contestant.onHitLanded(s, a, d, ex, { knockdown, splat: events.some((e) => e.type === 'wallSplat' && e.tick === T && e.attacker === a.id) }, events);
       if (knockdown) {
         events.push({ type: 'knockdown', tick: T, defender: d.id });
         if (hasCharm(a, 'bloodstone')) a.hp = Math.min(a.maxHp, a.hp + 1);
@@ -573,9 +577,10 @@ function snapshot(s, events, during) {
       else if (ex && f.action) { phase = phaseOf(ex, f.action.tick); phaseTick = f.action.tick; }
       else if (f.airTicks > 0) phase = 'air';
       return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
-        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null };
+        stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina, ki: f.classData.ki ?? null, form: f.classData.form ?? null, hype: f.classData.hype ?? null, weapon: f.classData.weapon ?? null };
     }),
     projectiles: s.projectiles.map((p) => ({ ownerId: p.ownerId, pos: p.pos, dir: p.dir })),
+    entities: (s.entities || []).map((e) => ({ id: e.id, kind: e.kind, pos: e.pos, ownerId: e.ownerId, in: e.kind === 'bomb' ? Math.max(0, e.explodeOn - s.tick) : e.kind === 'crate' && !e.landed ? Math.max(0, e.landsOn - s.tick) : 0, landed: !!e.landed, contents: e.contents || null })),
     hazards: (s.hazards || []).map((h) => ({ cells: h.cells, kind: h.kind, activeOnTick: h.activeOnTick, lasts: h.lasts })),
     events,
   };
@@ -589,11 +594,13 @@ export function stepTick(s) {
   s.tick += 1;
   /** @type {BattleEvent[]} */
   const events = [];
-  for (const f of s.fighters) if (f.queued && isActionable(f)) startAction(s, f);
+  for (const f of s.fighters) if (f.queued && isActionable(f)) startAction(s, f, events);
+  for (const f of s.fighters) { const ex = exOf(f); if (ex) Contestant.onActiveTick(s, f, ex, events); }
   movement(s);
   spawnProjectiles(s);
   resolveHits(s, [...collectHits(s), ...moveProjectiles(s)], events);
   tickHazards(s, events);
+  Contestant.tickEntities(s, events);
   const during = duringTick(s);
   for (const f of s.fighters) { const ex = exOf(f); if (ex && ex.kiPerTick && f.classData.ki !== undefined) f.classData.ki = Math.min(KI_MAX, /** @type {number} */ (f.classData.ki) + ex.kiPerTick); }
   advanceTimers(s, events);
@@ -607,6 +614,7 @@ export function stepTick(s) {
     else winner = pKo ? 'enemy' : 'player';
     s.result = { winner: /** @type {any} */ (winner) };
     for (const f of s.fighters) if (f.hp <= 0) events.push({ type: 'ko', tick: s.tick, defender: f.id });
+    Contestant.onBattleEnd(s, events);
   }
   return snapshot(s, events, during);
 }

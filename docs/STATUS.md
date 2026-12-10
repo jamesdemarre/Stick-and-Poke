@@ -113,3 +113,12 @@ Riposte and Rising Crook in the starting loadout (8 slots, hotkeys 1-9 and 0), C
 - UI: Ki bar with threshold marks (4, 6, 8) and a form badge, Ki shown in the preview chips, unusable moves show why (needs 4 Ki, needs the Tempest form).
 - Tests: `tests/m10.test.js` (14 tests; 133+ in total).
 - Not done: "can't Guard on the tick after Power Up" is not implemented; the enemy AI does not react to a charge by rushing it (it sees the line in the intent only); the line telegraph is the normal danger-cell strip across the board; no practice-menu character picker (he is played through runs); form-specific unlock of Hearth-only art is limited to color.
+
+## M11 — The Contestant: done (with gaps listed)
+- Engine: board entities (`state.entities[]`: bombs, crates, tripwires; each with owner, position, hp and a schedule), player-owned bombs and traps, class hooks in `core/contestant.js` (called from the sim; they do nothing without `classData.hype`), event counters via `classData`, achievements recorded on `state.achieved`. Snapshots and previews carry entities, so a crate's landing cell and contents are the same in the preview and the real turn (tested).
+- Content: 11 moves, 8 improvised weapons with durability (Frying Pan, Toilet Seat, Stop Sign, Rubber Chicken, Trash Can Lid, Plunger, Traffic Cone, Garden Rake), 11 crate contents, 3 achievements (Wall Pancake, Bombs Away, Fashion Victim; each once per run for gold, listed in the Chronicle).
+- Hype 0-20 as specced; crates are announced at 5, 10 and 15 (and 20 with Sponsor Deals) with cell and contents shown at once and a 4-tick fall that hurts anyone under it.
+- Run and Hearth: Sponsor Offers shelf in shops (items apply at the start of the next fight), Sponsor Deals at the Shrine (crate quality, fourth crate), character unlock 160 Embers.
+- HUD: Hype bar with threshold marks, weapon and durability text, crate announcements, entity drawing on the board (bomb blast cells, crate countdown, wire). Look: jacket with a popped collar, boxer shorts with a print, camera orb that brightens with Hype.
+- Tests: `tests/m11.test.js` (14 tests).
+- Not done: enemy AI `entityInRange` condition and enemies smashing crates on purpose (a crate is smashed only if an enemy walks onto it); the `wary` trait is M12; Taunt sits in the starting loadout instead of being a separate always-on core move; chat-bubble reactions; achievement banner is a plain bar on the reward screen, not an in-fight banner.

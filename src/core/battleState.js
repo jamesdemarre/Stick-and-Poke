@@ -6,6 +6,7 @@ import { ENEMIES } from '../data/enemies.act1.js';
 import { FIGHTER_START_LOADOUT } from '../data/moves.fighter.js';
 import { isEnemyDef } from './moves.js';
 import { CLASS_BASE } from '../data/moves.ascendant.js';
+import { initHype, applyContents } from './contestant.js';
 import { applyCharmStats } from '../data/charms.js';
 
 /** @typedef {import('./types.js').FighterState} FighterState */
@@ -23,6 +24,8 @@ import { applyCharmStats } from '../data/charms.js';
  * @property {number} [stamina]
  * @property {number} [maxGuard]            overrides the base max guard (Hearth upgrades)
  * @property {string[]} [charms]            starting-stat charms (data/charms.js)
+ * @property {string[]} [startItems]       Sponsor Offers: crate contents applied at the start of the fight
+ * @property {{quality?: number, fourth?: boolean}} [sponsor]  Sponsor Deals from the Hearth
  * @property {boolean} [tailTraining]       the Ascendant's grab weakness is removed
  */
 
@@ -46,7 +49,7 @@ function makeFighter(id, s, facing, defaultPos) {
     guard: maxGuard, maxGuard,
     posture: 'stand', action: null, stun: null, airTicks: 0, queued: null,
     comboHitsTaken: 0, ticksOutOfHitstun: 0, wallSplatUsed: false, staminaTicks: 0, guardTicks: 0,
-    statuses: {}, classData: s.defId === 'ascendant' ? { ki: 0, form: 'base', kiTicks: 0, drain: 0, tailWeak: !s.tailTraining } : {},
+    statuses: {}, classData: s.defId === 'contestant' ? initHype(s.sponsor) : s.defId === 'ascendant' ? { ki: 0, form: 'base', kiTicks: 0, drain: 0, tailWeak: !s.tailTraining } : {},
     charms: usesStamina ? [...(s.charms || [])] : [],
     loadout: enemy ? [] : [...(s.loadout || FIGHTER_START_LOADOUT)],
     upgrades: { ...(s.upgrades || {}) },
@@ -61,11 +64,13 @@ function makeFighter(id, s, facing, defaultPos) {
  */
 export function createBattle(setup) {
   const stage = structuredClone(setup.stage || TUNING.defaultStage);
-  return {
+  const st = {
     tick: 0, turn: 0, mode: setup.mode || 'single', rng: createRng(setup.seed), stage,
     fighters: [makeFighter('player', setup.player, 1, TUNING.playerStart), makeFighter('enemy', setup.enemy, -1, TUNING.enemyStart)],
-    projectiles: [], hazards: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
+    projectiles: [], hazards: [], entities: [], achieved: [], choiceLog: [], stats: { damageDealt: 0, damageTaken: 0 }, exchangeStart: 1, result: null,
   };
+  for (const id of setup.player.startItems || []) applyContents(st, st.fighters[0], id, []);   // Sponsor Offers bought in the last shop
+  return st;
 }
 
 /** Deep copy of a state. States are plain JSON, so this is exact. @template T @param {T} state @returns {T} */

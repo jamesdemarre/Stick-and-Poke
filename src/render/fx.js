@@ -41,6 +41,15 @@ export function calloutFor(e) {
     case 'tech': return { text: 'TECH', color: '#efe3c8' };
     case 'guardBreak': return { text: 'GUARD BREAK', color: '#f0803c', big: true };
     case 'phase': return { text: e.text || 'ENRAGED', color: '#ff6a5a', big: true };
+    case 'hype': return { text: e.text || 'HYPE', color: '#ff7ad0' };
+    case 'crate': return { text: 'SPONSOR CRATE!', color: '#f5c542' };
+    case 'crateOpen': return { text: e.text || 'OPENED', color: '#f5c542' };
+    case 'crateSmash': return { text: 'SMASHED', color: '#bbbbbb' };
+    case 'punt': return { text: 'PUNT!', color: '#ffb02a' };
+    case 'boring': return { text: 'BORING!', color: '#9a9ab0' };
+    case 'trip': return { text: 'TRIPPED', color: '#ffffff' };
+    case 'weaponBreak': return { text: 'BROKE!', color: '#ff8a5a' };
+    case 'achievement': return { text: `ACHIEVEMENT: ${e.text}`, color: '#ffe070' };
     case 'revert': return { text: 'EXHAUSTED', color: '#ff8a5a' };
     case 'momentum': return { text: '+1 STA', color: '#f5c542' };
     case 'ko': return { text: 'KO!', color: '#ff6a5a', big: true };

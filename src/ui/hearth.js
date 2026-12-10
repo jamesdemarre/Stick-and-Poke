@@ -10,6 +10,7 @@ import * as M from '../core/meta.js';
 import { FIGHTER_MOVES } from '../data/moves.fighter.js';
 import { playerMove } from '../core/moves.js';
 import { FORMS } from '../data/moves.ascendant.js';
+import { ACHIEVEMENTS } from '../data/moves.contestant.js';
 import { CHARMS } from '../data/charms.js';
 import { ENEMIES } from '../data/enemies.act1.js';
 import { serialize, deserialize } from '../core/save.js';
@@ -43,8 +44,8 @@ export function createHearth(router) {
   }).join('');
 
   /** Upgrade rows for one building. @param {string} id */
-  function upgradeRows(id) {
-    return UPGRADES.filter((u) => u.building === id).map((u) => {
+  function upgradeRows(id, cls) {
+    return UPGRADES.filter((u) => u.building === id && (!cls || /** @type {any} */ (u).cls === cls)).map((u) => {
       const t = M.tierOf(meta(), u.id), c = M.nextCost(meta(), u.id);
       const btn = c === null ? '<span class="maxed">Maxed</span>' : `<button class="btn small" data-buy="${u.id}" type="button" ${meta().embers < c ? 'disabled' : ''}>Buy ${c} Embers</button>`;
       return `<div class="row"><div><b>${u.name}</b> <span class="tier">${t}/${u.costs.length}</span><div class="c-text">${esc(u.text)}</div></div>${btn}</div>`;
@@ -81,8 +82,9 @@ export function createHearth(router) {
       let more = '';
       if (owned.includes('ascendant')) {
         const have = meta().forms || [];
-        more = '<h3>Forms (The Ascendant)</h3>' + Object.entries(FORMS).map(([id, f]) => `<div class="row"><div><b>${f.name}</b><div class="c-text">${esc(/** @type {any} */ (playerMove(f.moveId)).text)}</div></div>${have.includes(id) ? '<span class="maxed">Unlocked</span>' : `<button class="btn small" data-form="${id}" type="button" ${meta().embers < f.cost ? 'disabled' : ''}>Unlock ${f.cost}</button>`}</div>`).join('') + upgradeRows('shrine');
+        more = '<h3>Forms (The Ascendant)</h3>' + Object.entries(FORMS).map(([id, f]) => `<div class="row"><div><b>${f.name}</b><div class="c-text">${esc(/** @type {any} */ (playerMove(f.moveId)).text)}</div></div>${have.includes(id) ? '<span class="maxed">Unlocked</span>' : `<button class="btn small" data-form="${id}" type="button" ${meta().embers < f.cost ? 'disabled' : ''}>Unlock ${f.cost}</button>`}</div>`).join('') + upgradeRows('shrine', 'ascendant');
       }
+      if (owned.includes('contestant')) more += '<h3>Sponsor Deals (The Contestant)</h3>' + upgradeRows('shrine', 'contestant');
       return `${chars}${more}${loadoutEditor()}`;
     }
     if (open === 'chronicle') {
@@ -95,7 +97,7 @@ export function createHearth(router) {
         return `<div class="row"><div><b>${d.name}</b> <span class="tier">HP ${d.hp}</span><div class="c-text">${esc(d.flavor || '')}</div><div class="c-text">${esc(mv)}</div></div><span class="tier">met ${e.seen} / beaten ${e.killed}</span></div>`;
       }).join('') : '<p class="c-text">No enemies recorded yet. Win a fight to fill the bestiary.</p>';
       const hist = meta().history.length ? meta().history.map((h) => `<li>${h.won ? 'Victory' : 'Fell'}: floor ${h.floors}, +${h.embers} Embers</li>`).join('') : '<li>No runs yet.</li>';
-      return `<p>Runs ${s.runs} &middot; Wins ${s.wins} &middot; Falls ${s.deaths} &middot; Fights ${s.fights} &middot; Best floor ${s.bestFloor} &middot; Embers earned ${s.embersEarned}</p><h3>Bestiary</h3><div class="scroll">${beasts}</div><h3>Recent runs</h3><ul class="stats">${hist}</ul>`;
+      return `<p>Runs ${s.runs} &middot; Wins ${s.wins} &middot; Falls ${s.deaths} &middot; Fights ${s.fights} &middot; Best floor ${s.bestFloor} &middot; Embers earned ${s.embersEarned}</p><h3>Achievements</h3><ul class="stats">${Object.entries(ACHIEVEMENTS).map(([id, a]) => `<li><b>${a.name}</b>: ${a.text} ${(meta().achievements || {})[id] ? `(earned ${(meta().achievements || {})[id]}x)` : '(not yet)'}</li>`).join('')}</ul><h3>Bestiary</h3><div class="scroll">${beasts}</div><h3>Recent runs</h3><ul class="stats">${hist}</ul>`;
     }
     if (open === 'settings') {
       const st = app.save.settings;
