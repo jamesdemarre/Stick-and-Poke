@@ -39,10 +39,10 @@ export function makeCamera({ eye, target, fovDeg, w, h }) {
 
 /** The fixed side camera for battles (spec 10.3): about 8 degrees down, about 40 degree field of view. */
 export function battleCamera(w = 480, h = 270) {
-  const target = /** @type {Vec3} */ ([6, 0.9, 0]);
+  const target = /** @type {Vec3} */ ([6, -0.6, 0]);
   const dist = 10.6;
   const pitch = (8 * Math.PI) / 180;
-  const eye = /** @type {Vec3} */ ([6, 0.9 + Math.sin(pitch) * dist, Math.cos(pitch) * dist]);
+  const eye = /** @type {Vec3} */ ([6, -0.6 + Math.sin(pitch) * dist, Math.cos(pitch) * dist]);
   return makeCamera({ eye, target, fovDeg: 40, w, h });
 }
 

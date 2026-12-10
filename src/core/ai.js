@@ -1,4 +1,61 @@
 // @ts-check
-// Enemy intent selection from behavior scripts (M3)
+// Enemy intent selection from behavior scripts (spec 6.1, 6.2). M2 ships the condition vocabulary and `cycle` rules
+// (used by the training dummy); M3 adds cooldowns and the full test suite (6.5).
+import { ENEMIES } from '../data/enemies.act1.js';
+import { nextFloat } from './rng.js';
 
-export {};
+/** @typedef {import('./types.js').BattleState} BattleState */
+/** @typedef {import('./types.js').FighterState} FighterState */
+
+/** @param {BattleState} s @param {FighterState} f */
+const foeOf = (s, f) => (s.fighters[0] === f ? s.fighters[1] : s.fighters[0]);
+
+/** @param {any} c @param {BattleState} s @param {FighterState} f */
+function holds(c, s, f) {
+  if (!c) return true;
+  const foe = foeOf(s, f);
+  const d = Math.abs(foe.pos - f.pos);
+  if (c.dist !== undefined && d !== c.dist) return false;
+  if (c.distGte !== undefined && d < c.distGte) return false;
+  if (c.distLte !== undefined && d > c.distLte) return false;
+  if (c.selfHpPctLte !== undefined && f.hp * 100 > c.selfHpPctLte * f.maxHp) return false;
+  if (c.foeHpPctLte !== undefined && foe.hp * 100 > c.foeHpPctLte * foe.maxHp) return false;
+  if (c.foePosture !== undefined && foe.posture !== c.foePosture) return false;
+  if (c.foeGuardLte !== undefined && foe.guard > c.foeGuardLte) return false;
+  const w = s.stage.width;
+  const corner = (/** @type {FighterState} */ x) => x.pos <= 1 || x.pos >= w - 2;
+  if (c.foeInCorner !== undefined && corner(foe) !== c.foeInCorner) return false;
+  if (c.selfInCorner !== undefined && corner(f) !== c.selfInCorner) return false;
+  if (c.turnMod !== undefined && s.turn % c.turnMod[0] !== c.turnMod[1]) return false;
+  if (c.lastMoveWas !== undefined && f.lastMoveId !== c.lastMoveWas) return false;
+  if (c.lastMoveWasNot !== undefined && f.lastMoveId === c.lastMoveWasNot) return false;
+  if (c.foeLastMoveWas !== undefined && foe.lastMoveId !== c.foeLastMoveWas) return false;
+  return true;
+}
+
+/**
+ * Pick the enemy's next intent. Deterministic given the state (weighted picks use the seeded battle RNG).
+ * @param {BattleState} s @param {FighterState} f @returns {{moveId: string, params: Object}}
+ */
+export function chooseIntent(s, f) {
+  const def = ENEMIES[f.defId];
+  if (!def) return { moveId: 'hold', params: { duration: 1 } };
+  for (const rule of /** @type {any[]} */ (def.behavior)) {
+    if (rule.cycle) {
+      const i = /** @type {number} */ (f.classData.cycleIndex || 0);
+      f.classData.cycleIndex = (i + 1) % rule.cycle.length;
+      const [moveId, params] = rule.cycle[i % rule.cycle.length];
+      return { moveId, params: params || {} };
+    }
+    if (!holds(rule.if, s, f)) continue;
+    let moveId = rule.do;
+    if (Array.isArray(moveId)) {
+      const total = moveId.reduce((/** @type {number} */ a, /** @type {any} */ p) => a + (p.w || 1), 0);
+      let r = nextFloat(s.rng) * total;
+      moveId = moveId[moveId.length - 1].move;
+      for (const p of rule.do) { r -= p.w || 1; if (r < 0) { moveId = p.move; break; } }
+    }
+    return { moveId, params: rule.params || {} };
+  }
+  return { moveId: 'hold', params: { duration: 1 } };
+}

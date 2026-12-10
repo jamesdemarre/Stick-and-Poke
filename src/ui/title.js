@@ -37,5 +37,6 @@ export function createTitle(router) {
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
+  /** @type {HTMLElement} */ (el.querySelector('#begin')).addEventListener('click', () => router.show('battle'));
   return { el, destroy: () => cancelAnimationFrame(raf) };
 }

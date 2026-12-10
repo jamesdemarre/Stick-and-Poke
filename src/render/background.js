@@ -6,6 +6,7 @@ import { createRng, nextFloat } from '../core/rng.js';
 import { FIGHTER_LOOK, fighterTriangles } from './fighterDraw.js';
 import { STAND } from './poses.js';
 import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
+import { battleCamera } from './gfx3d.js';
 
 /** @typedef {import('./gfx3d.js').Tri} Tri */
 /** @typedef {import('./gfx3d.js').Vec3} Vec3 */
@@ -78,4 +79,61 @@ export function renderTitle(screen, heroLayer, scenery, t, reduceMotion) {
   const f = project(hiCam, feet);
   if (f) heroLayer.shadow(f.x, f.y, 70, 70 * 0.28);
   heroLayer.draw(sortBackToFront(projectTriangles(hiCam, fighter, { light: CLEAN_LIGHT, snap: false })));
+}
+
+/**
+ * The Act 1 battle stage (spec 10.5): sky, ridges, pines, a grass field and a 12-cell dirt strip with gold separators.
+ * Returned in draw order groups so the coplanar ground layers never z-fight under the painter's sort.
+ * @param {number} [width] arena cells
+ */
+export function buildBattleStage(width = 12) {
+  const rng = createRng('stage-act1');
+  const ground = groundGrid(-30, width + 30, -60, 14, 14, 16, 'grass', hex('#ffffff'), 8);
+  /** @type {Tri[]} */
+  const tiles = [];
+  for (let c = 0; c < width; c++) {
+    const col = c % 2 ? hex('#6b4a34') : hex('#5e4030');
+    tiles.push(...groundGrid(c, c + 1, -0.62, 0.62, 1, 2, 'earth', col, 1).map((t) => ({ ...t, a: [t.a[0], 0.02, t.a[2]], b: [t.b[0], 0.02, t.b[2]], c: [t.c[0], 0.02, t.c[2]] })));
+  }
+  const gold = hex('#f5c542');
+  /** @type {Tri[]} */
+  const lines = [];
+  for (let c = 0; c <= width; c++) {
+    lines.push(...[
+      { a: [c - 0.025, 0.04, -0.62], b: [c - 0.025, 0.04, 0.62], c: [c + 0.025, 0.04, 0.62], color: gold },
+      { a: [c - 0.025, 0.04, -0.62], b: [c + 0.025, 0.04, 0.62], c: [c + 0.025, 0.04, -0.62], color: gold },
+    ]);
+  }
+  /** @type {Tri[]} */
+  const rest = [];
+  for (const [z, base, col] of /** @type {[number, number, string][]} */ ([[-58, 14, '#3d1f5c'], [-40, 9, '#4e2a70'], [-26, 5, '#5f3585']])) {
+    const heights = Array.from({ length: 12 }, (_, i) => (i % 2 ? base : base * 0.35) + nextFloat(rng) * base * 0.5);
+    rest.push(...ridge(-40, width + 40, z, heights, hex(col)));
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = -22 + nextFloat(rng) * (width + 44), z = -3 - nextFloat(rng) * 22;
+    if (x > -2 && x < width + 2 && z > -6) continue;
+    const h = 2.5 + nextFloat(rng) * 2.5;
+    rest.push(...prism([x, 0, z], [x, h * 0.35, z], 0.18, 0.15, 4, hex('#4a2e22')));
+    rest.push(...cone([x, h * 0.25, z], h * 0.8, 1.1, 5, hex('#2d5a3a')), ...cone([x, h * 0.6, z], h * 0.6, 0.8, 5, hex('#3a6e44')));
+  }
+  rest.push(...box([-1.6, 0.4, -2.4], [1.6, 0.8, 1.2], hex('#6a5a7a')), ...box([width + 1.4, 0.3, -2.0], [1.4, 0.6, 1.4], hex('#6a5a7a')));
+  return { ground, tiles, lines, rest };
+}
+
+/** Render the battle stage once into its low-res buffer. @param {import('./screen.js').LowResScreen} screen @param {ReturnType<typeof buildBattleStage>} st */
+export function renderBattleWorld(screen, st) {
+  const cam = battleCamera(LOW_RES.w, LOW_RES.h);
+  const fog = { rgb: hex('#c2306e'), near: 16, far: 90, max: 0.8 };
+  const env = { light: DEFAULT_LIGHT, fog, dim: 0.78 };
+  screen.sky(SKY);
+  screen.ctx.fillStyle = '#3a5a24';
+  screen.ctx.fillRect(0, LOW_RES.h * 0.6, LOW_RES.w, LOW_RES.h);
+  screen.disc(LOW_RES.w * 0.78, LOW_RES.h * 0.36, 40, '#ffd36a');
+  screen.disc(LOW_RES.w * 0.78, LOW_RES.h * 0.36, 32, '#fff0a8');
+  screen.draw(sortBackToFront(projectTriangles(cam, st.rest, env)));
+  screen.draw(sortBackToFront(projectTriangles(cam, st.ground, env)));
+  screen.draw(projectTriangles(cam, st.tiles, { ...env, fog: undefined, dim: 0.9 }));
+  screen.draw(projectTriangles(cam, st.lines, { light: DEFAULT_LIGHT, dim: 0.9 }));
+  screen.finish();
 }

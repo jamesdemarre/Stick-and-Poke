@@ -1,4 +1,84 @@
 // @ts-check
-// Composes one arena frame (M2)
+// Composes one arena frame (spec 5.3, 5.4): the cached low-res world, danger cells, the clean character layer (fighters
+// and ghosts), then crisp overlays. Browser only. It reads state, never mutates it.
+import { LowResScreen } from './screen.js';
+import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
+import { battleCamera, projectCell, projectTriangles, sortBackToFront, project, CLEAN_LIGHT } from './gfx3d.js';
+import { buildBattleStage, renderBattleWorld } from './background.js';
+import { fighterTriangles, FIGHTER_LOOK, DUMMY_LOOK } from './fighterDraw.js';
+import { drawDangerCells, drawCellNumbers } from './telegraph.js';
+import { drawFloaters, shakeOffset } from './fx.js';
 
-export {};
+/** @typedef {import('./skeleton.js').Pose} Pose */
+/** @typedef {{ defId: string, pos: number, facing: 1|-1, pose: Pose }} FigureView */
+
+const lookFor = (/** @type {string} */ defId) => (defId === 'fighter' ? FIGHTER_LOOK : DUMMY_LOOK);
+const TINT = { player: [60, 190, 205], enemy: [230, 70, 70] };
+
+export class ArenaView {
+  /** @param {HTMLCanvasElement} canvas @param {number} [width] */
+  constructor(canvas, width = 12) {
+    this.ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+    this.width = width;
+    this.world = new LowResScreen(LOW_RES.w, LOW_RES.h);
+    this.hero = new LowResScreen(LOGICAL_W, LOGICAL_H, { clean: true });
+    this.camHi = battleCamera(LOGICAL_W, LOGICAL_H);
+    renderBattleWorld(this.world, buildBattleStage(width));
+    /** @param {number} c */
+    this.cellQuad = (c) => projectCell(this.camHi, c, 0.62, LOGICAL_W);
+  }
+
+  /** Triangles of one figure, in world space. @param {FigureView} f @param {number} t */
+  figure(f, t) {
+    return fighterTriangles(lookFor(f.defId), f.pose, { x: f.pos + 0.5, facing: f.facing, t });
+  }
+
+  /**
+   * @param {{
+   *   figures: FigureView[],
+   *   ghosts?: {figure: FigureView, who: 'player'|'enemy'}[],
+   *   dangerCells?: {cell:number, ticks:number[], height:string}[],
+   *   floaters?: import('./fx.js').Floater[],
+   *   shake?: {power: number, age: number, life: number},
+   *   time?: number,
+   * }} v
+   */
+  draw(v) {
+    const ctx = this.ctx;
+    const t = v.time || 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (v.shake) { const o = shakeOffset(v.shake.power, v.shake.age, v.shake.life); ctx.translate(o.x, o.y); }
+    this.world.present(ctx, LOGICAL_W, LOGICAL_H);
+    if (v.dangerCells && v.dangerCells.length) drawDangerCells(ctx, this.cellQuad, v.dangerCells);
+    drawCellNumbers(ctx, this.cellQuad, this.width);
+
+    const hero = this.hero;
+    hero.clear();
+    for (const f of v.figures) {
+      const p = project(this.camHi, [f.pos + 0.5, 0, 0]);
+      if (p) hero.shadow(p.x, p.y, 44, 44 * 0.28);
+    }
+    const tris = v.figures.flatMap((f) => this.figure(f, t));
+    hero.draw(sortBackToFront(projectTriangles(this.camHi, tris, { light: CLEAN_LIGHT, snap: false })));
+    for (const g of v.ghosts || []) {
+      const tint = TINT[g.who];
+      const proj = projectTriangles(this.camHi, this.figure(g.figure, t), { light: CLEAN_LIGHT, snap: false }).map((s) => {
+        const base = s.tex ? [200, 180, 160] : s.rgb;
+        return { ...s, tex: undefined, rgb: /** @type {[number,number,number]} */ ([base[0] * 0.35 + tint[0] * 0.65, base[1] * 0.35 + tint[1] * 0.65, base[2] * 0.35 + tint[2] * 0.65]) };
+      });
+      hero.ctx.globalAlpha = 0.55;
+      hero.draw(sortBackToFront(proj));
+      hero.ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(hero.canvas, 0, 0);
+    if (v.floaters) drawFloaters(ctx, v.floaters);
+    ctx.restore();
+  }
+
+  /** Logical-space position above a fighter's head (for floating text). @param {number} cell */
+  headPoint(cell) {
+    const p = project(this.camHi, [cell + 0.5, 1.9, 0]);
+    return p ? { x: p.x, y: p.y } : { x: 0, y: 0 };
+  }
+}

@@ -393,8 +393,17 @@ function perTickBookkeeping(s) {
   }
 }
 
-/** A small, render-ready snapshot (spec 5.3). @param {BattleState} s @param {BattleEvent[]} events */
-function snapshot(s, events) {
+/** What each fighter was doing during the tick being resolved (for the timeline). @param {BattleState} s */
+function duringTick(s) {
+  return s.fighters.map((f) => {
+    if (f.stun) return f.stun.kind;
+    const ex = exOf(f);
+    return ex && f.action ? phaseOf(ex, f.action.tick) : 'idle';
+  });
+}
+
+/** A small, render-ready snapshot (spec 5.3). @param {BattleState} s @param {BattleEvent[]} events @param {string[]} [during] */
+function snapshot(s, events, during) {
   return {
     tick: s.tick,
     fighters: s.fighters.map((f) => {
@@ -404,13 +413,16 @@ function snapshot(s, events) {
       if (f.stun) { phase = f.stun.kind; phaseTick = f.stun.ticksLeft; }
       else if (ex && f.action) { phase = phaseOf(ex, f.action.tick); phaseTick = f.action.tick; }
       else if (f.airTicks > 0) phase = 'air';
-      return { id: f.id, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
+      return { id: f.id, tickPhase: during ? during[s.fighters.indexOf(f)] : null, defId: f.defId, params: f.action ? f.action.params : null, pos: f.pos, facing: f.facing, posture: f.posture, moveId: f.action ? f.action.moveId : null, phase, phaseTick,
         stunKind: f.stun ? f.stun.kind : null, hp: f.hp, guard: f.guard, stamina: f.stamina };
     }),
     projectiles: [],
     events,
   };
 }
+
+/** Snapshot of the current state with no events (for drawing the idle scene). @param {BattleState} s */
+export const snapshotState = (s) => snapshot(s, []);
 
 /** Resolve exactly one tick (spec 4.5). Returns the frame snapshot. @param {BattleState} s */
 export function stepTick(s) {
@@ -420,6 +432,7 @@ export function stepTick(s) {
   for (const f of s.fighters) if (f.queued && isActionable(f)) startAction(s, f);
   movement(s);
   resolveHits(s, collectHits(s), events);
+  const during = duringTick(s);
   advanceTimers(s, events);
   perTickBookkeeping(s);
   const [P, E] = s.fighters;
@@ -431,7 +444,7 @@ export function stepTick(s) {
     s.result = { winner: /** @type {any} */ (winner) };
     for (const f of s.fighters) if (f.hp <= 0) events.push({ type: 'ko', tick: s.tick, defender: f.id });
   }
-  return snapshot(s, events);
+  return snapshot(s, events, during);
 }
 
 /**
@@ -462,7 +475,7 @@ export function runUntilHalt(s, mode = 'live', opts = {}) {
   const startTick = s.tick;
   /** @param {string} reason @param {string|null} [who] */
   const done = (reason, who = null) => ({
-    frames, events, haltReason: reason, haltTick: s.tick, fighterId: who,
+    frames, events, haltReason: reason, haltTick: s.tick, startTick, fighterId: who,
     advantage: reason === 'playerDecision' ? computeAdvantage(s) : null,
   });
   if (planIntents(s, mode, opts) === 'horizon') return done('horizon');

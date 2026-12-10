@@ -2,6 +2,15 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — M2 choices
+
+- **Intent display:** the dummy's next move is shown by danger cells and the intent panel; the spec's red "intent ghost" is
+  not drawn yet. Preview ghosts are tinted and half transparent, without the dashed outline.
+- **Ticks are shown relative** (1 = the first tick of the run) in the timeline and the summary; the engine keeps global ticks.
+- **The camera is aimed below the ground line** so the arena sits in the top half and the panels in the bottom half.
+- **Triangles far off screen are skipped** by the software renderer (they smeared across the frame).
+- **The snapshot carries `tickPhase`** (what each fighter was doing during that tick) so the timeline matches the frames.
+
 ## 2026-12-09 — Character style addendum: photo-faced action figures (spec 10.4a)
 
 The owner added a style brief for characters: crude low-poly figures with a real photo face shrunk to very low resolution,

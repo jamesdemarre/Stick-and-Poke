@@ -14,7 +14,11 @@ import { lerp } from './gfx3d.js';
  * @property {[number, number]} armB
  * @property {[number, number]} legF  [thigh, shin]
  * @property {[number, number]} legB
+ * @property {number} [staff]   weapon angle from straight up, positive forward (default -0.18)
+ * @property {number} [lift]    height above the ground (jumps)
  */
+
+export const STAFF_DEFAULT = -0.18;
 
 export const BONES = { thigh: 0.45, shin: 0.45, torso: 0.55, neck: 0.1, upperArm: 0.3, foreArm: 0.3, headR: 0.15 };
 
@@ -27,6 +31,7 @@ export function lerpPose(a, b, t) {
   return {
     y: lerp(a.y, b.y, t), lean: lerp(a.lean, b.lean, t), head: lerp(a.head, b.head, t),
     armF: l2(a.armF, b.armF), armB: l2(a.armB, b.armB), legF: l2(a.legF, b.legF), legB: l2(a.legB, b.legB),
+    staff: lerp(a.staff ?? STAFF_DEFAULT, b.staff ?? STAFF_DEFAULT, t), lift: lerp(a.lift || 0, b.lift || 0, t),
   };
 }
 

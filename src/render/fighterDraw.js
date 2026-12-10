@@ -1,6 +1,6 @@
 // @ts-check
 // Fighter models: separate rigid low-poly parts like early PS1 models (spec 10.4). Returns world triangles.
-import { solveSkeleton, BONES } from './skeleton.js';
+import { solveSkeleton, BONES, STAFF_DEFAULT } from './skeleton.js';
 import { prism, ball, box, quad, rotateY } from './meshes.js';
 import { hex, add } from './gfx3d.js';
 
@@ -9,6 +9,12 @@ import { hex, add } from './gfx3d.js';
 /** @typedef {import('./skeleton.js').Pose} Pose */
 
 /** The Fighter's look (spec 10.4): headband with two trailing tails and a long staff. */
+/** A training dummy: straw skin, burlap shirt, painted face on a post of a head. */
+export const DUMMY_LOOK = {
+  skin: hex('#c9a35a'), cloth: hex('#8a6a3a'), trim: hex('#6a4a2a'), band: hex('#b3202a'), staff: hex('#5a3a1a'), boots: hex('#4a3a2a'),
+  hair: hex('#e0c060'), staffLen: 1.6, faceId: 'dummy',
+};
+
 export const FIGHTER_LOOK = {
   skin: hex('#e0b58a'), cloth: hex('#2f8f8a'), trim: hex('#c2306e'), band: hex('#b3202a'), staff: hex('#8a5a2a'), boots: hex('#3a3a46'),
   hair: hex('#4a3020'), staffLen: 2.0, faceId: 'fighter',
@@ -47,7 +53,9 @@ export function headTriangles(c, look, facing) {
  */
 export function fighterTriangles(look, pose, o) {
   const j = solveSkeleton(pose, o.facing);
-  const origin = /** @type {Vec3} */ ([o.x, o.y || 0, o.z || 0]);
+  // Ground the figure: the lowest foot rests on the floor (plus any jump lift), so crouches and knockdowns sit right.
+  const lowest = Math.min(j.footF[1], j.footB[1]);
+  const origin = /** @type {Vec3} */ ([o.x, (o.y || 0) - lowest + (pose.lift || 0), o.z || 0]);
   const at = (/** @type {Vec3} */ p) => add(p, origin);
   const t = o.t || 0;
   /** @type {Tri[]} */
@@ -65,6 +73,7 @@ export function fighterTriangles(look, pose, o) {
   // headband and two tails that sway
   const f = o.facing;
   const hb = j.head;
+  if (look.faceId === 'dummy') return out;
   for (const [i, zz] of [[0, 0.04], [1, -0.04]]) {
     const sway = Math.sin(t * 3 + i * 1.7) * 0.05;
     const base = /** @type {Vec3} */ ([hb[0] - f * 0.15, hb[1] + 0.05, hb[2] + zz]);
@@ -73,10 +82,11 @@ export function fighterTriangles(look, pose, o) {
   }
   // staff held by the leading hand, planted tilted forward
   const h = j.handF;
-  const tilt = -0.18 * f;
+  const th = pose.staff ?? STAFF_DEFAULT;
+  const dx = Math.sin(th) * f, dy = Math.cos(th);
   const half = look.staffLen / 2;
-  const a = /** @type {Vec3} */ ([h[0] - Math.sin(tilt) * half * 0.9, h[1] - Math.cos(tilt) * half * 0.9, h[2]]);
-  const b = /** @type {Vec3} */ ([h[0] + Math.sin(tilt) * half * 1.1, h[1] + Math.cos(tilt) * half * 1.1, h[2]]);
+  const a = /** @type {Vec3} */ ([h[0] - dx * half * 0.9, h[1] - dy * half * 0.9, h[2]]);
+  const b = /** @type {Vec3} */ ([h[0] + dx * half * 1.1, h[1] + dy * half * 1.1, h[2]]);
   out.push(...prism(at(a), at(b), 0.04, 0.04, 4, look.staff));
   return out;
 }
