@@ -11,6 +11,7 @@ A single-player, turn-based 2D fighting game with roguelite runs that plays in t
 - Run `npm test` (`node --test "tests/**/*.test.js"`) before every commit. Each milestone ends green and committed.
 - All names, art and content must be original. Other games are genre references only.
 - The look is pseudo-PlayStation 1 (spec Section 10): low-poly models and textures drawn in code by our own Canvas 2D
-  renderer. No image files and no WebGL. Telegraphs and text stay crisp and readable.
+  renderer. No WebGL. No image files, except the tiny owner-supplied character face photos in `assets/faces/`.
+  Characters follow spec 10.4a: crude low-poly action figures with blocky photo faces, drawn clean (no jitter or dither). Telegraphs and text stay crisp and readable.
 - The unlockable characters are homages to archetypes from fiction. They must follow the homage rules in spec Section 9.3:
   original names and designs, and the source is never named in the game, in design notes or in code.

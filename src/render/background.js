@@ -1,11 +1,11 @@
 // @ts-check
 // Low-poly scenes (spec 10.5). M0b: the title scene. Stage and Hearth scenes come later.
-import { makeCamera, projectTriangles, sortBackToFront, hex, DEFAULT_LIGHT } from './gfx3d.js';
+import { makeCamera, projectTriangles, sortBackToFront, hex, DEFAULT_LIGHT, CLEAN_LIGHT, project } from './gfx3d.js';
 import { groundGrid, ridge, box, cone, prism, translate } from './meshes.js';
 import { createRng, nextFloat } from '../core/rng.js';
 import { FIGHTER_LOOK, fighterTriangles } from './fighterDraw.js';
-import { idlePose } from './poses.js';
-import { LOW_RES } from './canvas.js';
+import { STAND } from './poses.js';
+import { LOW_RES, LOGICAL_W, LOGICAL_H } from './canvas.js';
 
 /** @typedef {import('./gfx3d.js').Tri} Tri */
 /** @typedef {import('./gfx3d.js').Vec3} Vec3 */
@@ -51,12 +51,15 @@ export function buildTitleScenery() {
 }
 
 /**
- * Render one frame of the title scene into a LowResScreen.
- * @param {import('./screen.js').LowResScreen} screen @param {Tri[]} scenery @param {number} t seconds @param {boolean} reduceMotion
+ * Render one frame of the title scene. The world goes into the low-res PS1 buffer; the character goes into a separate
+ * clean full-resolution layer (smooth edges, soft studio light, no snapping, no dither: style addendum, spec 10.4).
+ * @param {import('./screen.js').LowResScreen} screen @param {import('./screen.js').LowResScreen} heroLayer @param {Tri[]} scenery @param {number} t seconds @param {boolean} reduceMotion
  */
-export function renderTitle(screen, scenery, t, reduceMotion) {
+export function renderTitle(screen, heroLayer, scenery, t, reduceMotion) {
   const drift = reduceMotion ? 0 : Math.sin(t * 0.25);
-  const cam = makeCamera({ eye: [-0.5 + drift * 1.6, 1.9 + drift * 0.15, 7.5], target: [4 + drift * 0.8, 3.4, -30], fovDeg: 48, w: LOW_RES.w, h: LOW_RES.h });
+  const eye = /** @type {Vec3} */ ([-0.5 + drift * 1.6, 1.9 + drift * 0.15, 7.5]);
+  const target = /** @type {Vec3} */ ([4 + drift * 0.8, 3.4, -30]);
+  const cam = makeCamera({ eye, target, fovDeg: 48, w: LOW_RES.w, h: LOW_RES.h });
   screen.sky(SKY);
   // Base color under the ground mesh, so the edge of the view never shows sky through the near ground.
   screen.ctx.fillStyle = '#3a5a24';
@@ -64,10 +67,15 @@ export function renderTitle(screen, scenery, t, reduceMotion) {
   // sun billboard low on the horizon, partly hidden by the ridges
   screen.disc(LOW_RES.w * 0.62, LOW_RES.h * 0.5, 62, '#ffd36a');
   screen.disc(LOW_RES.w * 0.62, LOW_RES.h * 0.5, 50, '#fff0a8');
-  const fighter = fighterTriangles(FIGHTER_LOOK, idlePose(reduceMotion ? 0 : t), { x: -2.6, y: 0.9, facing: 1, t: reduceMotion ? 0 : t });
-  const env = { light: DEFAULT_LIGHT, fog: FOG, dim: 1 };
-  const world = projectTriangles(cam, scenery, { ...env, dim: 0.9 });
-  const hero = projectTriangles(cam, fighter, { light: DEFAULT_LIGHT, fog: { ...FOG, max: 0.3 }, dim: 1.15 });
-  screen.draw(sortBackToFront([...world, ...hero]));
+  screen.draw(sortBackToFront(projectTriangles(cam, scenery, { light: DEFAULT_LIGHT, fog: FOG, dim: 0.9 })));
   screen.finish();
+
+  // The character: same camera at full resolution.
+  const hiCam = makeCamera({ eye, target, fovDeg: 48, w: LOGICAL_W, h: LOGICAL_H });
+  const feet = /** @type {Vec3} */ ([-2.6, 0.9, 0]);
+  const fighter = fighterTriangles(FIGHTER_LOOK, STAND, { x: feet[0], y: feet[1], facing: 1, t: reduceMotion ? 0 : t });
+  heroLayer.clear();
+  const f = project(hiCam, feet);
+  if (f) heroLayer.shadow(f.x, f.y, 70, 70 * 0.28);
+  heroLayer.draw(sortBackToFront(projectTriangles(hiCam, fighter, { light: CLEAN_LIGHT, snap: false })));
 }

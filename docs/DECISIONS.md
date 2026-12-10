@@ -2,6 +2,18 @@
 
 Short, dated records of design and technical decisions. Newest first.
 
+## 2026-12-09 — Character style addendum: photo-faced action figures (spec 10.4a)
+
+The owner added a style brief for characters: crude low-poly figures with a real photo face shrunk to very low resolution,
+flat colors, stiff toy-like poses, clean render, soft studio light. Choices made with the owner:
+
+- **Scope:** characters and portraits only. Stages, the title world, the Hearth, the map and menus keep the PS1 look.
+- **Photos:** the owner supplies photos they own. This lifts "no image files" for faces only: `assets/faces/<id>.png`,
+  listed in `src/data/faces.js`, shrunk to 48x48 at load, enlarged without smoothing. Until a photo exists, a blocky face
+  painted by code is used. I never source or pick real people's faces.
+- **Rendering:** characters draw in a separate clean full-resolution layer over the low-res world (no snapping, no dither).
+- **Order:** the spec was updated first, then M2 is built in this style.
+
 ## 2026-12-09 — Restart in Sonnet: M0 to M1 rebuilt, with these engine choices
 
 The owner asked for a fresh build of the spec in Sonnet. The code was wiped (docs, fonts and Git history kept) and M0, M0b

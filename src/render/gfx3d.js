@@ -93,6 +93,15 @@ export const DEFAULT_LIGHT = {
   rim: [0.16, 0.2, 0.28],
 };
 
+/** Soft, even studio lighting for characters (style addendum, spec 10.4): high ambient, gentle key, no rim. @type {Light} */
+export const CLEAN_LIGHT = {
+  dir: norm([-0.3, 0.7, 0.8]),
+  key: [0.34, 0.32, 0.3],
+  ambient: [0.66, 0.64, 0.66],
+  rimDir: [0, 0, 1],
+  rim: [0, 0, 0],
+};
+
 /** Mix a color toward the fog color. @param {Vec3} rgb @param {number} depth @param {Fog|undefined} fog */
 export function fogMix(rgb, depth, fog) {
   if (!fog) return rgb;
@@ -104,7 +113,7 @@ export const fogAmount = (depth, fog) => clamp((depth - fog.near) / (fog.far - f
 
 /**
  * World triangles to screen triangles: cull, flat-shade, fog, project, snap.
- * @param {Camera} cam @param {Tri[]} tris @param {{light?: Light, fog?: Fog, dim?: number}} [env]
+ * @param {Camera} cam @param {Tri[]} tris @param {{light?: Light, fog?: Fog, dim?: number, snap?: boolean}} [env]
  * @returns {ScreenTri[]}
  */
 export function projectTriangles(cam, tris, env = {}) {
@@ -121,9 +130,9 @@ export function projectTriangles(cam, tris, env = {}) {
     }
     const pa = project(cam, t.a), pb = project(cam, t.b), pc = project(cam, t.c);
     if (!pa || !pb || !pc) continue;
-    const p = [pa, pb, pc].map((q) => ({ x: snap(q.x), y: snap(q.y) }));
+    const p = [pa, pb, pc].map((q) => (env.snap === false ? { x: q.x, y: q.y } : { x: snap(q.x), y: snap(q.y) }));
     const area = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
-    if (area === 0) continue;
+    if (Math.abs(area) < 1e-6) continue;
     const depth = (pa.z + pb.z + pc.z) / 3;
     const ndl = Math.max(0, dot(n, light.dir));
     const ndr = Math.max(0, dot(n, light.rimDir));

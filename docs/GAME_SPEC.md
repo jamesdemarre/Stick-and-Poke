@@ -16,9 +16,8 @@ Fights are strung together into **roguelite runs** across a branching map. Betwe
 (the Hearth) and spend a persistent currency on permanent upgrades, new moves and new classes. You can **change your
 moveset** (loadout) at home and at rest stops. You start as an original Fighter; every **unlockable character is an
 affectionate homage to a famous fighter archetype from fiction** (a card-dueling anime kid, a power-up-forms martial
-artist, a reality-show dungeon survivor in boxers…), each with a completely different way to play (Section 9). It looks like a **mid-90s PlayStation 1 game**: low-poly
-jointed stick fighters on small low-poly stages, rendered at low resolution with chunky pixels, wobbly vertices, warping
-textures and dithered color, in an **80s fantasy** world of burning sunsets, purple mountains, chrome-gold lettering,
+artist, a reality-show dungeon survivor in boxers…), each with a completely different way to play (Section 9). It looks like a **mid-90s PlayStation 1 game** with a twist (the **character style addendum**, 10.4a): the worlds are small low-poly stages rendered at low resolution with chunky pixels, wobbly vertices, warping
+textures and dithered color, while the **characters are crude low-poly action figures with tiny, blocky photo-textured faces**, drawn clean and smooth on top, in an **80s fantasy** world of burning sunsets, purple mountains, chrome-gold lettering,
 horned helmets and capes (Section 10).
 
 **Genre references are for genre only.** Do not copy names, characters, art, UI layouts, text or numbers from any existing
@@ -50,7 +49,7 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 - **Fonts** are self-hosted in `assets/fonts/`. Only use fonts with an open license (SIL OFL), and keep each license file
   next to its font: *Cinzel* for the logo, a pixel-style face (*Pixelify Sans*) for the UI, and *Alegreya* for the
   "Readable text" setting (10.6). If a font cannot be downloaded, fall back to `monospace` (UI) or `Georgia, serif`
-  (logo and readable text) and carry on. There are **no image files**: all art is drawn in code (10.1).
+  (logo and readable text) and carry on. There are **no image files** except the tiny character **face photos** in `assets/faces/` (10.4a): all other art is drawn in code (10.1).
 - **Target:** current desktop Chrome, Firefox and Safari. Mouse and keyboard first; touch should work (tap = click) but is
   not optimized until Milestone 9.
 
@@ -64,6 +63,7 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 ├── CLAUDE.md                  # short agent instructions; points here
 ├── assets/
 │   ├── fonts/                 # OFL fonts + license files (no image files: art is drawn in code)
+│   ├── faces/                 # the only images: owner-supplied face photos, <id>.png (10.4a)
 │   └── audio/                 # (optional, later) generated or CC0 sounds
 ├── docs/
 │   ├── GAME_SPEC.md           # this file
@@ -101,6 +101,7 @@ characters that nod to a well-known archetype**; the rules for how close they ma
 │   │       └── rogue.js       # dice class, reference still to be chosen (Section 9.7)
 │   ├── data/                  # PURE DATA (plain objects). Balance lives here.
 │   │   ├── tuning.js          # global numbers: HP, stamina, scaling, arena width…
+│   │   ├── faces.js           # which character ids have a photo in assets/faces/
 │   │   ├── moves.fighter.js
 │   │   ├── moves.core.js      # Hold, Step, Guard (every class has these)
 │   │   ├── enemies.act1.js
@@ -1045,7 +1046,7 @@ purpose: vertices that snap and wobble, textures that warp across big polygons, 
 crushed to 15 bits with ordered dithering. The world keeps the 80s fantasy mood: burning sunsets, purple mountains, teal
 shadows, horned helmets, capes and chrome-gold titles.
 
-**Everything is drawn in code.** There are no image files: models are built from primitive shapes, and textures are small
+**Everything is drawn in code, except the character faces (10.4a).** Models are built from primitive shapes, and textures are small
 images painted by code at boot. `assets/` holds only fonts (and, later, generated audio if needed).
 
 **Readability beats authenticity.** Perfect information (Section 2) comes first. Anything the player needs to read
@@ -1126,6 +1127,30 @@ A small homemade software renderer on top of **Canvas 2D**. No WebGL, no librari
 - An enemy's `look` (6.2) lists its colors, accessory meshes, weapon and scale. Homage characters describe their models
   in their own sections (9.4–9.6).
 
+### 10.4a Character style addendum: crude action figures with photo faces (owner-approved 2026-12-09)
+
+Applies to **characters and their portraits only**. Stages, the title world, the Hearth, the map and menus keep the PS1
+look of 10.3. A character is a crude late-90s model with a real person's face pasted on, drawn clean on top of the world.
+
+- **Face:** a photo wrapped flat onto a flat plane on the head, shrunk to **48×48** and enlarged with **no smoothing**,
+  so the pixels are hard squares. Eyes, teeth and mouth stay readable but blocky. The face is a flat texture, with no
+  modeled features. Expressions come only from the face photo.
+- **Head and hair:** a faceted low-poly head (visible polygon edges). Hair is a few big flat planes in one solid color,
+  with no strands. The head is turned about 55° toward the camera so the face reads from the side-on battle view.
+- **Body:** simple low-poly shapes in solid flat colors (a teal shirt, a lab coat, a dark green jacket), no fabric
+  detail. Hands are mitten-like boxes. Poses are stiff and toy-like; expressions are not animated.
+- **Rendering:** the model is crude but the render is clean: characters are drawn in a **separate full-resolution
+  layer** (`LowResScreen` with `clean: true`) over the chunky world: smooth edges, **no vertex snapping, no jitter, no
+  dither**, soft even studio lighting (`CLEAN_LIGHT`: high ambient, gentle key, no rim) and a faint soft ground shadow.
+  The ghost style (10.4) still applies in battle.
+- **Props** are as low-poly as characters, but may carry a more detailed texture (a parchment map, a screen).
+- **Photos:** only photos the owner owns or has rights to. Drop `<id>.png` in `assets/faces/` and list the id in
+  `src/data/faces.js`; the game shrinks it at load. Until then a **placeholder face painted by code** is used
+  (`paintFace` in `render/textures.js`), so nothing is ever missing. Never source or pick a real person's face
+  automatically. Enemies and homage characters keep original designs (Section 9.3): their faces are the owner's call.
+- **Avoid:** high-poly or realistic 3D, smooth or blurry faces, cartoon or anime styling, detailed clothing, dramatic
+  lighting. Funny, a bit uncanny and deliberately low-budget.
+
 ### 10.5 Stages and scenes (`render/background.js`)
 
 Each act has a small low-poly stage, seen from the fixed battle camera. From back to front:
@@ -1179,7 +1204,8 @@ Menus look like **PS1-era RPG windows**, in the game's palette:
 
 ### 10.7 Rules for new art
 
-- New models, textures and icons are built in code from the palette and follow 10.3–10.6. Don't add image files.
+- New models, textures and icons are built in code from the palette and follow 10.3–10.6. Don't add image files, except
+  character face photos under 10.4a.
   If the owner later wants hand-made pixel textures, add a decision record first.
 - Homage characters follow homage rule 7: design notes, code comments and data describe the **archetype** only and never
   name the source character or work.

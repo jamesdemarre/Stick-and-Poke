@@ -140,4 +140,11 @@ export function translate(tris, d) {
   return tris.map((t) => ({ ...t, a: add(t.a, d), b: add(t.b, d), c: add(t.c, d) }));
 }
 
+/** Rotate triangles about the vertical axis through `c`. @param {Tri[]} tris @param {Vec3} c @param {number} a radians */
+export function rotateY(tris, c, a) {
+  const co = Math.cos(a), si = Math.sin(a);
+  const r = (/** @type {Vec3} */ p) => /** @type {Vec3} */ ([c[0] + (p[0] - c[0]) * co + (p[2] - c[2]) * si, p[1], c[2] - (p[0] - c[0]) * si + (p[2] - c[2]) * co]);
+  return tris.map((t) => ({ ...t, a: r(t.a), b: r(t.b), c: r(t.c) }));
+}
+
 export { hex, len };

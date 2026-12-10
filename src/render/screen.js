@@ -7,8 +7,9 @@ import { getTexture } from './textures.js';
 /** @typedef {import('./gfx3d.js').ScreenTri} ScreenTri */
 
 export class LowResScreen {
-  /** @param {number} w @param {number} h */
-  constructor(w, h) {
+  /** @param {number} w @param {number} h @param {{clean?: boolean}} [o] clean: no seam strokes, transparent, never dithered */
+  constructor(w, h, o = {}) {
+    this.clean = !!o.clean;
     this.w = w;
     this.h = h;
     this.canvas = document.createElement('canvas');
@@ -16,6 +17,27 @@ export class LowResScreen {
     this.canvas.height = h;
     this.ctx = /** @type {CanvasRenderingContext2D} */ (this.canvas.getContext('2d', { willReadFrequently: true }));
     this.ctx.imageSmoothingEnabled = false;
+  }
+
+  /** Clear to transparent (used by the clean character layer). */
+  clear() {
+    this.ctx.clearRect(0, 0, this.w, this.h);
+  }
+
+  /** Soft ground shadow ellipse. @param {number} x @param {number} y @param {number} rx @param {number} ry */
+  shadow(x, y, rx, ry) {
+    const g = this.ctx;
+    g.save();
+    g.translate(x, y);
+    g.scale(1, ry / rx);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    grad.addColorStop(0, 'rgba(0,0,0,0.38)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(0, 0, rx, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
   }
 
   /** Vertical gradient sky. @param {[number, string][]} stops */
@@ -69,7 +91,7 @@ export class LowResScreen {
         const c = `rgb(${Math.round(t.rgb[0])},${Math.round(t.rgb[1])},${Math.round(t.rgb[2])})`;
         ctx.fillStyle = c;
         ctx.strokeStyle = c;
-        ctx.lineWidth = 0.6; // hides hairline seams between neighbors
+        ctx.lineWidth = this.clean ? 0.7 : 0.6; // hides hairline seams between neighbors
         ctx.fill();
         ctx.stroke();
       }
@@ -78,6 +100,7 @@ export class LowResScreen {
 
   /** Quantize to 15 bits with ordered dither (spec 10.3). */
   finish() {
+    if (this.clean) return;
     const img = this.ctx.getImageData(0, 0, this.w, this.h);
     ditherFrame(img.data, this.w, this.h);
     this.ctx.putImageData(img, 0, 0);

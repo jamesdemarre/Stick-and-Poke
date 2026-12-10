@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { battleCamera, projectCell, snap, sortBackToFront, projectTriangles, quantize15, ditherFrame, affineFromTri, hex } from '../src/render/gfx3d.js';
 import { box } from '../src/render/meshes.js';
-import { paintTexture, TEXTURE_IDS } from '../src/render/textures.js';
+import { paintTexture, paintFace, FACE_SIZE, TEXTURE_IDS } from '../src/render/textures.js';
 import { solveSkeleton } from '../src/render/skeleton.js';
 import { STAND } from '../src/render/poses.js';
 import { FIGHTER_LOOK, fighterTriangles } from '../src/render/fighterDraw.js';
@@ -65,4 +65,16 @@ test('textures paint deterministically and models stay in budget', () => {
   assert.ok(joints.head[1] > joints.pelvis[1]);
   const tris = fighterTriangles(FIGHTER_LOOK, STAND, { x: 3, facing: 1 });
   assert.ok(tris.length > 100 && tris.length <= 300, `fighter has ${tris.length} triangles`);
+});
+
+test('faces: placeholder faces are 48x48, deterministic and differ per character; clean render skips snapping', () => {
+  const a = paintFace('fighter'), b = paintFace('fighter'), c = paintFace('someoneElse');
+  assert.equal(a.w, FACE_SIZE);
+  assert.equal(FACE_SIZE, 48);
+  assert.deepEqual(a.data, b.data);
+  assert.notDeepEqual(a.data, c.data);
+  const cam = battleCamera(960, 540);
+  const tris = box([6, 1, 0], [1, 1, 1], [200, 50, 50]);
+  const clean = projectTriangles(cam, tris, { snap: false });
+  assert.ok(clean.some((t) => t.p.some((p) => !Number.isInteger(p.x))), 'clean layer keeps sub-pixel positions');
 });

@@ -1,7 +1,7 @@
 // @ts-check
 // Fighter models: separate rigid low-poly parts like early PS1 models (spec 10.4). Returns world triangles.
 import { solveSkeleton, BONES } from './skeleton.js';
-import { prism, ball, box } from './meshes.js';
+import { prism, ball, box, quad, rotateY } from './meshes.js';
 import { hex, add } from './gfx3d.js';
 
 /** @typedef {import('./gfx3d.js').Vec3} Vec3 */
@@ -10,9 +10,34 @@ import { hex, add } from './gfx3d.js';
 
 /** The Fighter's look (spec 10.4): headband with two trailing tails and a long staff. */
 export const FIGHTER_LOOK = {
-  skin: hex('#e0b58a'), cloth: hex('#efe3c8'), trim: hex('#c2306e'), band: hex('#b3202a'), staff: hex('#8a5a2a'), boots: hex('#3d1f5c'),
-  staffLen: 2.0,
+  skin: hex('#e0b58a'), cloth: hex('#2f8f8a'), trim: hex('#c2306e'), band: hex('#b3202a'), staff: hex('#8a5a2a'), boots: hex('#3a3a46'),
+  hair: hex('#4a3020'), staffLen: 2.0, faceId: 'fighter',
 };
+
+/**
+ * Photo-face head (style addendum, spec 10.4): a faceted skin-colored ball, hair as a few big flat planes, and a flat
+ * face plane carrying the low-res face texture. The head is turned about 55 degrees toward the camera so the face reads
+ * from the side-on battle view.
+ * @param {Vec3} c head center (world) @param {typeof FIGHTER_LOOK} look @param {1|-1} facing
+ * @returns {Tri[]}
+ */
+export function headTriangles(c, look, facing) {
+  const r = 0.17;
+  const yaw = facing * -0.95; // positive facing looks +x; turning toward +z (the camera) is a negative rotation about y
+  /** @type {Tri[]} */
+  const parts = [];
+  parts.push(...ball(c, r, look.skin, 6));
+  // face plane just in front of the head, facing +x before the yaw is applied
+  const fx = c[0] + r * 0.88 * facing, w = r * 0.86, hgt = r * 0.98;
+  parts.push(...quad([fx, c[1] - hgt * 0.85, c[2] + w * facing], [fx, c[1] - hgt * 0.85, c[2] - w * facing], [fx, c[1] + hgt * 0.95, c[2] - w * facing], [fx, c[1] + hgt * 0.95, c[2] + w * facing],
+    [255, 255, 255], { tex: `face:${look.faceId}`, repeat: 1 }));
+  // hair: a top slab, a back plane and two side planes
+  parts.push(...box([c[0], c[1] + r * 0.82, c[2]], [r * 2.15, r * 0.5, r * 2.15], look.hair));
+  parts.push(...box([c[0] - facing * r * 0.9, c[1] + r * 0.1, c[2]], [r * 0.5, r * 1.6, r * 2.0], look.hair));
+  parts.push(...box([c[0], c[1] + r * 0.2, c[2] + r * 0.95], [r * 1.9, r * 1.2, r * 0.3], look.hair));
+  parts.push(...box([c[0], c[1] + r * 0.2, c[2] - r * 0.95], [r * 1.9, r * 1.2, r * 0.3], look.hair));
+  return rotateY(parts, c, yaw);
+}
 
 /**
  * @param {typeof FIGHTER_LOOK} look
@@ -35,11 +60,11 @@ export function fighterTriangles(look, pose, o) {
   bone(j.shoulder, j.elbowB, R, look.skin); bone(j.elbowB, j.handB, R * 0.9, look.skin);
   bone(j.hipF, j.kneeF, R + 0.015, look.cloth); bone(j.kneeF, j.footF, R, look.boots);
   bone(j.shoulder, j.elbowF, R, look.skin); bone(j.elbowF, j.handF, R * 0.9, look.skin);
-  out.push(...ball(at(j.head), BONES.headR, look.skin));
+  out.push(...headTriangles(at(j.head), look, o.facing));
+  out.push(...box(at(j.handF), [0.14, 0.16, 0.12], look.skin), ...box(at(j.handB), [0.14, 0.16, 0.12], look.skin)); // mitten hands
   // headband and two tails that sway
   const f = o.facing;
   const hb = j.head;
-  out.push(...box(at([hb[0], hb[1] + 0.05, hb[2]]), [0.34, 0.06, 0.34], look.band));
   for (const [i, zz] of [[0, 0.04], [1, -0.04]]) {
     const sway = Math.sin(t * 3 + i * 1.7) * 0.05;
     const base = /** @type {Vec3} */ ([hb[0] - f * 0.15, hb[1] + 0.05, hb[2] + zz]);

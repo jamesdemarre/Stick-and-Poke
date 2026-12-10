@@ -22,8 +22,8 @@ test('every module in the spec layout exists', () => {
   for (const f of files) assert.ok(existsSync(join(ROOT, f)), `missing ${f}`);
 });
 
-test('no image files are shipped (everything is drawn in code)', () => {
-  const bad = walk(ROOT).filter((f) => /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(f));
+test('no image files are shipped, except tiny character faces in assets/faces', () => {
+  const bad = walk(ROOT).filter((f) => /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(f) && !relative(ROOT, f).startsWith('assets/faces/'));
   assert.deepEqual(bad.map((f) => relative(ROOT, f)), []);
 });
 
