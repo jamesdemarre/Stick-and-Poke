@@ -39,6 +39,8 @@ export class LowResScreen {
     const ctx = this.ctx;
     for (const t of tris) {
       const [p0, p1, p2] = t.p;
+      // Triangles with vertices far outside the view (near the camera plane) can't be drawn reliably.
+      if (t.p.some((q) => Math.abs(q.x) > 4000 || Math.abs(q.y) > 4000)) continue;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.closePath();
       if (t.tex) {

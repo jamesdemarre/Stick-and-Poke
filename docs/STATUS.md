@@ -12,10 +12,10 @@
 - **M1:** `rng`, `battleState`, `sim` (the tick engine), `rules`, `moves`, `preview`, `hash`, data for core moves, the
   Fighter pool and the Goblin. 18.0 hooks are in: controllers, `state.stage`, `choiceLog`, state hash.
 
-## To check by hand (not done in this session)
-- **The title scene has never been looked at in a browser** (starting a local server was denied here). Run
-  `python3 -m http.server`, open http://localhost:8000 and check: it renders smoothly, no console errors, the PS1 look
-  (wobble, warp, fog, dither) is visible, and "reduce motion" stops the camera drift.
+## Checked in the browser (built-in pane, localhost)
+- Title scene renders with no console errors and the Pixelify Sans window font loads. Fixed: oversized near-camera ground
+  triangles smeared a yellow band across the bottom (they are now skipped).
+- Still to judge by eye: wobble/warp/dither strength, and "reduce motion" stopping the camera drift.
 
 ## Notes
 - Tests: `npm test`. Node is not on PATH on the owner's Mac; Raycast bundles one (see memory note).

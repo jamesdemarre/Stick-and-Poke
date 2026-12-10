@@ -18,7 +18,7 @@ export function buildTitleScenery() {
   const rng = createRng('title-scene');
   /** @type {Tri[]} */
   const tris = [];
-  tris.push(...groundGrid(-60, 60, -110, 14, 8, 10, 'grass', hex('#ffffff'), 6));
+  tris.push(...groundGrid(-60, 60, -110, 4, 16, 22, 'grass', hex('#ffffff'), 6));
   // distant ridges in Dusk Purple shades
   for (const [z, base, col] of /** @type {[number, number, string][]} */ ([[-105, 16, '#3d1f5c'], [-85, 11, '#4e2a70'], [-65, 7, '#5f3585']])) {
     const heights = Array.from({ length: 14 }, (_, i) => (i % 2 ? base : base * 0.35) + nextFloat(rng) * base * 0.5);
@@ -58,6 +58,9 @@ export function renderTitle(screen, scenery, t, reduceMotion) {
   const drift = reduceMotion ? 0 : Math.sin(t * 0.25);
   const cam = makeCamera({ eye: [-0.5 + drift * 1.6, 1.9 + drift * 0.15, 7.5], target: [4 + drift * 0.8, 3.4, -30], fovDeg: 48, w: LOW_RES.w, h: LOW_RES.h });
   screen.sky(SKY);
+  // Base color under the ground mesh, so the edge of the view never shows sky through the near ground.
+  screen.ctx.fillStyle = '#3a5a24';
+  screen.ctx.fillRect(0, LOW_RES.h * 0.72, LOW_RES.w, LOW_RES.h);
   // sun billboard low on the horizon, partly hidden by the ridges
   screen.disc(LOW_RES.w * 0.62, LOW_RES.h * 0.5, 62, '#ffd36a');
   screen.disc(LOW_RES.w * 0.62, LOW_RES.h * 0.5, 50, '#fff0a8');

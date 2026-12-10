@@ -21,7 +21,9 @@ and M1 were rebuilt. Where the spec was ambiguous in M1:
 - **The AI is an injected callback** in M1 (`runUntilHalt(state, mode, {ai})`); the behavior-script interpreter (`ai.js`)
   arrives in M3. The Goblin's behavior rules are already in data.
 - **Tests register extra enemies and moves** (an armored Test Bruiser, a long-hitstun move) in `tests/engine-helpers.js`.
-- **Pixelify Sans is not downloaded yet.** The UI falls back to VT323, then monospace, as spec 1.1 allows.
+- **Pixelify Sans** was downloaded (with its OFL license) from the Google Fonts repository after the owner said yes.
+- **M2 is built before M3** (the owner confirmed), since M3's intent panel and battle screens sit on the M2 battle screen.
+- **The tutorial puzzles** (6 First Steps) are authored by Claude and verified by a solver test.
 
 ## 2026-12-09 — Art style: pseudo-PlayStation 1, everything drawn in code
 
