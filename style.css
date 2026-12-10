@@ -111,7 +111,7 @@ body { display: grid; place-items: center; }
   color: transparent;
   filter: drop-shadow(0.4cqw 0.4cqw 0 #1b0f2e);
 }
-.title .window { position: absolute; bottom: 6cqw; width: 22cqw; }
+.title .window { position: absolute; bottom: 6cqw; width: 34cqw; }
 
 /* ---- Battle screen (spec 5.4). All sizes in cqw so it scales with the 960x540 stage. ---- */
 .battle { font-size: 1.5cqw; line-height: 1.25; text-shadow: 1px 1px 0 #000; }
@@ -343,3 +343,6 @@ body.readable .btn, body.readable .move, body.readable .hint { font-size: 1.5cqw
 .mnode .sg { position: absolute; right: -0.2cqw; bottom: -0.3cqw; font-size: 1cqw; font-style: normal; color: #7a2a1a; }
 .mnode.t-forge { color: #6a2a8a; }
 .fuse-preview { margin: 1cqw 0; }
+
+/* keep the Commit button clear of the move bar (11 moves wrap onto a second row) */
+.battle .panel.moves #movebar { margin-right: 15.5cqw; }

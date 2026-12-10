@@ -234,6 +234,8 @@ export function drawStageOverlay(ctx, cellQuad, stage, fighterCells, t) {
     if (kind === 'cliff') {
       for (const k of [0, 1]) { const q = cellQuad(side === 'left' ? out - k : out + k); if (q) poly(q, 'rgba(4,2,10,0.92)', k === 0 ? '#ff4a3a' : null); }
       const q = cellQuad(out); if (q) label(q, 'CLIFF', '#ff8a7a');
+      const eq = cellQuad(edgeCell);
+      if (eq) { poly(eq, 'rgba(255,60,40,0.14)', '#ff4a3a'); ctx.fillStyle = '#ff8a7a'; ctx.font = 'bold 12px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillText('EDGE: KO', eq.center.x, eq.center.y - 40); }
     } else if (kind === 'breakable') {
       const q = cellQuad(edgeCell);
       const hp = (stage.wallHp && stage.wallHp[side]) ?? 3;

@@ -11,6 +11,9 @@ export const TIPS = {
   shop: 'Spend gold if you like. Nothing here is required. A move you buy goes into your kit.',
   rest: 'Choose one: heal, upgrade a move, or change which moves you carry.',
   event: 'Pick one option. Each trades something for something else.',
+  forge: 'The altar fuses two of your moves into one hybrid: it keeps the first move and gains one trait from the second. Both are used up, so choose carefully. You will see the finished card before you confirm.',
+  rival: 'A crest on the map marks Ser Vale, your rival. He copies the moves you used most last run. It is an Elite-level fight with a bonus reward, and you can skip it.',
+  cliff: 'This stage has a cliff. A hard knockback over the edge is an instant KO, for you or for the enemy. Stay off the red cell, or push them toward it.',
   hearth: 'Your first run is over. The Hearth is open: spend Embers on upgrades, and unlock new characters at the Shrine.',
 };
 

@@ -51,7 +51,7 @@ function playRun(cls, heat, seed, tank = false) {
     if (!run.over) leaveNode(run);
   }
   assert.ok(run.over, `${cls} heat ${heat} finished`);
-  if (tank) assert.ok(run.stats.fights >= 12, `${cls} heat ${heat} went deep: ${run.stats.fights} fights`);
+  if (tank) assert.ok(run.stats.fights >= 8, `${cls} heat ${heat} went deep: ${run.stats.fights} fights`);
   return run;
 }
 

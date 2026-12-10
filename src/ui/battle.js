@@ -118,7 +118,7 @@ export function createBattleScreen(router, params) {
     <div class="letterbox top"></div><div class="letterbox bottom"></div><div class="reel-tag">&#9654; REPLAY</div>
     <div class="overlay hidden window" id="overlay"></div>`;
   el.appendChild(flashEl);
-  if (P.onEnd && !puzzle && !V) el.insertAdjacentHTML('beforeend', tipHtml('fight'));
+  if (P.onEnd && !puzzle && !V) el.insertAdjacentHTML('beforeend', tipHtml(state.stage.edges.left === 'cliff' || state.stage.edges.right === 'cliff' ? 'cliff' : 'fight'));
   bindTips(el);
   if (tutorial && P.simple) el.classList.add('simple');   // lessons 1 and 2: intent, moves and Commit only
   /** @param {string} id */

@@ -107,7 +107,7 @@ export function createMap(router) {
   }).join('');
   el.innerHTML = `${topBar(r)}${tipHtml('map')}<div class="map-title">Act ${r.act || 1}: ${R.actOf(r).name}${r.actCleared ? ` (Act ${r.actCleared} cleared: the way on opens)` : ''}</div>
     <div class="map-paper"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="map-lines">${lines}</svg>${nodes}</div>
-    <div class="map-legend">${Object.entries(NODE_LABEL).map(([t, l]) => `<span><b class="lg t-${t}">${NODE_GLYPH[/** @type {'fight'} */ (t)]}</b> ${l}</span>`).join('')}</div>
+    <div class="map-legend"><span><b class="lg">♜</b> Rival (optional)</span>${Object.entries(NODE_LABEL).map(([t, l]) => `<span><b class="lg t-${t}">${NODE_GLYPH[/** @type {'fight'} */ (t)]}</b> ${l}</span>`).join('')}</div>
     <button class="btn small abandon" type="button">Abandon run</button>`;
   el.addEventListener('click', (e) => {
     const t = /** @type {HTMLElement} */ (e.target);
@@ -148,8 +148,9 @@ export function createRivalIntro(router) {
   const cur = /** @type {any} */ (r.current);
   const el = document.createElement('div');
   el.className = 'run-screen node-screen';
+  bindTips(el);
   const names = (cur.data.rivalDef.moves || []).filter((/** @type {any} */ m) => FIGHTER_MOVES[m.id]).map((/** @type {any} */ m) => m.name);
-  el.innerHTML = `<div class="panel-box window"><h2>${esc(cur.data.rivalDef.name)}</h2><p class="c-text">Rival, level ${cur.data.rivalDef.hp ? (r.rival ? r.rival.level : 1) : 1}</p>
+  el.innerHTML = `${tipHtml('rival')}<div class="panel-box window"><h2>${esc(cur.data.rivalDef.name)}</h2><p class="c-text">Rival, level ${cur.data.rivalDef.hp ? (r.rival ? r.rival.level : 1) : 1}</p>
     <p><i>"${esc(cur.data.line)}"</i></p>
     <p>He's been studying you: <b>${esc(names.join(', ') || 'nothing yet')}</b>.</p>
     ${r.rival && r.rival.confused ? `<p class="c-text">${esc(CONFUSED_TEXT)}</p>` : ''}
@@ -179,7 +180,7 @@ export function createNode(router) {
   let fuseDonor = '';
   const redraw = () => { el.innerHTML = body(); };
   bindTips(el);
-  const tipFor = () => (cur.stage === 'reward' ? 'reward' : cur.type === 'shop' ? 'shop' : cur.type === 'rest' ? 'rest' : cur.type === 'event' ? 'event' : '');
+  const tipFor = () => (cur.stage === 'reward' ? 'reward' : cur.type === 'forge' ? 'forge' : cur.type === 'shop' ? 'shop' : cur.type === 'rest' ? 'rest' : cur.type === 'event' ? 'event' : '');
 
   /** A list of owned moves to choose from for an upgrade or a forget. @param {string[]} ids @param {string} verb */
   const chooser = (ids, verb) => `<div class="cards">${ids.map((id) => moveCard(id, r.upgrades[id] || 0, `<button class="btn small" data-pick="${id}" type="button">${verb}</button>`)).join('')}</div>
